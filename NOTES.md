@@ -1,0 +1,52 @@
+# NOTES — catatan kerja antar sesi
+
+Ditulis oleh Dadang (Hermes) untuk dipakai lintas sesi. **Bukan kode, bukan dokumentasi produk** — dokumen produk tetap di `docs/` dan `AGENTS.md`.
+
+## Lokasi & remote
+
+- Folder eksekusi: `D:\_ARDAN\_project\story generate` (Windows, user `ardan`).
+- Remote: `origin` = `https://github.com/ardan182/story-gen.git`, branch `main`.
+- Commit awal: `174ed77` "push pertama story gen"; `ad15b52` "lockfile: install dengan --ignore-scripts (prebuild napi better-sqlite3)".
+- Repo lain di `D:\_ARDAN\_project` (`affiliate remotion`, `affiliate video`, `video-generator`) — **bukan** repo ini, jangan disentuh.
+
+## Akses dari VM Hermes
+
+- SSH: `ssh -i /home/ardan/.ssh/id_ed25519_pc ardan@192.168.2.233` (key-only, user `ardan`).
+- opencode v2.5.1 di `C:\Users\ardan\AppData\Roaming\npm\opencode`.
+- PowerShell dari sesi SSH: pakai `-EncodedCommand` (UTF-16LE base64), jangan quoting berlapis lewat `cmd /c`.
+- Proses `git`/`ssh` yang dipanggil dari sesi SSH non-interaktif sering hang -> jalankan lewat `Start-Job` + `Wait-Job -Timeout`, atau bat + schtasks, lalu poll log.
+
+## Aturan mode (berlaku untuk semua sesi)
+
+- Default **`--agent plan`** (read-only). Nggak boleh nulis file sebelum Ardan kasih aba-aba build.
+- **`--agent build`** hanya setelah Ardan bilang jelas (gas / kerjain / build). Satu izin = satu tugas.
+- **Jangan pernah `--auto`** di PC ini: `run` non-interaktif, prompt izin nggak bisa nyampe ke Ardan.
+- Alur: plan -> lapor apa yang mau diubah -> tunggu -> build pakai session id sama (`-s ses_...`).
+
+## Status dependency (per 17 Dec 2026)
+
+- `node_modules/` ada (419 paket), di-install dengan `--ignore-scripts` karena nggak ada Visual Studio Build Tools.
+- `better-sqlite3` v13 punya `prebuilds/win32-x64.node` (N-API 10) -> jalan di Node 24 DAN Electron 44 tanpa compile. Sudah dites: `SQLITE_OK`, `ELECTRON_SQLITE_OK`.
+- Electron 44.5.1 terpasang via `node node_modules/electron/install.js` (postinstall di-skip waktu install).
+- `npm run typecheck` bersih; `npm run build` sukses (~4.7 dtk); `npm run dev` jalan (app muncul di layar Ardan).
+- Yang belum: `npm run dist` (electron-builder) -> bakal manggil `node-gyp rebuild` -> butuh MSVC. Belum dites.
+- `node_modules/` dan `out/` di-ignore `.gitignore`. File berubah setelah install: `package-lock.json` (sudah di-commit).
+
+## Push dari sesi SSH — penting
+
+- `git ls-remote` via SSH kadang bisa, tapi `git push` via SSH **hang** dari sesi SSH non-interaktif (upload-pack).
+- HTTPS + Git Credential Manager gagal dari sesi SSH (`Unable to persist credentials ... wincredman` + `could not read Username`).
+- Jalan yang terbukti: `.bat` berisi `git push origin main > log`, dijalankan via `schtasks /create ... /it` + `/run`, poll log, lalu hapus task & log.
+- Perbaikan jangka panjang (belum dilakukan): `gh auth login` + `gh auth setup-git` di PC (gh v2.106.1 sudah terpasang, belum login).
+- `gh.exe`: `C:\Users\ardan\AppData\Local\Microsoft\WinGet\Links\gh.exe`.
+
+## Model opencode
+
+- Default: `opencode/deepseek-v4.1-flash-free`, variant `high`. Model free lain ada 10 (`muse-ember-1.1-free`, `flint-v1.1-free`, dll).
+- Tidak ada provider berbayar yang login (`opencode auth list` -> kosong). Jatah harian free nggak terlihat dari CLI.
+
+## Aturan kerja yang dipegang
+
+- Jangan pernah minta kunci API / password lewat chat; Ardan yang isi sendiri di Settings app.
+- Verifikasi harus nyata: `npm run typecheck` + `npm run build` sebelum bilang selesai.
+- Sebelum ubah kode: baca `AGENTS.md` + `docs/` (arsitektur, data-model, alur-produksi, konvensi).
