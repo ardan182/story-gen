@@ -72,3 +72,27 @@ Catatan lengkap: `.opencode/plan/bang-story-flow-extension-bridge.md`.
 - Jalur alternatif: `muse.ai` (video), `nexabot.id` (video + suara narasi).
 
 Risiko yang sudah tercatat: DOM Flow berubah sewaktu-waktu, ToS Google / penandaan akun akibat otomasi UI, permission `debugger` sensitif untuk review Chrome Web Store, dan bridge lokal wajib bind `127.0.0.1` + token per sesi.
+
+## Rencana aktif: ganti Higgsfield -> Canvas Gemini (diputuskan 17-18 Dec 2026)
+
+Keputusan final dari Ardan:
+- **Higgsfield dihapus total** (fix, bukan opsi). Semua generate gambar lewat browser.
+- Pondasi: **Canvas app sendiri** di Gemini Canvas, di-share live, link-nya dipakai Bang Story.
+- Urutan kerja: **Canvas dulu** (naskah + gambar), baru rombak Bang Story. Jangan buang Higgsfield sebelum Canvas terbukti.
+- Nama objek global di Canvas app: `bqCanvas` (bukan `psCanvas`).
+
+Fakta teknis kunci (dari bedah referensi PLANET STORY 0.2.46 + riset):
+- Canvas app yang berisi `const apiKey = "";` akan diisi Gemini dengan API key asli saat compile: tanpa kuota per-menit sendiri, hanya untuk model sesi itu, mati saat tab ditutup. App memanggil `https://generativelanguage.googleapis.com` dengan key itu.
+- Di referensi: `PICTURES_CANVAS_ONLY = true` -> SEMUA gambar (klip + lembar karakter) lewat Canvas `psCanvas.image`; video wajib Google Flow (sejak 10 Nov 2026); cadangan gambar 9Router/Higgsfield.
+- Extension memanggil `window.psCanvas.image/text` via `chrome.scripting.executeScript({world:'MAIN', allFrames:true})` di iframe sandbox; tanpa ubah halaman.
+- `canvasUrl` diambil dari `https://story.planetsoft.id/member-api/public` (sekarang kosong) dengan fallback hardcoded.
+- Canvas nggak bikin video. Video nanti: Nexa (nexabot.id) pilihan pertama, Flow belakangan, Muse opsional. Semua butuh login user di Chrome.
+
+Langkah besok (Ardan bikin Canvas di Gemini; Dadang siapkan panduan):
+1. `canvasApp.md` — instruksi + isi app (bqCanvas.image + bqCanvas.text + UI tes minimal).
+2. Extension kecil `bang-story-canvas` (manifest + popup/content, TANPA debugger).
+3. Baru sentuh `src/main/` Bang Story: modul `canvas.ts`, ganti sumber gambar, hapus higgsfield.
+
+Belum pasti & harus dites dulu: apakah kunci suntikan Canvas masih jalan di app buatan sendiri, dan seberapa cepat kena limit. Kalau gagal -> rencana B, jangan maksa.
+
+Pertanyaan terbuka: link Canvas app dari Ardan; apakah Ardan punya akun Nexa/Muse.
