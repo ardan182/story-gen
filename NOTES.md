@@ -50,3 +50,25 @@ Ditulis oleh Dadang (Hermes) untuk dipakai lintas sesi. **Bukan kode, bukan doku
 - Jangan pernah minta kunci API / password lewat chat; Ardan yang isi sendiri di Settings app.
 - Verifikasi harus nyata: `npm run typecheck` + `npm run build` sebelum bilang selesai.
 - Sebelum ubah kode: baca `AGENTS.md` + `docs/` (arsitektur, data-model, alur-produksi, konvensi).
+
+## Acuan & referensi (menunggu dari Ardan)
+
+- Sample hasil jadi (video acuan) — Ardan belum kasih path; nanti disimpan di folder kerja project.
+- Exe referensi: `C:\Users\ardan\Documents\planet story app\PlanetStory-Setup-0.2.44.exe` (150 MB, 7 Dec 2026). Sudah terpasang di Windows; path `C:\Program Files\...` belum dikonfirmasi.
+- `C:\Users\ardan\Documents\bang story\Bang Story v1.0.0.zip` = **source zip**, bukan exe. Ekstrakannya di folder sebelahnya (18,8 MB, tanpa node_modules).
+- Ardan akan extract sendiri dan memberi tahu folder referensinya.
+
+## Arsitektur "tanpa API" PLANET STORY (browser bridge)
+
+Catatan lengkap: `.opencode/plan/bang-story-flow-extension-bridge.md`.
+
+- App desktop membuka WebSocket lokal `ws://127.0.0.1:47613/flow` (protocol 3). Extension Chrome MV3 "PLANET STORY untuk Google Flow" v1.8.2 konek ke situ.
+- Permission extension: `debugger`, `scripting`, `downloads`, `storage`, `alarms`. Host: `flow.google.com`, `labs.google`, `gemini.google.com`, `*.scf.usercontent.goog`; opsional `muse.ai`, `nexabot.id`.
+- Adapter DOM `pf-dom.js` mencari prompt box, tombol Generate, slider durasi, file input lembar karakter, tile hasil, menu download.
+- Klik sintetis diabaikan Flow -> dikirim sebagai trusted click lewat `chrome.debugger` / CDP `Input.dispatchMouseEvent`.
+- Unggah lewat file input Flow; unduh lewat `chrome.downloads`.
+- Memakai profil Chrome pribadi pengguna, karena profil terpisah ditolak Flow sebagai "unusual activity".
+- Butuh dua tab: Flow (generate video) + Gemini Canvas share yang mengekspos `window.psCanvas.image` dan `window.psCanvas.text`.
+- Jalur alternatif: `muse.ai` (video), `nexabot.id` (video + suara narasi).
+
+Risiko yang sudah tercatat: DOM Flow berubah sewaktu-waktu, ToS Google / penandaan akun akibat otomasi UI, permission `debugger` sensitif untuk review Chrome Web Store, dan bridge lokal wajib bind `127.0.0.1` + token per sesi.
