@@ -6,6 +6,16 @@ narator, lalu semuanya dirangkai di editor timeline dan diekspor jadi MP4 dengan
 
 Baca [docs/PRD.md](docs/PRD.md) dulu (status produk, yang sudah/belum dikerjakan, keputusan mengikat), lalu file ini sebelum mengubah kode. Detail lengkapnya ada di folder [`docs/`](docs/README.md).
 
+## Mulai dari mana (untuk agent)
+
+1. **`docs/PRD.md`** — status produk: apa yang sudah jadi, apa yang belum, urutan backlog, risiko, definisi selesai.
+   Dokumen itu yang menentukan prioritas; kalau bertentangan dengan dokumen lain, PRD menang.
+2. `AGENTS.md` (file ini) — aturan kode yang tidak boleh dilanggar.
+3. `docs/<topik>.md` sesuai area yang disentuh.
+4. `NOTES.md` — catatan operasional (akses PC, cara push, status dependency).
+
+Setelah selesai bekerja: perbarui bagian **2. Status saat ini** di `docs/PRD.md`.
+
 ## Perintah
 
 ```bash
