@@ -60,6 +60,7 @@ dengan satu proyek tersimpan, satu timeline, dan hasil ekspor yang konsisten den
 | Naskah (Ide → Naskah) | ✅ jalan | default lewat Canvas Gemini (`canvasStory`), cadangan LLM Gemini/OpenRouter/Groq/endpoint custom |
 | Rencana visual + storyboard | ✅ jalan | prompt gambar/video per adegan, karakter, wardrobe |
 | Gambar (klip + lembar karakter) | ✅ jalan | Canvas Gemini lewat Chrome; tanpa kunci API, antrean satu per satu; skema JSON dikirim di prompt |
+| Tampilan Ide & Storyboard | ✅ selesai | dua kartu besar sumber gambar (Canvas Gemini + status Connected di kiri bawah), tanpa pilih model dan tanpa angka kredit |
 | Lembar karakter dari file sendiri | ✅ selesai | tiap pemeran (1, 2, dst.) bisa **generate** lewat Canvas atau **unggah** PNG/JPG/WebP maks 6 MB; hasilnya `provider: local`, `kind: image`, mengisi `sheet_asset_id` |
 | Pemeran lahir dari naskah | ✅ selesai | `SCRIPT_SCHEMA.characters` (nama, identity, outfit); pemeran disimpan sebelum storyboard, muncul di langkah Naskah |
 | Batas 3 pemeran berulang | ✅ selesai | `MAX_CHARACTERS = 3` di `repo.ts`; sisanya **figuran** (disebut dalam aksi adegan, tanpa nama, tanpa lembar) |
@@ -205,6 +206,20 @@ setelah tab Canvas terbuka.
   pemeran yang sudah punya lembar (hasil generate atau unggahan) selalu dipertahankan.
 - Diuji pada salinan `studio.db`: "Steve" (disebut naskah baru) dan "Berlembar" (punya sheet) bertahan,
   "Maya"/"Lama" terhapus; penambahan 5 nama berhenti di slot ke-3.
+
+### 3.10 Rombak tampilan sumber gambar + tema terang/gelap (18 Des 2026)
+
+- `ModelSection` di langkah Ide cerita menjadi **dua kartu besar** ala PLANET STORY: kartu **Gambar klip &
+  lembar karakter** (Canvas Gemini, status **Connected** di kiri bawah, tombol **Buka tab Canvas**) dan kartu
+  **Video AI** nonaktif dengan keterangan "Belum tersedia". Tidak ada pilihan model gambar/video, tidak ada
+  angka kredit.
+- Storyboard: label "Higgsfield · pakai kredit" diganti **Video AI · belum tersedia**; tombol video tetap ada
+  dan langsung menampilkan pesan bahwa sumber video berikutnya (Nexa/Muse/Flow) belum disambungkan.
+- Pengaturan › Gambar dan video memakai `CanvasSection`: status koneksi, tombol Buka tab Canvas, penjelasan
+  extension "Mesin Video Gen", dan switch naskah lewat Canvas — tanpa input API key.
+- Tema terang/gelap: semua warna di `styles.css` menjadi variabel yang bisa ditimpa lewat
+  `:root[data-theme='dark']`; pilihan disimpan di localStorage `pabrik-cerita:theme` dan diterapkan sebelum
+  render (`main.tsx` + `lib/theme.ts`), dengan pilihan Terang/Gelap di Pengaturan › Umum › Tampilan.
 
 ## 4. Backlog berurutan (status per 18 Des 2026 malam)
 
