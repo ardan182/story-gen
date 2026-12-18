@@ -51,7 +51,17 @@ function ffmpeg(args: string[], signal: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
     const p = execFile(binPath(ffmpegStatic!), ['-hide_banner', '-nostats', ...args], { windowsHide: true, maxBuffer: 32 * 1024 * 1024 }, (err, _out, stderr) => {
       if (signal.aborted) return reject(new Error('Dibatalkan'))
-      if (err) return reject(new Error(`FFmpeg gagal: ${String(stderr).split('\n').slice(-4).join(' ').trim()}`))
+      if (err) {
+        const code = (err as NodeJS.ErrnoException).code
+        if (code === 'EFTYPE' || code === 'ENOENT' || code === 'EACCES') {
+          return reject(
+            new Error(
+              `FFmpeg di komputer ini tidak bisa dijalankan (${code}). Berkas ffmpeg.exe rusak atau tidak lengkap — jalankan "node install.js" di node_modules/ffmpeg-static lalu coba lagi.`
+            )
+          )
+        }
+        return reject(new Error(`FFmpeg gagal: ${String(stderr).split('\n').slice(-4).join(' ').trim()}`))
+      }
       resolve(String(stderr))
     })
     signal.addEventListener('abort', () => p.kill('SIGKILL'), { once: true })
