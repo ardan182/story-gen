@@ -8,6 +8,7 @@ Mulai dari [AGENTS.md](../AGENTS.md): ringkasan proyek, perintah, peta kode, dan
 
 | Dokumen | Isi |
 |---|---|
+| [PRD.md](PRD.md) | **Status produk**: visi, yang sudah jadi, backlog, risiko, definisi selesai |
 | [arsitektur.md](arsitektur.md) | Proses Electron, IPC, event, antrean job, penyimpanan file dan database, keamanan |
 | [data-model.md](data-model.md) | Skema SQLite, migrasi, arti setiap kolom klip dan pengaturan editor, cara menambah kolom |
 | [alur-produksi.md](alur-produksi.md) | Ide → naskah → visual → gambar/video → narasi → caption, termasuk prompt AI |

@@ -4,7 +4,7 @@ Pabrik Cerita adalah aplikasi desktop (Electron + React + TypeScript) yang mengu
 AI menulis naskah dan rencana visual, Higgsfield membuat gambar dan video, Gemini atau ElevenLabs membuat suara
 narator, lalu semuanya dirangkai di editor timeline dan diekspor jadi MP4 dengan FFmpeg.
 
-Baca file ini dulu sebelum mengubah kode. Detail lengkapnya ada di folder [`docs/`](docs/README.md).
+Baca [docs/PRD.md](docs/PRD.md) dulu (status produk, yang sudah/belum dikerjakan, keputusan mengikat), lalu file ini sebelum mengubah kode. Detail lengkapnya ada di folder [`docs/`](docs/README.md).
 
 ## Perintah
 
