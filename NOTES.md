@@ -107,4 +107,5 @@ Nama produk resmi: **PABRIK CERITA** (ditulis biasa: **Pabrik Cerita**).
 - sumber awal / referensi: Bang Story v1.0.0 (source sendiri) dan PLANET STORY 0.2.46 (referensi alur, bukan kode)
 - nama penulis/atribusi `Bang Tutorial` dipertahankan (channel + author di package.json) sampai Ardan memutuskan lain.
 - extension Chrome: "Mesin Video Gen" (folder `D:\_ARDAN\_project\mesin-video-gen`)
-- app Canvas Gemini: `window.bqCanvas`, share link `https://share.gemini.google/U6vx0Qm0oUpR`
+- app Canvas Gemini: `window.bqCanvas`, share link `https://share.gemini.google/OUaPo8VACIyG`
+- app Canvas v4 (v4.0.0): log panggilan + status bar di app Canvas (baris Gambar: N berhasil... dan riwayat), file sumber q-canvas-v4.html di Downloads PC.

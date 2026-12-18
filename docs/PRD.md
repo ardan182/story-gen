@@ -122,7 +122,7 @@ App desktop ←→ (nanti) WebSocket lokal ←→ Extension Chrome MV3 ←→ fr
 Fakta teknis yang sudah terverifikasi (jangan diubah tanpa alasan kuat):
 
 - App Canvas di-host di Gemini, dibagikan sebagai link publik:
-  `https://share.gemini.google/U6vx0Qm0oUpR` (mengarah ke `gemini.google.com/share/...`).
+  `https://share.gemini.google/OUaPo8VACIyG` (mengarah ke `gemini.google.com/share/...`).
 - Global yang diekspos app: **`window.bqCanvas`** dengan `image({prompt, aspect, refs})` dan
   `text({system, prompt, schema, maxTokens, model})`.
 - Kunci API **disuntikkan Canvas** ke baris literal `const apiKey = "";` yang harus jadi statement pertama
