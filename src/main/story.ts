@@ -3,7 +3,17 @@ import { LANGUAGES, clipCountFor } from '@shared/models'
 import { estimateNarrationMs, needsVisual } from '@shared/script'
 import { getStyle } from '@shared/styles'
 import type { CameraPresetId, Clip, MotionStrength, MusicPrompt, ProjectBundle, TransitionId } from '@shared/types'
-import { applyVisuals, charactersOf, clipsOf, getBundle, getProject, replaceScript, type SceneVisual } from './repo'
+import {
+  MAX_CHARACTERS,
+  applyScriptCharacters,
+  applyVisuals,
+  charactersOf,
+  clipsOf,
+  getBundle,
+  getProject,
+  replaceScript,
+  type SceneVisual
+} from './repo'
 import { generateJson } from './services/llm'
 
 const CAMERA_IDS = CAMERA_PRESETS.map((c) => c.id)
@@ -24,6 +34,29 @@ const SCRIPT_SCHEMA = {
   additionalProperties: false,
   properties: {
     title: { type: 'string', description: 'Short catchy video title in the target language, max 60 characters.' },
+    characters: {
+      type: 'array',
+      description:
+        'The recurring cast of the whole video, main character first, at most three. Everyone else is an extra and must not be listed here. Empty for a video with no people.',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          name: { type: 'string', description: 'The name used in this script (a plain personal name, not a role).' },
+          identity: {
+            type: 'string',
+            description:
+              'English, who they are and what they look like WITHOUT clothing: species (write "human" for people), gender, age, height and build, skin tone, face, hair, permanent body traits. No clothing, no art-style words.'
+          },
+          outfit: {
+            type: 'string',
+            description:
+              'English, the default outfit this character wears in most scenes, with colors and one signature accessory.'
+          }
+        },
+        required: ['name', 'identity', 'outfit']
+      }
+    },
     scenes: {
       type: 'array',
       items: {
@@ -50,6 +83,7 @@ const SCRIPT_SCHEMA = {
 
 interface ScriptPlan {
   title?: string
+  characters?: { name?: string; identity?: string; outfit?: string }[]
   scenes?: { title?: string; story?: string; narration?: string }[]
 }
 
@@ -65,18 +99,33 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
     'You turn an idea into a sequence of short scenes. Each scene has one line of voice-over.',
     'The first scene is a strong hook. The story has a clear beginning, rising tension and a satisfying ending. The last scene can invite viewers to subscribe.',
     'Keep facts accurate for history and science topics, and always call each character by the same name.',
+    `The cast is small: at most ${MAX_CHARACTERS} people carry the story, and only they go in "characters" (main character first). Everyone else is an extra: someone the story mentions in passing, never named, never listed as a character.`, 
     'The narration is voiced by an expressive text-to-speech model. Where it helps the delivery, add a few English vocal tags in angle brackets inside the narration, such as <short pause>, <long pause>, <chuckles>, <sigh>, <gasp> or <whispers>. Use them sparingly, at most one or two per scene, and never other markup.',
     `Write everything in ${lang}, except the vocal tags, which stay in English.`
   ].join(' ')
+  const known = charactersOf(projectId)
+  const room = Math.max(0, MAX_CHARACTERS - known.length)
   const prompt = [
     `Idea / synopsis:\n${project.synopsis}`,
     `Target video length: about ${project.durationSec} seconds.`,
-    `Write exactly ${count} scenes.`
+    `Write exactly ${count} scenes.`,
+    known.length
+      ? `Characters that already exist in this project — keep them, same name and same identity:\n${known
+          .map((c) => `- ${c.name}: ${c.description}`)
+          .join('\n')}`
+      : 'This project has no characters yet.',
+    room > 0
+      ? `Name at most ${MAX_CHARACTERS} recurring characters in "characters", main character first. You may add up to ${room} new one${room === 1 ? '' : 's'} on top of the existing ones.`
+      : `All ${MAX_CHARACTERS} character slots are taken by the existing characters: do not add new ones, and write the story with them.`
   ].join('\n\n')
 
   const plan = await generateJson<ScriptPlan>({ system, prompt, schema: SCRIPT_SCHEMA, name: 'script' })
   const scenes = (plan.scenes ?? []).filter((c) => str(c.narration) || str(c.story))
   if (!scenes.length) throw new Error('Model tidak menghasilkan adegan. Coba lagi atau pilih model lain di Pengaturan.')
+
+  const cast = (plan.characters ?? [])
+    .filter((c) => str(c.name))
+    .map((c) => ({ name: str(c.name), description: characterLook(c) }))
 
   replaceScript(
     projectId,
@@ -86,8 +135,11 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
       story: str(c.story),
       narration: str(c.narration),
       durationMs: estimateNarrationMs(str(c.narration))
-    }))
+    })),
+    cast.map((c) => c.name)
   )
+  // The cast is born with the script, so the storyboard already knows who is in it.
+  applyScriptCharacters(projectId, cast, MAX_CHARACTERS)
   return getBundle(projectId)
 }
 
@@ -263,7 +315,7 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     '2. Turn narration into a literal, showable moment. When the narration is a general statement ("after generations, children grow taller"), invent one concrete situation that shows it with visible evidence (a height chart, a comparison with an adult, an old photo), never a symbol or a vague mood.',
     '3. Describe people plainly as humans. Do not use words an image model may read literally or as fantasy, such as Martian, alien, native, creature, mutant, hybrid or "-born", unless they really are not human; describe the difference concretely instead ("a human teenager, about 2.1 m tall, very slender, long limbs, normal human face").',
     '4. Clothing must suit the place and action: no spacesuits or helmets inside a pressurized room, a spacesuit outside on an airless surface, period clothing for history. A recurring character keeps their default outfit (source "reference") unless the scene needs something else; then use "custom" and describe the new outfit in full. Describe the clothing of every extra too.',
-    '5. Keep every recurring character visually consistent: reuse the existing characters exactly as given (same name, identity and outfit) and only add characters that are missing. Characters are only people who appear in several scenes; one-off people are extras described inside the scene.',
+    `5. Keep every recurring character visually consistent: reuse the existing characters exactly as given (same name, identity and outfit) and only add characters that are missing. The video has at most ${MAX_CHARACTERS} recurring characters in total; everyone else is an extra (figuran): describe them inside the scene's action, never name them in "characters" and never give them a wardrobe entry.`, 
     '6. No readable text, signs, captions or labels in the image. Vary shot sizes, angles and camera moves across scenes so the video never feels repetitive.',
     'Write "world", "identity", "outfit", "setting", "action", "wardrobe", "framing", "avoid" and "motion" in English.'
   ].join('\n')
@@ -275,6 +327,7 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     `Frame format: ${project.aspectRatio === '9:16' ? 'vertical 9:16' : 'horizontal 16:9'}.`,
     `Idea of the video: ${project.synopsis}`,
     known.length ? `Existing characters (keep them exactly):\n${known.map((c) => `- ${c.name}: ${c.description}`).join('\n')}` : 'There are no existing characters yet.',
+    `Character budget: ${known.length} of ${MAX_CHARACTERS} recurring characters are already taken, so you may add ${Math.max(0, MAX_CHARACTERS - known.length)} more. Do not repeat the existing ones in "characters".`,
     `Full script:\n${script}`,
     `Write visuals for these scenes only: ${targets.map((t) => t.n).join(', ')}.`,
     `Allowed camera values: ${CAMERA_IDS.join(', ')}. Allowed strength values: ${STRENGTH_IDS.join(', ')}. Allowed transition values: ${TRANSITION_IDS.join(', ')}.`
@@ -299,9 +352,26 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     updates.push(toSceneVisual(t.clip, a))
   }
 
+  // Hard cap: keep the existing cast, then the new names that appear in the most scenes; the rest of
+  // the proposed cast silently becomes extras (applyVisuals ignores names it does not know).
+  const existingKeys = new Set(known.map((c) => c.name.trim().toLowerCase()))
+  const seenIn = new Map<string, number>()
+  for (const v of updates) {
+    for (const name of v.characterNames) {
+      const key = name.trim().toLowerCase()
+      seenIn.set(key, (seenIn.get(key) ?? 0) + 1)
+    }
+  }
+  const proposed = (plan.characters ?? []).filter((c) => str(c.name))
+  const kept = proposed.filter((c) => existingKeys.has(str(c.name).trim().toLowerCase()))
+  const fresh = proposed
+    .filter((c) => !existingKeys.has(str(c.name).trim().toLowerCase()))
+    .sort((a, b) => (seenIn.get(str(b.name).trim().toLowerCase()) ?? 0) - (seenIn.get(str(a.name).trim().toLowerCase()) ?? 0))
+    .slice(0, Math.max(0, MAX_CHARACTERS - known.length))
+
   applyVisuals(
     projectId,
-    (plan.characters ?? []).filter((c) => str(c.name)).map((c) => ({ name: str(c.name), description: characterLook(c) })),
+    [...kept, ...fresh].map((c) => ({ name: str(c.name), description: characterLook(c) })),
     updates
   )
   return getBundle(projectId)

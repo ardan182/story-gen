@@ -464,10 +464,27 @@ export interface ScriptScene {
  * Replaces all scenes with a freshly written script. Characters stay: the visual step reuses the ones
  * whose names come back, so their character sheets survive a rewrite.
  */
-export function replaceScript(projectId: string, title: string, scenes: ScriptScene[]): void {
+export function replaceScript(
+  projectId: string,
+  title: string,
+  scenes: ScriptScene[],
+  keepCharacterNames: string[] = []
+): void {
   const db = getDb()
   db.transaction(() => {
     db.prepare('DELETE FROM clips WHERE project_id = ?').run(projectId)
+    // A new script replaces the old cast: drop characters the new script never names. Ones with a
+    // character sheet are kept (the user may have generated or uploaded them) and shown again
+    // without a link, so re-running the visual plan can reuse them by name.
+    const keep = new Set(keepCharacterNames.map((n) => n.trim().toLowerCase()).filter(Boolean))
+    const orphans = db
+      .prepare(
+        `SELECT id, name FROM characters WHERE project_id = ? AND sheet_asset_id IS NULL
+           AND id NOT IN (SELECT character_id FROM assets WHERE character_id IS NOT NULL)`
+      )
+      .all(projectId) as Row[]
+    const drop = db.prepare('DELETE FROM characters WHERE id = ?')
+    for (const c of orphans) if (!keep.has(String(c.name).trim().toLowerCase())) drop.run(c.id)
     const insert = db.prepare(
       `INSERT INTO clips (id, project_id, sort, title, story, narration, duration_ms, character_ids)
        VALUES (?, ?, ?, ?, ?, ?, ?, '[]')`
@@ -491,6 +508,45 @@ export interface SceneVisual {
  * Stores a visual plan for some scenes. Characters are matched by name: known ones keep their look and
  * sheet, new ones are added. Each updated scene remembers the story it was planned from.
  */
+/** How many recurring characters a video may have; everyone else is an extra. */
+export const MAX_CHARACTERS = 3
+
+/**
+ * Stores the cast the script names, before any visual plan exists. Names already in the project are
+ * left untouched (so a generated or uploaded sheet survives), and the cast never exceeds `max`.
+ * Returns how many characters were added.
+ */
+export function applyScriptCharacters(
+  projectId: string,
+  characters: { name: string; description: string }[],
+  max: number = MAX_CHARACTERS
+): number {
+  const db = getDb()
+  let added = 0
+  db.transaction(() => {
+    const existing = db.prepare('SELECT id, name FROM characters WHERE project_id = ? ORDER BY sort').all(projectId) as Row[]
+    const byName = new Set(existing.map((c) => String(c.name).trim().toLowerCase()))
+    let total = existing.length
+    let sort = existing.length
+    for (const c of characters) {
+      const name = c.name.trim()
+      const key = name.toLowerCase()
+      if (!key || byName.has(key) || total >= max) continue
+      db.prepare('INSERT INTO characters (id, project_id, name, description, sort) VALUES (?, ?, ?, ?, ?)').run(
+        randomUUID(),
+        projectId,
+        name,
+        c.description,
+        sort++
+      )
+      byName.add(key)
+      total += 1
+      added += 1
+    }
+  })()
+  return added
+}
+
 export function applyVisuals(projectId: string, characters: { name: string; description: string }[], scenes: SceneVisual[]): void {
   const db = getDb()
   db.transaction(() => {

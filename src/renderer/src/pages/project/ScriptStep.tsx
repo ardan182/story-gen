@@ -164,7 +164,7 @@ function SceneCard({ clip, index, total, onInsert }: { clip: Clip; index: number
 
 /** Step 2: read and shape the scene-by-scene script before any pictures are made. */
 export function ScriptStep() {
-  const { project, clips, addClip, updateProject, flush, load } = useProject()
+  const { project, clips, characters, addClip, updateProject, flush, load } = useProject()
   const { toast, go } = useApp()
   const [busy, setBusy] = useState<'missing' | 'all' | null>(null)
   const [writer, setWriter] = useState<{ provider: LlmProvider; model: string } | null>(null)
@@ -249,6 +249,18 @@ export function ScriptStep() {
             <span className="rounded-full border border-line-2 bg-surface px-3 py-1.5 text-ink-2">Target {target}</span>
             <span className="text-muted">Durasi akhir tiap adegan mengikuti panjang suara narasinya.</span>
           </div>
+
+          {characters.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-[13px]">
+              <span className="font-semibold text-ink">Pemeran ({characters.length})</span>
+              {characters.map((c) => (
+                <span key={c.id} className="rounded-full border border-line-2 bg-surface px-3 py-1.5">
+                  {c.name}
+                </span>
+              ))}
+              <span className="text-muted">Maksimal 3 pemeran berulang — orang lain jadi figuran tanpa nama.</span>
+            </div>
+          )}
 
           {project.synopsis.trim() && (
             <div className="flex items-start gap-3 rounded-xl bg-sand px-4 py-3 text-[13px] text-ink-2">

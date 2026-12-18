@@ -61,6 +61,9 @@ dengan satu proyek tersimpan, satu timeline, dan hasil ekspor yang konsisten den
 | Rencana visual + storyboard | ✅ jalan | prompt gambar/video per adegan, karakter, wardrobe |
 | Gambar (klip + lembar karakter) | ✅ jalan | Canvas Gemini lewat Chrome; tanpa kunci API, antrean satu per satu; skema JSON dikirim di prompt |
 | Lembar karakter dari file sendiri | ✅ selesai | tiap pemeran (1, 2, dst.) bisa **generate** lewat Canvas atau **unggah** PNG/JPG/WebP maks 6 MB; hasilnya `provider: local`, `kind: image`, mengisi `sheet_asset_id` |
+| Pemeran lahir dari naskah | ✅ selesai | `SCRIPT_SCHEMA.characters` (nama, identity, outfit); pemeran disimpan sebelum storyboard, muncul di langkah Naskah |
+| Batas 3 pemeran berulang | ✅ selesai | `MAX_CHARACTERS = 3` di `repo.ts`; sisanya **figuran** (disebut dalam aksi adegan, tanpa nama, tanpa lembar) |
+| Pemeran yatim dibersihkan | ✅ selesai | saat naskah disusun ulang: pemeran tanpa lembar yang tidak disebut naskah baru dihapus; yang punya lembar dipertahankan |
 | Video AI | ⛔ belum tersedia | tombol tetap ada, pesan "belum tersedia"; Nexa/Muse/Flow belum disambungkan (Fase C) |
 | Narasi (TTS) | ✅ jalan | Gemini TTS (`gemini-3.8-flash-tts`) terbukti; ElevenLabs atau file unggahan sebagai opsi |
 | Caption (Whisper) | ✅ jalan | whisper.cpp lokal (`timedBy: whisper-dtw`), 44/44 klip ber-audio di dua proyek uji |
@@ -188,6 +191,20 @@ setelah tab Canvas terbuka.
   `projects/<id>/images/<uuid>.<ext>`, `probeSize()` wajib berhasil (file rusak ditolak), lalu
   `insertAsset({ kind:'image', provider:'local', characterId })` + `setCharacterSheet()` + `emit.character`.
 - Tidak ada perubahan skema DB (`characters.sheet_asset_id` sudah ada) dan tidak ada perubahan jalur generate.
+
+### 3.9 Pemeran: lahir dari naskah, maksimal tiga (18 Des 2026, malam)
+
+- **Pemeran sekarang dibuat di langkah Naskah**, bukan menunggu storyboard: `SCRIPT_SCHEMA` menambah
+  `characters[]` (`name`, `identity`, `outfit`, wajib), `generateScript()` memanggil
+  `applyScriptCharacters()` setelah `replaceScript()`. Langkah Naskah menampilkan baris "Pemeran (n)".
+- **Batas 3 pemeran berulang** (`MAX_CHARACTERS` di `src/main/repo.ts`, dipakai `story.ts`): prompt naskah
+  dan prompt visual sama-sama menyebut batas ini; hasil model dipotong di kode — untuk visual, nama baru
+  diurutkan menurut berapa adegan yang memakainya, lalu dipotong sesuai sisa slot. Sisanya **figuran**.
+- **Pemeran yatim**: `replaceScript()` menerima `keepCharacterNames` dan menghapus pemeran yang tidak
+  disebut naskah baru **hanya bila** belum punya `sheet_asset_id` dan tidak punya baris `assets`;
+  pemeran yang sudah punya lembar (hasil generate atau unggahan) selalu dipertahankan.
+- Diuji pada salinan `studio.db`: "Steve" (disebut naskah baru) dan "Berlembar" (punya sheet) bertahan,
+  "Maya"/"Lama" terhapus; penambahan 5 nama berhenti di slot ke-3.
 
 ## 4. Backlog berurutan (status per 18 Des 2026 malam)
 
