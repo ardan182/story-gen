@@ -313,14 +313,27 @@ export async function generateJson<T>(req: { system: string; prompt: string; sch
 
   if (canvasOn) {
     try {
-      const out = await canvasText(req.prompt, {
-        system: req.system,
-        schema: true,
-        maxTokens: CANVAS_MAX_TOKENS,
-        ...(req.signal ? { signal: req.signal } : {})
-      })
-      const parsed = extractJson(out.text) as T
-      return parsed
+      const schemaText = JSON.stringify(req.schema)
+      const required = (req.schema as { required?: string[] }).required ?? []
+      // Canvas only turns on JSON mode (`schema: true`); the real JSON Schema has to travel in the prompt.
+      const hint = `Balas HANYA satu objek JSON yang cocok dengan JSON Schema di bawah ini. Pakai nama field persis seperti di skema (tetap bahasa Inggris), tanpa markdown, tanpa penjelasan.\n\nJSON Schema:\n${schemaText}`
+      let lastRaw = ''
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const out = await canvasText(`${req.prompt}\n\n${hint}`, {
+          system: req.system,
+          schema: true,
+          maxTokens: CANVAS_MAX_TOKENS,
+          ...(req.signal ? { signal: req.signal } : {})
+        })
+        lastRaw = out.text ?? ''
+        const parsed = extractJson(lastRaw) as Record<string, unknown>
+        const missing = required.filter((k) => parsed?.[k] === undefined || parsed[k] === null)
+        if (!missing.length) return parsed as T
+      }
+      throw new LlmError(
+        `Balasan Canvas tidak mengikuti skema (field wajib hilang: ${required.join(', ')}). Potongan balasan: ${lastRaw.slice(0, 300)}`,
+        502
+      )
     } catch (e) {
       if (req.signal?.aborted) throw e
       const hasKey = provider === 'custom' ? !!settings.customBaseUrl.trim() : !!getSecret(provider)
@@ -334,7 +347,7 @@ export async function generateJson<T>(req: { system: string; prompt: string; sch
   return (await chatJson(compat(provider), model, req.system, req.prompt, req.schema, req.name, req.signal)) as T
 }
 
-const CANVAS_MAX_TOKENS = 8192
+const CANVAS_MAX_TOKENS = 16384
 
 function canvasFailure(e: unknown, what: string): string {
   const msg = (e as Error)?.message ?? String(e)
