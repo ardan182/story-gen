@@ -35,8 +35,6 @@ export function llmName(id: LlmProvider): string {
   return LLM_PROVIDERS.find((p) => p.id === id)?.name ?? id
 }
 
-/** Higgsfield image and video models live in ./higgsfield.ts, generated from the API docs. */
-
 /**
  * Gemini 3.8 TTS Voice Library voices that ship with a sample in the app (assets/voices/<id>.mp3). Used
  * when the live voice list cannot be fetched; the tone comes from each sample's persona.

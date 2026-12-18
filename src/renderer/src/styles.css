@@ -28,9 +28,40 @@
   --font-sans: 'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono Variable', Consolas, monospace;
 
-  --shadow-ink: 2px 2px 0 #1f1d1a;
-  --shadow-ink-md: 3px 3px 0 #1f1d1a;
-  --shadow-ink-lg: 4px 4px 0 #1f1d1a;
+  --shadow-ink: 2px 2px 0 var(--shadow-ink-color);
+  --shadow-ink-md: 3px 3px 0 var(--shadow-ink-color);
+  --shadow-ink-lg: 4px 4px 0 var(--shadow-ink-color);
+}
+
+:root {
+  --shadow-ink-color: #1f1d1a;
+}
+
+:root[data-theme='dark'] {
+  --color-paper: #14120f;
+  --color-surface: #1d1a16;
+  --color-sand: #27231e;
+  --color-ink: #f5f1e8;
+  --color-ink-2: #cfc8bb;
+  --color-muted: #a69f93;
+  --color-line: #2e2a24;
+  --color-line-2: #3d3830;
+  --color-line-3: #575046;
+  --color-accent: #ef5b3a;
+  --color-accent-dark: #ff8a6b;
+  --color-accent-soft: #2c1b15;
+  --color-sun: #ffc93c;
+  --color-sun-soft: #33290f;
+  --color-sun-ink: #ffd76a;
+  --color-ok-soft: #1c2e1d;
+  --color-ok-ink: #8fd694;
+  --color-info-soft: #16233a;
+  --color-info-ink: #8ebcf0;
+  --color-bad-soft: #351a17;
+  --color-bad-ink: #f19a8f;
+  --color-draft: #2a251f;
+
+  --shadow-ink-color: #000000;
 }
 
 @font-face {

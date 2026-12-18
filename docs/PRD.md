@@ -58,16 +58,18 @@ dengan satu proyek tersimpan, satu timeline, dan hasil ekspor yang konsisten den
 |---|---|---|
 | Naskah (Ide → Naskah) | ✅ jalan | LLM via Gemini/OpenRouter/Groq/endpoint custom |
 | Rencana visual + storyboard | ✅ jalan | prompt gambar/video per adegan, karakter, wardrobe |
-| Gambar & video | ⚠️ **sedang diganti** | sekarang Higgsfield API; akan diganti Canvas Gambar |
+| Gambar (klip + lembar karakter) | ✅ jalan | Canvas Gemini lewat Chrome; tanpa kunci API, antrean `canvas` satu per satu |
+| Video AI | ❌ belum tersedia | tombol tetap ada tetapi menampilkan pesan; Nexa/Muse/Flow belum disambungkan |
 | Narasi (TTS) | ✅ jalan | Gemini TTS, ElevenLabs, atau file unggahan |
 | Caption (Whisper) | ✅ jalan | whisper.cpp lokal + pencocokan kata naskah |
 | Editor + timeline | ✅ jalan | split, transisi, gerak kamera, overlay, musik |
 | Ekspor MP4 | ✅ jalan | FFmpeg, pratinjau konsisten |
+| Tema terang/gelap | ✅ selesai | pilihan di Pengaturan › Umum › Tampilan, tersimpan di localStorage |
 | Nama produk Pabrik Cerita | ✅ selesai | rename menyeluruh, migrasi folder data |
-| Extension "Mesin Video Gen" | ✅ status konek | tahap 1 selesai; belum tersambung ke app |
-| Canvas Gemini sebagai backend | ✅ terbukti | app sendiri, naskah + gambar jalan |
+| Extension "Mesin Video Gen" | ✅ tersambung | WebSocket 47700; status koneksi di Pengaturan dan langkah Ide cerita |
+| Canvas Gemini sebagai backend | ✅ jalan | naskah + gambar lewat `src/main/canvas.ts` |
 | Jalur video tanpa API | ❌ belum | Nexa/Muse/Flow belum diimplementasikan |
-| Higgsfield dihapus dari kode | ❌ belum | masih jadi provider aktif |
+| Higgsfield dihapus dari kode | ✅ selesai | layanan, katalog model, estimasi kredit, dan UI terkait sudah dihapus |
 
 ---
 

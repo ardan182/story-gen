@@ -1,171 +1,113 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Film, Image as ImageIcon, Move, Users } from 'lucide-react'
-import { effectiveResolution, fitDuration, getImageModel, getVideoModel, hfModelOptions, maxRefs, resolutionOptions } from '@shared/higgsfield'
-import type { CreditEstimate, ModelOption, Project } from '@shared/types'
-import { ModelLogo } from '../../components/ModelLogo'
-import { ModelPicker } from '../../components/ModelPicker'
-import { Segmented, Spinner } from '../../components/ui'
-import { creditLabel } from '../../lib/format'
-import { useEstimate, useEstimates } from '../../lib/useEstimate'
+import { ExternalLink, Film, Image as ImageIcon, Move, Users } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Badge, Button, cx } from '../../components/ui'
+import { errorText } from '../../lib/format'
+import { useCanvasStatus } from '../../lib/useCanvas'
+import { useApp } from '../../store/app'
 
-const IMAGE_OPTIONS = hfModelOptions('image')
-const VIDEO_OPTIONS = hfModelOptions('video')
-const IMAGE_IDS = IMAGE_OPTIONS.map((o) => o.id)
-const VIDEO_IDS = VIDEO_OPTIONS.map((o) => o.id)
-
-/** Adds each model's estimated credits to its picker row once a Higgsfield key is known to exist. */
-function withCosts(options: ModelOption[], costs: Record<string, CreditEstimate | null>, unit: (id: string) => string, on: boolean): ModelOption[] {
-  if (!on) return options
-  return options.map((o) => ({
-    ...o,
-    credits: o.id in costs ? (costs[o.id]?.credits ?? null) : undefined,
-    usd: costs[o.id]?.usd ?? null,
-    creditUnit: unit(o.id)
-  }))
-}
-
-function Cost({
-  value,
-  hasKey,
+function LargeCard({
+  icon,
+  title,
+  badge,
+  disabled,
   children
 }: {
-  value: CreditEstimate | null | undefined
-  hasKey: boolean | null
-  children: (credits: number) => ReactNode
+  icon: ReactNode
+  title: string
+  badge: ReactNode
+  disabled?: boolean
+  children: ReactNode
 }) {
-  if (hasKey === false) return <span className="text-muted">Perkiraan kredit muncul setelah kunci Higgsfield diisi di Pengaturan.</span>
-  if (value === undefined)
-    return (
-      <span className="flex items-center gap-1.5 text-muted">
-        <Spinner className="size-3" />
-        Menghitung kredit…
-      </span>
-    )
-  if (value === null) return <span className="text-muted">Perkiraan kredit belum tersedia.</span>
-  return <span>{children(value.credits)}</span>
-}
-
-function Card({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-2xl border border-line-2 bg-surface p-3">
-      <span className="flex items-center gap-2 text-[13px] font-semibold text-ink-2">
-        {icon}
-        {title}
-      </span>
+    <div
+      aria-disabled={disabled || undefined}
+      className={cx(
+        'flex min-w-0 flex-col gap-3 rounded-2xl border-[1.5px] bg-surface p-5',
+        disabled ? 'border-dashed border-line-2' : 'border-line-2'
+      )}
+    >
+      <div className="flex items-start gap-3">
+        <span
+          className={cx(
+            'flex size-11 shrink-0 items-center justify-center rounded-xl border border-ink',
+            disabled ? 'bg-sand text-muted shadow-none' : 'bg-accent-soft text-accent-dark shadow-ink'
+          )}
+        >
+          {icon}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={cx('text-[15px] font-bold', disabled && 'text-ink-2')}>{title}</span>
+            {badge}
+          </div>
+        </div>
+      </div>
       {children}
     </div>
   )
 }
 
-/** Which Higgsfield models draw and animate this project's clips. */
-export function ModelSection({
-  project,
-  clipCount,
-  perClip,
-  onChange
-}: {
-  project: Project
-  clipCount: number
-  perClip: number
-  onChange: (patch: { imageModel?: string; videoModel?: string; videoResolution?: string | null }) => void
-}) {
-  const image = getImageModel(project.imageModel)
-  const video = getVideoModel(project.videoModel)
-  const seconds = fitDuration(video, perClip) ?? perClip
-  const imageCost = useEstimate('image', image.id, project.aspectRatio)
-  const resolutions = resolutionOptions(video)
-  const resolution = effectiveResolution(video, project.videoResolution)
-  const videoCost = useEstimate('video', video.id, project.aspectRatio, perClip, resolution)
-  const [hasKey, setHasKey] = useState<boolean | null>(null)
+/** Image generation source (Canvas Gemini via Chrome) and the status of the future AI video source. */
+export function ModelSection({ clipCount }: { clipCount: number }) {
+  const canvas = useCanvasStatus()
+  const { toast } = useApp()
 
-  useEffect(() => {
-    void window.api.settings.keys().then((keys) => setHasKey(!!keys.find((k) => k.provider === 'higgsfield')?.configured))
-  }, [])
-
-  const imageCosts = useEstimates('image', IMAGE_IDS, project.aspectRatio, undefined, hasKey === true)
-  const videoCosts = useEstimates('video', VIDEO_IDS, project.aspectRatio, perClip, hasKey === true)
-  const imageModels = useMemo(() => withCosts(IMAGE_OPTIONS, imageCosts, () => '', hasKey === true), [imageCosts, hasKey])
-  const videoModels = useMemo(
-    () => withCosts(VIDEO_OPTIONS, videoCosts, (id) => `${fitDuration(getVideoModel(id), perClip)} dtk`, hasKey === true),
-    [videoCosts, perClip, hasKey]
-  )
+  const focusCanvas = async (): Promise<void> => {
+    try {
+      await window.api.canvas.focusTab()
+    } catch (e) {
+      toast('error', errorText(e))
+    }
+  }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       <div className="flex items-baseline gap-2">
-        <span className="text-sm font-semibold">Model AI</span>
-        <span className="text-[13px] text-muted">
-          {IMAGE_OPTIONS.length} model gambar dan {VIDEO_OPTIONS.length} model video dari Higgsfield
-        </span>
+        <span className="text-sm font-semibold">Gambar dan video</span>
+        <span className="text-[13px] text-muted">tanpa kunci API — lewat Chrome</span>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Card icon={<ImageIcon className="size-4" />} title="Gambar klip">
-          <ModelPicker
-            value={image.id}
-            models={imageModels}
-            footerNote={hasKey ? 'kredit per gambar, perkiraan Higgsfield untuk akunmu' : undefined}
-            renderIcon={(m) => <ModelLogo family={m.family} />}
-            detail="description"
-            tagFilters={['Rekomendasi', 'Referensi', 'GPT Image', 'Soul', 'Recraft', '4K']}
-            menuClassName="w-[430px]"
-            onChange={(id) => onChange({ imageModel: id })}
-          />
-          <p className="text-[12.5px] leading-snug text-ink-2">
-            <Cost value={imageCost} hasKey={hasKey}>
-              {(c) => (
-                <>
-                  ≈ {creditLabel(c)} kredit per gambar · {clipCount} gambar ≈ <b className="font-semibold text-ink">{creditLabel(c * clipCount)} kredit</b>
-                </>
-              )}
-            </Cost>
+      <div className="grid grid-cols-2 gap-4">
+        <LargeCard
+          icon={<ImageIcon className="size-5" />}
+          title="Gambar klip & lembar karakter"
+          badge={canvas.connected ? <Badge tone="ok">Terhubung</Badge> : <Badge tone="draft">Belum tersambung</Badge>}
+        >
+          <p className="text-[13px] leading-relaxed text-ink-2">
+            Gambar klip dan lembar karakter dibuat di <strong className="font-semibold text-ink">Canvas Gemini</strong> yang terbuka di Chrome,
+            memakai akun Google kamu sendiri. Tidak perlu kunci API.
           </p>
-          <p className="flex items-start gap-1.5 text-[12.5px] leading-snug text-muted">
-            <Users className="mt-px size-3.5 shrink-0" />
-            {maxRefs(image)
-              ? 'Pakai lembar karakter, jadi wajah dan kostum tokoh tetap sama di tiap klip.'
-              : 'Tanpa lembar karakter, jadi tampilan tokoh bisa sedikit berubah antar klip.'}
-          </p>
-        </Card>
-        <Card icon={<Film className="size-4" />} title="Video AI">
-          <ModelPicker
-            value={video.id}
-            models={videoModels}
-            footerNote={hasKey ? `kredit per video untuk klip ±${perClip} detik` : undefined}
-            renderIcon={(m) => <ModelLogo family={m.family} />}
-            detail="description"
-            tagFilters={['Rekomendasi', 'Kling', 'Seedance', 'Wan', 'Referensi', '4K']}
-            align="right"
-            menuClassName="w-[430px]"
-            onChange={(id) => onChange({ videoModel: id })}
-          />
-          {resolutions.length > 1 ? (
-            <div className="flex items-center gap-2.5">
-              <span className="shrink-0 text-[12.5px] font-medium text-ink-2">Resolusi</span>
-              <Segmented
-                size="sm"
-                value={resolution ?? resolutions[0]}
-                onChange={(v) => onChange({ videoResolution: v })}
-                options={resolutions.map((r) => ({ id: r, label: r.toUpperCase() === '4K' || r.toUpperCase() === '2K' ? r.toUpperCase() : r }))}
-                className="min-w-0 flex-1"
-              />
-            </div>
-          ) : (
-            resolution && <p className="text-[12.5px] text-ink-2">Resolusi {resolution} (satu-satunya pilihan model ini)</p>
+          <div className="flex flex-col gap-1.5 text-[12.5px] leading-snug text-muted">
+            <span className="flex items-start gap-1.5">
+              <Users className="mt-px size-3.5 shrink-0" />
+              Lembar karakter menjaga wajah dan kostum tokoh tetap sama di tiap klip.
+            </span>
+            <span className="flex items-start gap-1.5">
+              <ImageIcon className="mt-px size-3.5 shrink-0" />
+              {clipCount} gambar klip akan dibuat untuk proyek ini.
+            </span>
+          </div>
+          {!canvas.connected && (
+            <p className="rounded-lg bg-sun-soft px-2.5 py-1.5 text-xs text-sun-ink">
+              Pasang ekstensi Chrome "Mesin Video Gen", lalu buka tab app Canvas Gemini dan biarkan tersambung.
+            </p>
           )}
-          <p className="text-[12.5px] leading-snug text-ink-2">
-            <Cost value={videoCost} hasKey={hasKey}>
-              {(c) => (
-                <>
-                  ≈ {creditLabel(c)} kredit per video {seconds} detik{resolution ? `, ${resolution}` : ''}
-                </>
-              )}
-            </Cost>
+          <div className="mt-auto flex items-center gap-2 pt-1">
+            <Button size="sm" icon={<ExternalLink className="size-4" />} onClick={() => void focusCanvas()}>
+              Buka tab Canvas
+            </Button>
+            {canvas.connected && canvas.extensionVersion && <span className="text-xs text-muted">Ekstensi v{canvas.extensionVersion}</span>}
+          </div>
+        </LargeCard>
+
+        <LargeCard icon={<Film className="size-5" />} title="Video AI" badge={<Badge tone="draft">Belum tersedia</Badge>} disabled>
+          <p className="text-[13px] leading-relaxed text-ink-2">
+            Belum tersedia — sumber video berikutnya (Nexa/Muse/Flow) belum disambungkan.
           </p>
           <p className="flex items-start gap-1.5 text-[12.5px] leading-snug text-muted">
             <Move className="mt-px size-3.5 shrink-0" />
-            Hanya untuk klip yang kamu jadikan Video AI. Gerak kamera tetap gratis.
+            Sementara itu, pakai Gerak kamera yang dirender gratis di komputer.
           </p>
-        </Card>
+        </LargeCard>
       </div>
     </div>
   )

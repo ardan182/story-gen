@@ -38,8 +38,7 @@ const api: StudioApi = {
     missingTts: call('generate:missingTts'),
     narration: call('generate:narration'),
     syncCaptions: call('generate:syncCaptions'),
-    cancel: call('generate:cancel'),
-    estimate: call('generate:estimate')
+    cancel: call('generate:cancel')
   },
   clips: {
     split: call('clips:split'),
@@ -83,12 +82,17 @@ const api: StudioApi = {
     remove: call('whisper:remove'),
     openFolder: call('whisper:openFolder')
   },
+  canvas: {
+    status: call('canvas:status'),
+    focusTab: call('canvas:focusTab')
+  },
   on: {
     whisper: listen(EVENTS.whisper),
     job: listen(EVENTS.job),
     clip: listen(EVENTS.clip),
     character: listen(EVENTS.character),
-    asset: listen(EVENTS.asset)
+    asset: listen(EVENTS.asset),
+    canvas: listen(EVENTS.canvas)
   }
 }
 

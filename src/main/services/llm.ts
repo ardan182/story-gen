@@ -1,6 +1,7 @@
 import type { KeyTestResult, LlmProvider, ModelList, ModelOption, ModelSource } from '@shared/types'
 import { getSecret, PROVIDER_NAMES } from '../secrets'
 import { getSettings, readCache, writeCache } from '../settings'
+import { canvasStatus, canvasText } from '../canvas'
 import * as eleven from './elevenlabs'
 import * as gemini from './gemini'
 import { readError } from './http'
@@ -300,10 +301,45 @@ export function activeLlm(): ActiveLlm {
   return { provider: s.llmProvider, model: s.llmModels[s.llmProvider]?.trim() ?? '' }
 }
 
-/** Generates a JSON object that follows `schema` with whichever LLM the user made active. */
+/** Generates a JSON object that follows `schema` with whichever LLM the user made active.
+ *
+ *  When the Canvas Gemini tab is connected and `canvasStory` is on (the default), the script, the
+ *  visual plan, and the music prompt come from the Canvas app instead: free, no API key. Only when
+ *  Canvas fails AND a key for the active LLM provider is saved does the request fall back to it. */
 export async function generateJson<T>(req: { system: string; prompt: string; schema: object; name: string; signal?: AbortSignal }): Promise<T> {
+  const settings = getSettings()
   const { provider, model } = activeLlm()
+  const canvasOn = settings.canvasStory && canvasStatus().connected
+
+  if (canvasOn) {
+    try {
+      const out = await canvasText(req.prompt, {
+        system: req.system,
+        schema: true,
+        maxTokens: CANVAS_MAX_TOKENS,
+        ...(req.signal ? { signal: req.signal } : {})
+      })
+      const parsed = extractJson(out.text) as T
+      return parsed
+    } catch (e) {
+      if (req.signal?.aborted) throw e
+      const hasKey = provider === 'custom' ? !!settings.customBaseUrl.trim() : !!getSecret(provider)
+      if (!hasKey) throw new LlmError(canvasFailure(e, 'naskah'), 502)
+      // a key exists: fall through to the provider below
+    }
+  }
+
   if (!model) throw new LlmError(`Pilih model ${PROVIDER_NAMES[provider]} dulu di Pengaturan › Kunci API dan model.`)
   if (provider === 'gemini') return (await gemini.generateJson(model, req.system, req.prompt, req.schema)) as T
   return (await chatJson(compat(provider), model, req.system, req.prompt, req.schema, req.name, req.signal)) as T
+}
+
+const CANVAS_MAX_TOKENS = 8192
+
+function canvasFailure(e: unknown, what: string): string {
+  const msg = (e as Error)?.message ?? String(e)
+  if (/belum tersambung|tidak ada tab|belum siap|bukan ekstensi/i.test(msg)) {
+    return `Canvas Gemini belum tersambung, jadi ${what} belum bisa dibuat. Buka Chrome dengan tab app Canvas Gemini, sambungkan ekstensi "Mesin Video Gen", lalu coba lagi.`
+  }
+  return `Canvas Gemini gagal membuat ${what}: ${msg}`
 }

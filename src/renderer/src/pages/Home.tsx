@@ -10,6 +10,7 @@ import { StyleMenu } from '../components/StyleMenu'
 import { Badge, Button, Chip, IconButton, Menu, confirmDialog, cx } from '../components/ui'
 import { errorText, mmss, relativeTime } from '../lib/format'
 import { TTS_NAMES, ttsReadiness, usableTts } from '../lib/keys'
+import { useCanvasStatus } from '../lib/useCanvas'
 import { useApp } from '../store/app'
 
 const STATUS: Record<ProjectStatus, { label: string; tone: 'draft' | 'info' | 'warn' | 'ok' }> = {
@@ -57,6 +58,7 @@ export function Home() {
   const [styleId, setStyleId] = useState('stickman')
   const [tts, setTts] = useState<TtsProvider>('gemini')
   const [creating, setCreating] = useState(false)
+  const canvas = useCanvasStatus()
 
   const refresh = (): void => {
     window.api.projects
@@ -96,7 +98,7 @@ export function Home() {
       return !!k?.configured && k.lastOk !== false
     }
     const issues: { what: string; blocks: string }[] = []
-    if (!ok('higgsfield')) issues.push({ what: 'kunci Higgsfield', blocks: 'gambar' })
+    if (!canvas.connected) issues.push({ what: 'ekstensi Chrome "Mesin Video Gen"', blocks: 'gambar' })
     const llm = appSettings.llmProvider
     if (!ok(llm)) issues.push({ what: `kunci ${llmName(llm)}`, blocks: 'cerita' })
     else if (!appSettings.llmModels[llm]) issues.push({ what: `model ${llmName(llm)}`, blocks: 'cerita' })
@@ -104,7 +106,7 @@ export function Home() {
     const tts = ttsReadiness(keys)
     if (!tts.gemini.ok && !tts.elevenlabs.ok) issues.push({ what: 'kunci Gemini atau ElevenLabs', blocks: 'suara narator' })
     return issues
-  }, [keys, appSettings])
+  }, [keys, appSettings, canvas.connected])
 
   const visible = useMemo(() => {
     const f = FILTERS.find((x) => x.id === filter)!

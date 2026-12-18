@@ -1,11 +1,9 @@
 import type {
   ApiProvider,
-  AspectRatio,
   AppSettings,
   Asset,
   CharacterPatchEvent,
   ClipPatchEvent,
-  CreditEstimate,
   WhisperStatus,
   WordTiming,
   ExportOptions,
@@ -55,8 +53,6 @@ export interface StudioApi {
     /** Re-times caption words of voiced scenes against the audio with the local Whisper model. */
     syncCaptions(projectId: string, mode?: 'stale' | 'all'): Promise<Job>
     cancel(jobId: string): Promise<void>
-    /** Credits for one image, or one video of about `seconds`, with this model. Null without a working key. */
-    estimate(kind: 'image' | 'video', modelId: string, aspect: AspectRatio, seconds?: number, resolution?: string | null): Promise<CreditEstimate | null>
   }
   clips: {
     /** Splits a clip at `atMs` into two clips (picture, voice and narration divided at the nearest pause). */
@@ -107,12 +103,19 @@ export interface StudioApi {
     remove(): Promise<void>
     openFolder(): Promise<void>
   }
+  canvas: {
+    /** Apakah ekstensi Chrome "Mesin Video Gen" sedang tersambung ke aplikasi ini. */
+    status(): Promise<{ connected: boolean; extensionVersion: string | null; since: number | null }>
+    /** Meminta ekstensi memfokuskan (atau membuka) tab app Canvas Gemini. */
+    focusTab(): Promise<{ ok: boolean }>
+  }
   on: {
     whisper(cb: (status: WhisperStatus) => void): () => void
     job(cb: (job: Job) => void): () => void
     clip(cb: (e: ClipPatchEvent) => void): () => void
     character(cb: (e: CharacterPatchEvent) => void): () => void
     asset(cb: (asset: Asset) => void): () => void
+    canvas(cb: (status: { connected: boolean; extensionVersion: string | null; since: number | null }) => void): () => void
   }
 }
 
@@ -121,5 +124,6 @@ export const EVENTS = {
   clip: 'event:clip',
   character: 'event:character',
   asset: 'event:asset',
-  whisper: 'event:whisper'
+  whisper: 'event:whisper',
+  canvas: 'event:canvas'
 } as const

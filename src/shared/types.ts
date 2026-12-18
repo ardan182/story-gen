@@ -2,7 +2,7 @@ export type ProjectStatus = 'draft' | 'script' | 'storyboard' | 'editing' | 'exp
 export type AspectRatio = '16:9' | '9:16'
 export type TtsProvider = 'gemini' | 'elevenlabs'
 export type LlmProvider = 'gemini' | 'openrouter' | 'groq' | 'custom'
-export type ApiProvider = 'higgsfield' | 'gemini' | 'elevenlabs' | 'openrouter' | 'groq' | 'custom'
+export type ApiProvider = 'gemini' | 'elevenlabs' | 'openrouter' | 'groq' | 'custom'
 /** Where a live model list comes from: an LLM provider, or a TTS catalog. */
 export type ModelSource = LlmProvider | 'gemini-tts' | 'elevenlabs'
 export type MotionType = 'camera' | 'video'
@@ -102,9 +102,6 @@ export interface Project {
   styleId: string
   ttsProvider: TtsProvider
   ttsVoice: string
-  /** Higgsfield endpoint ids; null falls back to the app default. */
-  imageModel: string | null
-  videoModel: string | null
   /** One of the video model's resolutions, e.g. "720p"; null or unsupported uses the default (1080p when offered). */
   videoResolution: string | null
   status: ProjectStatus
@@ -287,17 +284,10 @@ export interface AppSettings {
   customBaseUrl: string
   geminiTtsModel: string
   elevenModel: string
-  /** Higgsfield models for new projects: the last ones picked in the Idea step. */
-  imageModel: string
-  videoModel: string
   /** Time captions against the real voice with Whisper after narration is made (when the model is present). */
   whisperAuto: boolean
-}
-
-/** What one Higgsfield request would cost, from the API's estimate endpoint. */
-export interface CreditEstimate {
-  credits: number
-  usd: number | null
+  /** Write the script, visual plan, and music prompt through the Canvas Gemini tab (free) instead of the LLM provider. */
+  canvasStory: boolean
 }
 
 /** The local Whisper model used to time caption words. */
@@ -316,15 +306,8 @@ export interface ModelOption {
   /** USD per 1M input / output tokens, when the provider publishes it. */
   priceIn?: number | null
   priceOut?: number | null
-  /** Short labels the picker can filter on, e.g. "JSON", "Gratis", "Gambar". */
+  /** Short labels the picker can filter on, e.g. "JSON", "Gratis". */
   tags: string[]
-  /** Model family, e.g. "Kling", for a brand mark next to the name. */
-  family?: string
-  /** Higgsfield credits (and dollars) for one request; undefined while unknown, null when it cannot be estimated. */
-  credits?: number | null
-  usd?: number | null
-  /** What the credits pay for, e.g. "10 dtk". */
-  creditUnit?: string
 }
 
 export interface ModelList {

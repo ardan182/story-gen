@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bot, Play, Sparkles, Square } from 'lucide-react'
-import { getImageModel } from '@shared/higgsfield'
 import { DURATIONS, LANGUAGES, clipCountFor, llmName } from '@shared/models'
 import { getStyle } from '@shared/styles'
 import type { KeyStatus, LlmProvider, TtsProvider, VoiceOption } from '@shared/types'
@@ -132,7 +131,6 @@ export function IdeaStep() {
 
   const clipCount = clipCountFor(project.durationSec)
   const perClip = Math.round(project.durationSec / clipCount)
-  const model = getImageModel(project.imageModel)
 
   const compose = async (): Promise<void> => {
     if (!project.synopsis.trim()) {
@@ -278,16 +276,7 @@ export function IdeaStep() {
               )}
             </div>
 
-            <ModelSection
-              project={project}
-              clipCount={clipCount}
-              perClip={perClip}
-              onChange={(patch) => {
-                updateProject(patch)
-                // New projects start with the models picked last; resolution stays with this project.
-                if (!('videoResolution' in patch)) void window.api.settings.set(patch)
-              }}
-            />
+            <ModelSection clipCount={clipCount} />
           </div>
 
           <aside className="flex flex-col gap-3.5 self-start rounded-[18px] border border-line bg-surface p-5">
@@ -303,9 +292,7 @@ export function IdeaStep() {
 
       <footer className="absolute inset-x-0 bottom-0 flex h-[84px] items-center gap-4 border-t border-line bg-surface px-14">
         <div className="flex flex-col gap-0.5">
-          <span className="text-[15px] font-semibold">
-            ± {clipCount} adegan · gambar {model.name}
-          </span>
+          <span className="text-[15px] font-semibold">± {clipCount} adegan</span>
           <span className="flex items-center gap-1.5 text-[13px] text-muted">
             <Bot className="size-3.5" />
             Disusun oleh {writer ? `${llmName(writer.provider)} · ` : ''}

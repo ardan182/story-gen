@@ -187,7 +187,7 @@ export function Field({ label, hint, children, className }: { label: ReactNode; 
 
 export function Progress({ value, className }: { value: number; className?: string }) {
   return (
-    <span className={cx('block h-2 overflow-hidden rounded-full bg-[#EFE9DF]', className)}>
+    <span className={cx('block h-2 overflow-hidden rounded-full bg-line', className)}>
       <span className="block h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${Math.round(value * 100)}%` }} />
     </span>
   )

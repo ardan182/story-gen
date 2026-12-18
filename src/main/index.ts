@@ -5,6 +5,7 @@ import { closeDb, getDb } from './db'
 import { attachDevHarness, prepareHarness } from './devharness'
 import { resumeJobs } from './generation'
 import { registerIpc } from './ipc'
+import { startCanvasBridge, stopCanvasBridge } from './canvas'
 import { handleStudioProtocol, registerSchemes } from './protocol'
 import { warmUpEncryption } from './secrets'
 
@@ -105,6 +106,7 @@ if (!single) {
     getDb()
     handleStudioProtocol()
     registerIpc()
+  startCanvasBridge()
     createWindow()
     resumeJobs()
 
@@ -117,5 +119,8 @@ if (!single) {
     if (process.platform !== 'darwin') app.quit()
   })
 
-  app.on('will-quit', () => closeDb())
+  app.on('will-quit', () => {
+  stopCanvasBridge()
+  closeDb()
+})
 }

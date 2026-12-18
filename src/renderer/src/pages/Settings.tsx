@@ -13,20 +13,23 @@ import {
   Info,
   KeyRound,
   Mic,
+  Moon,
+  Palette,
   SlidersHorizontal,
+  Sun,
   Trash2
 } from 'lucide-react'
-import { HF_IMAGE_MODELS, HF_VIDEO_MODELS } from '@shared/higgsfield'
 import { LANGUAGES, LLM_PROVIDERS } from '@shared/models'
 import type { ApiProvider, AppSettings, KeyStatus, KeyTestResult, LlmProvider, TtsProvider } from '@shared/types'
 import { Logo } from '../components/Logo'
 import { ModelPicker } from '../components/ModelPicker'
-import { ProviderLogo, type ProviderLogoId } from '../components/ProviderLogo'
 import { Select } from '../components/Select'
 import { AboutSection } from './AboutSection'
 import { WhisperSection } from './WhisperSection'
-import { Badge, Button, Field, IconButton, confirmDialog, cx, inputCls } from '../components/ui'
+import { Badge, Button, Field, IconButton, Switch, confirmDialog, cx, inputCls } from '../components/ui'
 import { errorText, relativeTime } from '../lib/format'
+import { getTheme, setTheme, type Theme } from '../lib/theme'
+import { useCanvasStatus } from '../lib/useCanvas'
 import { useModels } from '../lib/useModels'
 import { useApp } from '../store/app'
 
@@ -36,8 +39,30 @@ interface ProviderOption<T extends string> {
   id: T
   name: string
   note: string
-  logo: ProviderLogoId
+  logo: string
   status?: KeyStatus
+}
+
+const PROVIDER_MARKS: Record<string, { label: string; cls: string }> = {
+  gemini: { label: 'G', cls: 'bg-info-soft text-info-ink' },
+  openrouter: { label: 'O', cls: 'bg-sun-soft text-sun-ink' },
+  groq: { label: 'Q', cls: 'bg-accent-soft text-accent-dark' },
+  elevenlabs: { label: 'E', cls: 'bg-sand text-ink' },
+  custom: { label: 'C', cls: 'bg-draft text-ink-2' }
+}
+
+/** Simple letter mark for each provider since the brand logo assets were removed. */
+function ProviderMark({ id, size = 40 }: { id: string; size?: number }) {
+  const mark = PROVIDER_MARKS[id] ?? { label: id.slice(0, 1).toUpperCase() || '?', cls: 'bg-draft text-ink-2' }
+  return (
+    <span
+      aria-hidden="true"
+      style={{ width: size, height: size }}
+      className={cx('flex shrink-0 items-center justify-center rounded-xl border-[1.5px] border-ink font-display text-[17px] font-bold', mark.cls)}
+    >
+      {mark.label}
+    </span>
+  )
 }
 
 function StatusBadge({ status }: { status?: KeyStatus }) {
@@ -85,7 +110,7 @@ function ProviderSelect<T extends string>({ value, options, onChange }: { value:
           open ? 'shadow-none' : 'shadow-ink hover:shadow-ink-md'
         )}
       >
-        <ProviderLogo id={cur.logo} />
+        <ProviderMark id={cur.logo} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-base font-bold">{cur.name}</span>
           <span className="truncate text-[13px] text-ink-2">{cur.note}</span>
@@ -109,7 +134,7 @@ function ProviderSelect<T extends string>({ value, options, onChange }: { value:
                 }}
                 className={cx('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left', on ? 'bg-accent-soft' : 'hover:bg-sand')}
               >
-                <ProviderLogo id={o.logo} size={36} />
+                <ProviderMark id={o.logo} size={36} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-[15px] font-semibold">{o.name}</span>
                   <span className="truncate text-[13px] text-ink-2">{o.note}</span>
@@ -506,45 +531,115 @@ function TtsSection({ settings, statusOf, onChanged, onSettings }: { settings: A
   )
 }
 
-function HiggsfieldSection({ status, onChanged }: { status?: KeyStatus; onChanged: () => void }) {
+function CanvasSection({ settings, onSettings }: { settings: AppSettings; onSettings: (s: AppSettings) => void }) {
+  const { toast } = useApp()
+  const canvas = useCanvasStatus()
+
+  const focusTab = async (): Promise<void> => {
+    try {
+      await window.api.canvas.focusTab()
+    } catch (e) {
+      toast('error', errorText(e))
+    }
+  }
+
   return (
     <>
-      <SectionTitle icon={<ImageIcon className="size-5" />} title="Gambar dan video" sub="Higgsfield membuat gambar klip, lembar karakter, dan video AI." />
+      <SectionTitle
+        icon={<ImageIcon className="size-5" />}
+        title="Gambar dan video"
+        sub="Gambar klip dan lembar karakter dibuat di Canvas Gemini lewat Chrome, tanpa kunci API."
+      />
       <Card>
-        <div className="flex items-center gap-3">
-          <ProviderLogo id="higgsfield" />
-          <div className="flex flex-1 flex-col">
-            <span className="text-base font-bold">Higgsfield</span>
-            <span className="text-[13px] text-ink-2">GPT Image 2.5, Kling, Seedance, dan model lain dari akun Higgsfield kamu</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-ink bg-accent-soft text-accent-dark shadow-ink">
+            <ImageIcon className="size-5" />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="text-base font-bold">Canvas Gemini</span>
+            <span className="text-[13px] text-ink-2">
+              {canvas.connected && canvas.extensionVersion
+                ? `Tersambung lewat ekstensi Chrome "Mesin Video Gen" v${canvas.extensionVersion}`
+                : 'Terhubung lewat ekstensi Chrome "Mesin Video Gen"'}
+            </span>
           </div>
-          <StatusBadge status={status} />
+          {canvas.connected ? (
+            <Badge tone="ok">
+              <Check className="size-3" strokeWidth={3} />
+              Terhubung
+            </Badge>
+          ) : (
+            <Badge tone="draft">Belum tersambung</Badge>
+          )}
+          <Button icon={<ExternalLink className="size-4" />} onClick={() => void focusTab()}>
+            Buka tab Canvas
+          </Button>
         </div>
-        <KeyForm
-          provider="higgsfield"
-          name="Higgsfield"
-          status={status}
-          placeholder="Tempel hasil tombol Copy API key"
-          hint={
-            <>
-              Di console Higgsfield, buka API Keys lalu klik <strong className="text-ink">Copy API key</strong> dan tempel di sini. Formatnya{' '}
-              <code className="rounded bg-sand px-1 font-mono text-xs">KEY_ID:KEY_SECRET</code>. Kalau kamu memegang Key ID dan Secret terpisah, gabungkan
-              dengan titik dua.
-            </>
-          }
-          help="Kunci dicek dengan permintaan estimasi biaya, tanpa memakai kredit."
-          link="https://higgsfield.ai/s/higgsfield-api-yt-bangtutorial-lPMrHK"
-          linkLabel="Buka console Higgsfield"
-          onChanged={onChanged}
-        />
+        <p className="text-[13px] leading-relaxed text-ink-2">
+          Pasang ekstensi Chrome <strong className="text-ink">"Mesin Video Gen"</strong>, lalu buka tab app Canvas Gemini dan biarkan terbuka selama
+          membuat gambar. Semua gambar memakai akun Google kamu sendiri, jadi tidak ada kunci API gambar yang perlu disimpan di sini.
+        </p>
+        <div className="flex items-center gap-3 border-t border-dashed border-line pt-4">
+          <div className="flex-1">
+            <p className="text-sm font-semibold">Naskah dan visual lewat Canvas</p>
+            <p className="text-[13px] text-muted">
+              Naskah, rencana visual, dan prompt musik dibuat di app Canvas Gemini (tanpa kunci API). Matikan untuk memakai penyusun cerita di atas.
+            </p>
+          </div>
+          <Switch
+            on={settings.canvasStory}
+            onChange={async (val) => onSettings(await window.api.settings.set({ canvasStory: val }))}
+            label="Naskah dan visual lewat Canvas"
+          />
+        </div>
         <p className="flex items-start gap-2.5 border-t border-dashed border-line pt-4 text-[13px] leading-relaxed text-ink-2">
           <Film className="mt-0.5 size-4 shrink-0" />
-          <span>
-            Semua {HF_IMAGE_MODELS.length} model gambar dan {HF_VIDEO_MODELS.length} model video Higgsfield bisa dipakai. Modelnya dipilih per proyek
-            di langkah <strong className="text-ink">Ide cerita</strong>, bagian Model AI.
-          </span>
+          <span>Video AI belum tersedia — sumber video berikutnya (Nexa/Muse/Flow) belum disambungkan.</span>
         </p>
       </Card>
     </>
+  )
+}
+
+function AppearanceSection() {
+  const [theme, setThemeState] = useState<Theme>(getTheme())
+  const choose = (next: Theme): void => {
+    setTheme(next)
+    setThemeState(next)
+  }
+  const options: { id: Theme; label: string; note: string; icon: ReactNode }[] = [
+    { id: 'light', label: 'Terang', note: 'Latar kertas terang', icon: <Sun className="size-[18px]" /> },
+    { id: 'dark', label: 'Gelap', note: 'Nyaman di ruangan gelap', icon: <Moon className="size-[18px]" /> }
+  ]
+  return (
+    <section className="mt-3 flex flex-col gap-4">
+      <SectionTitle icon={<Palette className="size-5" />} title="Tampilan" sub="Pilih warna aplikasi yang paling nyaman untukmu." />
+      <div className="grid max-w-[520px] grid-cols-2 gap-3">
+        {options.map((o) => {
+          const on = theme === o.id
+          return (
+            <button
+              key={o.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => choose(o.id)}
+              className={cx(
+                'flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left transition-colors',
+                on ? 'border-2 border-accent bg-accent-soft' : 'border border-line-2 bg-surface hover:border-ink-2'
+              )}
+            >
+              <span className={cx('flex size-9 shrink-0 items-center justify-center rounded-xl border border-line-2', on ? 'bg-surface text-accent-dark' : 'bg-sand text-ink-2')}>
+                {o.icon}
+              </span>
+              <span className="flex flex-col leading-tight">
+                <span className="text-[15px] font-semibold">{o.label}</span>
+                <span className="text-xs text-ink-2">{o.note}</span>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 
@@ -617,7 +712,7 @@ export function Settings() {
                 </div>
                 <LlmSection settings={settings} statusOf={statusOf} onChanged={reload} onSettings={setSettings} />
                 <TtsSection settings={settings} statusOf={statusOf} onChanged={reload} onSettings={setSettings} />
-                <HiggsfieldSection status={statusOf('higgsfield')} onChanged={reload} />
+                <CanvasSection settings={settings} onSettings={setSettings} />
                 <WhisperSection settings={settings} onSettings={setSettings} />
               </>
             )}
@@ -656,6 +751,7 @@ export function Settings() {
                     </div>
                   </Field>
                 </section>
+                <AppearanceSection />
               </>
             )}
 

@@ -14,11 +14,9 @@ Pengguna memasukkan kuncinya sendiri di **Pengaturan › Layanan AI dan kunci**.
 - `requireSecret(provider)` melempar error berbahasa Indonesia kalau kunci belum ada.
 - `revealSecret` hanya dipanggil tombol "tampilkan kunci" di Pengaturan.
 - **Jangan pernah** menulis kunci ke log, pesan error, file, URL, atau mengirimnya ke layanan lain.
-- Mengganti kunci Higgsfield menghapus cache estimasi kredit (`forgetEstimates`).
 
 | Penyedia (`ApiProvider`) | Dipakai untuk |
 |---|---|
-| `higgsfield` | gambar, lembar karakter, video |
 | `gemini` | LLM (naskah/visual) dan Gemini TTS |
 | `elevenlabs` | TTS |
 | `openrouter`, `groq`, `custom` | LLM lewat API kompatibel OpenAI |
@@ -43,41 +41,23 @@ Pengguna memasukkan kuncinya sendiri di **Pengaturan › Layanan AI dan kunci**.
 
 Narasi selalu dibuat satu rekaman utuh lalu dipotong. Lihat [alur-produksi.md](alur-produksi.md#4-narasi-srcmainnarrationts).
 
-## Higgsfield (`services/higgsfield.ts`, `shared/higgsfield.ts`)
+## Gambar dan video (Canvas Gemini lewat Chrome)
 
-- Base URL `https://api.higgsfield.ai`, header `Authorization: Key <kunci>`.
-- Alur: `submit(endpoint, body)` → polling `getStatus` → unduh hasil. `uploadFile` mengunggah gambar referensi
-  (lembar karakter, gambar klip untuk video).
-- `estimate(endpoint, body)` memanggil `/estimate/<endpoint>` → `{ credits, usd }`, dicache 24 jam di tabel `cache`.
-- Pesan error dibuat ramah (`friendly`): kunci salah, kredit habis, terlalu banyak proses, model tidak tersedia.
-- Untuk pengembangan, `STUDIO_HF_BASE` bisa diarahkan ke server tiruan (mock) supaya UI bisa diuji tanpa kredit.
+Gambar klip dan lembar karakter tidak memakai kunci API. Aplikasi menjadi server WebSocket lokal di
+`127.0.0.1:47700` (`src/main/canvas.ts`), lalu ekstensi Chrome **"Mesin Video Gen"** yang terbuka di tab app
+Canvas Gemini memanggil `window.bqCanvas` dan mengembalikan gambar. Semua pemakaian memakai akun Google
+pengguna sendiri.
 
-### Katalog model (`src/shared/higgsfield-catalog.json`)
-
-48 model (gambar dan video). Satu entri:
-
-```json
-{
-  "id": "kling-video/v3.0/std/image-to-video",
-  "name": "Kling 3.0 · Standard · Image to video",
-  "family": "Kling",
-  "kind": "video",
-  "input": { "field": "image_url", "mode": "first-frame", "max": 1 },
-  "required": ["image_url"],
-  "props": { "prompt": { "type": "string" }, "duration": { "type": "integer", "minimum": 3, "maximum": 15 }, "sound": { "enum": ["on", "off"] } },
-  "durations": { "min": 3, "max": 15 },
-  "tags": ["Kling"]
-}
-```
-
-- `input.field`/`mode`/`max`: tempat gambar referensi atau frame pertama dikirim, dan berapa banyak.
-- `props`: skema parameter dari dokumentasi Higgsfield. `imageBody`/`videoBody` di `shared/higgsfield.ts`
-  mengisinya secara umum: rasio, resolusi, kualitas, durasi, mematikan `enhance_prompt`, `prompt_extend`, dan audio.
-- `durations`: rentang (`min`/`max`) atau daftar (`values`) durasi video.
-- **Menambah model**: tambahkan entri baru dengan format yang sama dari dokumentasi API Higgsfield
-  (`https://docs.higgsfield.ai/docs/llms.txt`), lalu pastikan `imageBody`/`videoBody` tidak melempar error
-  "butuh <field>" (`checkRequired`). Ikon keluarga model diatur di `components/ModelLogo.tsx`.
-- Model bawaan: `DEFAULT_IMAGE_MODEL` dan `DEFAULT_VIDEO_MODEL` di `shared/higgsfield.ts`.
+- `canvasImage(prompt, aspect, refs)` mengirim `refs` berupa daftar `{ name, dataUrl }`; `generation.ts`
+  mengubah lembar karakter yang tersimpan menjadi data URL dan menunggu job lembar karakter selesai dulu.
+- Job gambar dan lembar karakter memakai provider `gemini` dan antrean `canvas` dengan batas 1 job sekaligus.
+- Error sesi/401 dicoba ulang sampai 3 kali dengan jeda yang makin panjang. Error yang mengandung `limit` atau
+  `quota` memicu jeda eksponensial sebelum permintaan berikutnya: 30 menit, 1 jam, 2 jam, maksimal 4 jam.
+- Status koneksi ekstensi dan tombol **Buka tab Canvas** ada di Pengaturan › Gambar dan video serta langkah
+  Ide cerita (`canvas:status`, `canvas:focusTab`, event `event:canvas`).
+- **Video AI belum tersedia.** `generateClipVideo` dan `generateMissingVideos` melempar pesan yang jelas;
+  sumber video berikutnya (Nexa/Muse/Flow) belum disambungkan. Sementara itu gerak kamera dirender gratis di
+  komputer.
 
 ## Whisper lokal (`src/main/whisper.ts`)
 
@@ -98,3 +78,11 @@ autoplay, supaya putaran dari pengguna terhitung sebagai view.
 
 `app:openExternal` hanya menerima URL `https://` dan membukanya di browser bawaan. Pakai ini untuk semua tautan
 ke luar (dokumentasi penyedia, channel YouTube, Suno, dan lainnya).
+
+## Naskah lewat Canvas
+
+Bila `canvasStory` (Pengaturan > Gambar dan video, default nyala) dan ekstensi tersambung, `generateJson` di `services/llm.ts` memakai `canvasText(prompt, { system, schema: true, maxTokens })` lebih dulu; naskah, rencana visual, dan prompt musik tidak memakai kunci API. Bila Canvas gagal dan kunci penyusun cerita tersimpan, permintaan jatuh ke provider LLM; bila tidak ada kunci, pesan error menyebut Canvas.
+
+## Bridge dan service worker
+
+Ekstensi menjaga sambungan dengan `chrome.alarms` (`mvg-connect`, 0,5 menit) plus `onInstalled`/`onStartup`, bukan `setInterval` (mati bersama service worker MV3). Ekstensi mengirim `{type:'ping'}` tiap 20 detik dan `canvas.ts` membalas `{type:'pong'}`.
