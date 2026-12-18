@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { copyFileSync, mkdirSync } from 'node:fs'
+import { copyFileSync, mkdirSync, statSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import type {
@@ -37,11 +37,13 @@ import {
   duplicateProject,
   getAsset,
   getBundle,
+  getCharacter,
   getProject,
   insertAsset,
   listProjects,
   removeProject,
   saveSnapshot,
+  setCharacterSheet,
   updateAssetMeta
 } from './repo'
 import { clearSecret, keyStatuses, recordCheck, revealSecret, setSecret } from './secrets'
@@ -51,6 +53,9 @@ import * as eleven from './services/elevenlabs'
 import * as gemini from './services/gemini'
 import * as llm from './services/llm'
 import { generateScript, generateVisuals, generateMusicPrompt } from './story'
+
+/** Batas ukuran gambar lembar karakter yang diunggah (dikirim ke Canvas sebagai data URL). */
+const MAX_SHEET_BYTES = 6 * 1024 * 1024
 
 
 type Handler = (...args: any[]) => unknown
@@ -172,6 +177,46 @@ export function registerIpc(): void {
       width: size.width,
       height: size.height
     })
+  })
+
+  // Lembar karakter dari file sendiri (PNG/JPG/WebP). Dipakai semua pemeran, bukan hanya yang pertama.
+  handle('characters:setSheetFromFile', async (characterId: string) => {
+    const c = getCharacter(characterId)
+    const win = BrowserWindow.getFocusedWindow()
+    const res = await dialog.showOpenDialog(win!, {
+      title: `Pilih gambar lembar karakter untuk ${c.name}`,
+      filters: [{ name: 'Gambar', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+      properties: ['openFile']
+    })
+    if (res.canceled || !res.filePaths[0]) return null
+    const src = res.filePaths[0]
+    const { size: bytes } = statSync(src)
+    // Lembar karakter ikut dikirim ke Canvas sebagai data URL (base64 ~+33%), jadi batasi ukurannya.
+    if (bytes > MAX_SHEET_BYTES) {
+      throw new Error(
+        `Gambar terlalu besar (${(bytes / 1024 / 1024).toFixed(1)} MB). Maksimal ${MAX_SHEET_BYTES / 1024 / 1024} MB — perkecil dulu, misal lewat Paint atau Photos.`
+      )
+    }
+    const rel = `images/${randomUUID()}${extname(src).toLowerCase()}`
+    const abs = assetAbsPath(c.projectId, rel)
+    mkdirSync(dirname(abs), { recursive: true })
+    copyFileSync(src, abs)
+    const size = await probeSize(abs).catch(() => null)
+    if (!size) throw new Error('Gambar tidak bisa dibaca. Pakai file PNG, JPG, atau WebP.')
+    const asset = insertAsset({
+      projectId: c.projectId,
+      characterId: c.id,
+      kind: 'image',
+      provider: 'local',
+      prompt: basename(src),
+      localPath: rel,
+      width: size.width,
+      height: size.height
+    })
+    setCharacterSheet(c.id, asset.id)
+    emit.asset(asset)
+    emit.character({ characterId: c.id, patch: { sheetAssetId: asset.id } })
+    return asset
   })
 
   handle('settings:get', () => getSettings())

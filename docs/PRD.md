@@ -60,6 +60,7 @@ dengan satu proyek tersimpan, satu timeline, dan hasil ekspor yang konsisten den
 | Naskah (Ide → Naskah) | ✅ jalan | default lewat Canvas Gemini (`canvasStory`), cadangan LLM Gemini/OpenRouter/Groq/endpoint custom |
 | Rencana visual + storyboard | ✅ jalan | prompt gambar/video per adegan, karakter, wardrobe |
 | Gambar (klip + lembar karakter) | ✅ jalan | Canvas Gemini lewat Chrome; tanpa kunci API, antrean satu per satu; skema JSON dikirim di prompt |
+| Lembar karakter dari file sendiri | ✅ selesai | tiap pemeran (1, 2, dst.) bisa **generate** lewat Canvas atau **unggah** PNG/JPG/WebP maks 6 MB; hasilnya `provider: local`, `kind: image`, mengisi `sheet_asset_id` |
 | Video AI | ⛔ belum tersedia | tombol tetap ada, pesan "belum tersedia"; Nexa/Muse/Flow belum disambungkan (Fase C) |
 | Narasi (TTS) | ✅ jalan | Gemini TTS (`gemini-3.8-flash-tts`) terbukti; ElevenLabs atau file unggahan sebagai opsi |
 | Caption (Whisper) | ✅ jalan | whisper.cpp lokal (`timedBy: whisper-dtw`), 44/44 klip ber-audio di dua proyek uji |
@@ -177,6 +178,16 @@ setelah tab Canvas terbuka.
   `narration.ts` sekarang memberi pesan yang menyebut EFTYPE dan cara memperbaikinya.
 - Verifikasi pendukung: `whisper-cli.exe` + `ggml-small.bin` jalan (2 dtk audio → JSON ~8 dtk), silencedetect
   dan cut ffmpeg diuji pada WAV sintetis, TTS `gemini-3.8-flash-tts` diuji langsung untuk `en-us-enya` dan `Charon`.
+
+### 3.8 Lembar karakter bisa diunggah (18 Des 2026, malam)
+
+- Tab Storyboard → baris **Pemeran** → klik pemeran mana pun (bukan hanya pemeran 1) → modal "Lembar karakter":
+  selain "Buat lembar karakter"/"Buat ulang lembar" (Canvas), kini ada **"Unggah gambar"** / **"Ganti dengan unggahan"**.
+- Handler baru `characters:setSheetFromFile(characterId)` di `src/main/ipc.ts`: dialog file (png/jpg/jpeg/webp),
+  tolak > 6 MB (lewat batas ini lembar karakter sebagai data URL membengkakkan payload WS), copy ke
+  `projects/<id>/images/<uuid>.<ext>`, `probeSize()` wajib berhasil (file rusak ditolak), lalu
+  `insertAsset({ kind:'image', provider:'local', characterId })` + `setCharacterSheet()` + `emit.character`.
+- Tidak ada perubahan skema DB (`characters.sheet_asset_id` sudah ada) dan tidak ada perubahan jalur generate.
 
 ## 4. Backlog berurutan (status per 18 Des 2026 malam)
 

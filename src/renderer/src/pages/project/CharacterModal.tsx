@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { RefreshCw, Sparkles, Trash2, UserPlus } from 'lucide-react'
+import { RefreshCw, Sparkles, Trash2, Upload, UserPlus } from 'lucide-react'
 import { Button, Field, Modal, Progress, confirmDialog, cx, inputCls } from '../../components/ui'
 import { errorText } from '../../lib/format'
 import { useApp } from '../../store/app'
@@ -99,6 +99,17 @@ function EditCharacter({ characterId, onClose }: { characterId: string | null; o
     }
   }
 
+  const upload = async (): Promise<void> => {
+    try {
+      await flush()
+      const asset = await window.api.characters.setSheetFromFile(c.id)
+      if (!asset) return
+      toast('success', `Lembar karakter ${c.name} diganti dengan gambar unggahan.`)
+    } catch (e) {
+      toast('error', errorText(e))
+    }
+  }
+
   const remove = async (): Promise<void> => {
     const ok = await confirmDialog({
       title: `Hapus pemeran ${c.name}?`,
@@ -119,9 +130,15 @@ function EditCharacter({ characterId, onClose }: { characterId: string | null; o
         ) : running ? null : (
           <div className="flex size-full flex-col items-center justify-center gap-3 text-ink-2">
             <span className="text-sm">Belum ada lembar karakter</span>
-            <Button variant="accent" icon={<Sparkles className="size-4" />} disabled={running} onClick={() => void generate()}>
-              Buat lembar karakter
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button variant="accent" icon={<Sparkles className="size-4" />} disabled={running} onClick={() => void generate()}>
+                Buat lembar karakter
+              </Button>
+              <Button icon={<Upload className="size-4" />} onClick={() => void upload()}>
+                Unggah gambar
+              </Button>
+            </div>
+            <span className="text-xs text-muted">PNG, JPG, atau WebP — maksimal 6 MB.</span>
           </div>
         )}
         {running && (
@@ -156,6 +173,11 @@ function EditCharacter({ characterId, onClose }: { characterId: string | null; o
           Hapus pemeran
         </Button>
         <div className="flex-1" />
+        {sheet && (
+          <Button icon={<Upload className="size-4" />} onClick={() => void upload()}>
+            Ganti dengan unggahan
+          </Button>
+        )}
         {sheet && (
           <Button icon={<RefreshCw className="size-4" />} loading={running} onClick={() => void generate()}>
             Buat ulang lembar

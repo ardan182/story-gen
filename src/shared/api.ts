@@ -60,6 +60,10 @@ export interface StudioApi {
     /** Takes the voice off a clip. */
     detachVoice(clipId: string): Promise<void>
   }
+  characters: {
+    /** Lembar karakter milik pemeran ini dari file sendiri (PNG/JPG/WebP, maks 6 MB). */
+    setSheetFromFile(characterId: string): Promise<Asset | null>
+  }
   assets: {
     setActive(clipId: string, assetId: string): Promise<void>
     /** Caption words of a voice clip, after the text was fixed by hand. */

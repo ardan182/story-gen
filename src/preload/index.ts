@@ -44,6 +44,9 @@ const api: StudioApi = {
     split: call('clips:split'),
     detachVoice: call('clips:detachVoice')
   },
+  characters: {
+    setSheetFromFile: call('characters:setSheetFromFile')
+  },
   assets: {
     setActive: call('assets:setActive'),
     setWords: call('assets:setWords'),
