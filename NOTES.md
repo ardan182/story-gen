@@ -109,3 +109,4 @@ Nama produk resmi: **PABRIK CERITA** (ditulis biasa: **Pabrik Cerita**).
 - extension Chrome: "Mesin Video Gen" (folder `D:\_ARDAN\_project\mesin-video-gen`)
 - app Canvas Gemini: `window.bqCanvas`, share link `https://share.gemini.google/OUaPo8VACIyG`
 - app Canvas v4 (v4.0.0): log panggilan + status bar di app Canvas (baris Gambar: N berhasil... dan riwayat), file sumber q-canvas-v4.html di Downloads PC.
+- app Canvas v5: perbaikan dari app yang dipublikasikan Gemini (versi hasil paste-nya membuang stub `callInteractions` yang tersisa -> SyntaxError -> `window.bqCanvas` tidak pernah terdaftar -> ekstensi bilang 'bqCanvas belum ada'). File sumber: C:\Users\ardan\Downloads\bq-canvas-v5.html. Cara cek cepat: ambil HTML dari link share (lihat skill gemini-canvas-bridge) lalu `node --check` script-nya.
