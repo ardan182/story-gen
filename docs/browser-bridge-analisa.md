@@ -1,7 +1,7 @@
 # Analisa browser bridge PLANET STORY
 
 Catatan analisa referensi `refferensi/` (PLANET STORY 0.2.46 + extension Chrome 1.8.2) untuk
-merencanakan alur generate gambar/video tanpa API di Bang Story. **Bukan kode, bukan janji fitur** —
+merencanakan alur generate gambar/video tanpa API di Pabrik Cerita. **Bukan kode, bukan janji fitur** —
 dokumen ini menjawab "bagaimana alurnya bekerja" supaya keputusan scope bisa diambil.
 
 Tanggal analisa: 17 Desember 2026. Sumber: `refferensi/PLANET STORY/resources/app_extracted/out/main/index.js`
@@ -93,7 +93,7 @@ Konstanta di bundle:
 Artinya pacing bukan hiasan: itu pengaman akun Google. Implementasi baru wajib punya jeda,
 istirahat, dan batch yang setara.
 
-## 5. Yang harus dibuat ulang di Bang Story
+## 5. Yang harus dibuat ulang di Pabrik Cerita
 
 Tiga lapis, urut dari yang paling bisa dikerjakan sekarang:
 
@@ -105,7 +105,7 @@ Tiga lapis, urut dari yang paling bisa dikerjakan sekarang:
    ditulis dari nol, dan tetap harus dirawat tiap Flow berubah.
 
 **Bukan copy-paste.** Kode referensi milik PLANET STORY (produk lain). "Alurnya sama" = pola sama,
-kode baru; nama/ikon/teks/ID milik Bang Story.
+kode baru; nama/ikon/teks/ID milik Pabrik Cerita.
 
 **Bentrok yang dicegah:** port `47613` dan dua ID extension referensi di-hardcode. Kalau dua app
 bareng jalan → `EADDRINUSE`; `verifyClient` menolak extension asing. Pakai port & ID sendiri.
@@ -133,7 +133,7 @@ pengganti.
 2. Higgsfield tetap default, bridge opsi kedua?
 3. Konfirmasi referensi dipakai untuk pola, bukan salin kode/aset?
 4. Folder `refferensi/` (680 MB, 2.660 file) di-ignore `.gitignore` — jangan sampai masuk GitHub.
-5. Nama produk/extension baru untuk Bang Story.
+5. Nama produk/extension baru untuk Pabrik Cerita.
 
 ## 8. Referensi lokasi
 

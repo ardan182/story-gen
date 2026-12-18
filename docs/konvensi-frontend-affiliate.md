@@ -1,12 +1,12 @@
 # Aturan desain frontend — workflow video affiliate
 
-Dokumen ini menetapkan aturan tampilan dan interaksi untuk workflow affiliate yang mengikuti pola frontend Bang Story. Gunakan bersama [konvensi.md](konvensi.md), [arsitektur.md](arsitektur.md), dan [editor-dan-ekspor.md](editor-dan-ekspor.md).
+Dokumen ini menetapkan aturan tampilan dan interaksi untuk workflow affiliate yang mengikuti pola frontend Pabrik Cerita. Gunakan bersama [konvensi.md](konvensi.md), [arsitektur.md](arsitektur.md), dan [editor-dan-ekspor.md](editor-dan-ekspor.md).
 
-Dokumen ini mengatur pengalaman untuk video sumber dari Google Flow. Ia tidak mengubah aturan umum Bang Story dan tidak meminta perubahan pada proyek ini dengan sendirinya.
+Dokumen ini mengatur pengalaman untuk video sumber dari Google Flow. Ia tidak mengubah aturan umum Pabrik Cerita dan tidak meminta perubahan pada proyek ini dengan sendirinya.
 
 ## 1. Tujuan pengalaman
 
-Pengguna memulai dari MP4 yang sudah tersedia, menyiapkan naskah promosi, menghasilkan VO dan caption, mengatur komposisi video, lalu merender hasil akhir. Antarmuka harus terasa seperti produk Bang Story: berurutan, tenang, mudah dipahami, dan menyimpan pekerjaan otomatis.
+Pengguna memulai dari MP4 yang sudah tersedia, menyiapkan naskah promosi, menghasilkan VO dan caption, mengatur komposisi video, lalu merender hasil akhir. Antarmuka harus terasa seperti produk Pabrik Cerita: berurutan, tenang, mudah dipahami, dan menyimpan pekerjaan otomatis.
 
 Prinsip:
 
@@ -57,7 +57,7 @@ Gunakan empat langkah proyek, dengan ekspor sebagai aksi di editor:
 
 ### 4 Editor
 
-Gunakan pola editor Bang Story: preview utama di tengah, inspector di kanan, timeline di bawah, dengan panel navigasi editor di sisi kiri bila ruang jendela mencukupi.
+Gunakan pola editor Pabrik Cerita: preview utama di tengah, inspector di kanan, timeline di bawah, dengan panel navigasi editor di sisi kiri bila ruang jendela mencukupi.
 
 Inspector affiliate menyediakan kelompok pengaturan berikut:
 
@@ -75,7 +75,7 @@ Preset awal yang tersedia:
 - Neon Promo
 - Minimal Product
 
-Tampilkan preset sebagai grid thumbnail persegi 1:1 seperti pemilih gaya visual Bang Story. Thumbnail memperlihatkan contoh hasil aktual berupa caption/overlay di atas footage produk; jangan gunakan nama preset saja sebagai pengganti preview visual. Preset terpilih memakai status visual yang konsisten dengan konvensi UI, bukan centang dekoratif yang berlebihan.
+Tampilkan preset sebagai grid thumbnail persegi 1:1 seperti pemilih gaya visual Pabrik Cerita. Thumbnail memperlihatkan contoh hasil aktual berupa caption/overlay di atas footage produk; jangan gunakan nama preset saja sebagai pengganti preview visual. Preset terpilih memakai status visual yang konsisten dengan konvensi UI, bukan centang dekoratif yang berlebihan.
 
 Timeline MVP menampilkan trek Video, VO, Caption, Musik, dan Overlay untuk membantu navigasi waktu dan preview. Karena timing caption diatur otomatis, jangan membuat caption tampak dapat diseret atau diubah timing-nya. Pengeditan teks caption berada di panel Caption. Overlay dan rentang CTA dapat diatur sesuai kebutuhan desain.
 
@@ -91,7 +91,7 @@ Timeline MVP menampilkan trek Video, VO, Caption, Musik, dan Overlay untuk memba
 
 ## 3. Arah visual
 
-Ikuti token dan font yang sudah dipakai Bang Story, kecuali ada keputusan desain baru yang terdokumentasi:
+Ikuti token dan font yang sudah dipakai Pabrik Cerita, kecuali ada keputusan desain baru yang terdokumentasi:
 
 - Latar utama paper #faf7f2; kartu surface #ffffff; panel input sand #f3efe8.
 - Teks utama ink #1f1d1a; teks sekunder ink-2 #57524a; teks pendukung muted #6b665e.
@@ -99,16 +99,16 @@ Ikuti token dan font yang sudah dipakai Bang Story, kecuali ada keputusan desain
 - Gunakan Plus Jakarta Sans untuk isi, Bricolage Grotesque untuk judul, JetBrains Mono untuk waktu, durasi, dan angka teknis.
 - Pertahankan garis krem, border yang terasa seperti tinta, dan shadow-ink untuk aksi/kartu yang memang perlu ditekankan.
 - Gunakan warna status ok, info, warn, dan bad dari token bersama; status tidak boleh dibedakan dengan warna saja.
-- Gunakan radius dan jarak yang konsisten dengan komponen Bang Story; hindari panel bertumpuk tanpa kebutuhan.
+- Gunakan radius dan jarak yang konsisten dengan komponen Pabrik Cerita; hindari panel bertumpuk tanpa kebutuhan.
 
-Jangan menggunakan ulang mockup ungu gelap Affiliate Studio yang terdahulu sebagai sumber token. Referensi visual untuk implementasi adalah stylesheet dan komponen Bang Story.
+Jangan menggunakan ulang mockup ungu gelap Affiliate Studio yang terdahulu sebagai sumber token. Referensi visual untuk implementasi adalah stylesheet dan komponen Pabrik Cerita.
 
 ## 4. Komponen dan interaksi
 
 - Gunakan Button, IconButton, Chip, Segmented, Badge, Switch, Field, Progress, Spinner, Modal, Menu, dan confirmDialog dari components/ui.tsx.
 - Gunakan komponen Select/Popover; jangan memakai elemen select bawaan browser.
 - Gunakan grid thumbnail 1:1 untuk preset visual.
-- Pertahankan pilihan aktif dengan pola selection Bang Story (bg-sun-soft/border accent) dan hanya satu gaya selected yang jelas.
+- Pertahankan pilihan aktif dengan pola selection Pabrik Cerita (bg-sun-soft/border accent) dan hanya satu gaya selected yang jelas.
 - Simpan otomatis setelah perubahan yang aman, dengan indikator status tersimpan. Jangan meminta tombol Simpan untuk setiap edit kecil.
 - Gunakan konfirmasi untuk tindakan yang menghapus proyek atau aset secara permanen.
 - Toast untuk konfirmasi singkat; error yang membutuhkan tindakan harus tetap terlihat di panel yang relevan.
@@ -144,7 +144,7 @@ Jangan menampilkan persentase palsu. Jika integrasi hanya mengetahui status taha
 
 ## 7. Penamaan dan bahasa antarmuka
 
-- Teks UI memakai Bahasa Indonesia yang santai, jelas, dan menyapa dengan kamu, mengikuti konvensi Bang Story.
+- Teks UI memakai Bahasa Indonesia yang santai, jelas, dan menyapa dengan kamu, mengikuti konvensi Pabrik Cerita.
 - Gunakan istilah secara konsisten: video, naskah, voiceover/VO, caption, preset, preview, render, MP4, SRT.
 - Label tombol berupa aksi, misalnya Pilih video, Buat draft, Buat voiceover, Preview final, Render video.
 - Pesan error menyebut apa yang gagal dan cara melanjutkan. Contoh: Video lebih dari 3 menit. Pilih video yang lebih pendek.
@@ -153,7 +153,7 @@ Jangan menampilkan persentase palsu. Jika integrasi hanya mengetahui status taha
 
 ## 8. Layout dan adaptasi jendela
 
-- Targetkan jendela desktop Windows; layout harus nyaman pada ukuran minimum aplikasi yang ditentukan Bang Story.
+- Targetkan jendela desktop Windows; layout harus nyaman pada ukuran minimum aplikasi yang ditentukan Pabrik Cerita.
 - Pertahankan pembagian kolom dan min-w-0/minmax(0,1fr) pada area fleksibel agar teks panjang dan panel tidak mendorong konten keluar layar.
 - Editor timeline, preview, dan inspector harus tetap terlihat bersama pada resolusi desktop yang didukung; bila tinggi jendela terbatas, inspector dapat digulir tanpa menghilangkan preview.
 - Pada jendela lebih sempit, inspector dapat menjadi drawer/panel tab; jangan memampatkan timeline hingga kontrol tidak bisa digunakan.
@@ -170,7 +170,7 @@ Jangan menampilkan persentase palsu. Jika integrasi hanya mengetahui status taha
 
 ## 10. Prinsip preview dan ekspor
 
-- Aturan komposisi disimpan di modul bersama seperti aturan shared Bang Story.
+- Aturan komposisi disimpan di modul bersama seperti aturan shared Pabrik Cerita.
 - Preview Player dan exporter membaca preset, timing, warna, posisi, fit/crop, volume, dan overlay dari struktur data yang sama.
 - Perubahan satu nilai harus langsung tercermin di preview, tanpa menunggu render penuh.
 - Gunakan render final untuk memastikan kualitas encoding; jangan menggunakan preview sebagai bukti bahwa MP4 final sudah tersedia.
@@ -182,7 +182,7 @@ Sebelum menyatakan halaman siap:
 
 - [ ] Pengguna dapat mengenali tahap aktif dan aksi berikutnya.
 - [ ] Tidak ada langkah storyboard/generasi visual AI dalam workflow affiliate.
-- [ ] Semua input dan pilihan aktif memakai komponen serta design token Bang Story.
+- [ ] Semua input dan pilihan aktif memakai komponen serta design token Pabrik Cerita.
 - [ ] Preset terlihat lewat thumbnail yang menggambarkan hasil.
 - [ ] Status VO, caption Whisper, preview, dan render tidak rancu satu sama lain.
 - [ ] Caption kata aktif terlihat dan timing tidak menawarkan drag/edit manual.

@@ -1,4 +1,4 @@
-# Bang Story
+# Pabrik Cerita
 
 _by Bang Tutorial_
 
@@ -36,9 +36,9 @@ Narasi utuh dibuat per bagian sampai sekitar 4 menit (Gemini) atau 2.400 karakte
 
 ## Caption akurat (Whisper lokal)
 
-Gemini TTS tidak mengirim waktu per kata. Kalau model **Whisper Small** sudah diunduh (Pengaturan › Caption akurat, 488 MB, disimpan di `%APPDATA%\Bang Story\models\whisper` dan dicek SHA-256-nya), aplikasi menjalankan `whisper-cli` (whisper.cpp, ikut terpasang di `resources/whisper`) di komputer ini untuk mencari kapan tiap kata diucapkan. Kata-kata naskah lalu dicocokkan ke hasil dengar Whisper, jadi ejaan caption tetap mengikuti naskah sedangkan waktunya mengikuti suara asli. Ini berjalan otomatis setelah narasi Gemini dibuat, dan titik potong antar-adegan ikut memakai posisi kata. Klip lama bisa disinkronkan dari tab Caption di Editor. Unduhan bisa dibatalkan dan dilanjutkan; di mode dev, `STUDIO_WHISPER_URL` bisa mengarahkannya ke salinan lokal.
+Gemini TTS tidak mengirim waktu per kata. Kalau model **Whisper Small** sudah diunduh (Pengaturan › Caption akurat, 488 MB, disimpan di `%APPDATA%\Pabrik Cerita\models\whisper` dan dicek SHA-256-nya), aplikasi menjalankan `whisper-cli` (whisper.cpp, ikut terpasang di `resources/whisper`) di komputer ini untuk mencari kapan tiap kata diucapkan. Kata-kata naskah lalu dicocokkan ke hasil dengar Whisper, jadi ejaan caption tetap mengikuti naskah sedangkan waktunya mengikuti suara asli. Ini berjalan otomatis setelah narasi Gemini dibuat, dan titik potong antar-adegan ikut memakai posisi kata. Klip lama bisa disinkronkan dari tab Caption di Editor. Unduhan bisa dibatalkan dan dilanjutkan; di mode dev, `STUDIO_WHISPER_URL` bisa mengarahkannya ke salinan lokal.
 
-Proyek tersimpan otomatis (juga lewat tombol Simpan atau Ctrl+S) di SQLite, di folder `%APPDATA%\Bang Story`. Data dari nama lama (`%APPDATA%\Studio Cerita`) dipindahkan otomatis saat aplikasi pertama kali dibuka.
+Proyek tersimpan otomatis (juga lewat tombol Simpan atau Ctrl+S) di SQLite, di folder `%APPDATA%\Pabrik Cerita`. Data dari nama lama (`%APPDATA%\Studio Cerita`) dipindahkan otomatis saat aplikasi pertama kali dibuka.
 
 ## Kunci API
 
@@ -78,7 +78,7 @@ npm run dev
 npm run dist
 ```
 
-Hasilnya ada di `dist/BangStory-Setup-<versi>.exe`. Untuk folder siap jalan tanpa installer: `npx electron-builder --win --dir`.
+Hasilnya ada di `dist/PabrikCerita-Setup-<versi>.exe`. Untuk folder siap jalan tanpa installer: `npx electron-builder --win --dir`.
 
 ## Struktur
 

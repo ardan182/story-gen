@@ -15,13 +15,17 @@ import { warmUpEncryption } from './secrets'
 function useDataFolder(): void {
   if (!app.isPackaged && process.env.STUDIO_USER_DATA) return app.setPath('userData', process.env.STUDIO_USER_DATA)
   const appData = app.getPath('appData')
-  const current = join(appData, 'Bang Story')
-  const legacy = join(appData, 'Studio Cerita')
-  if (!existsSync(current) && existsSync(join(legacy, 'studio.db'))) {
-    try {
-      renameSync(legacy, current)
-    } catch {
-      return app.setPath('userData', legacy)
+  const current = join(appData, 'Pabrik Cerita')
+  // Earlier names, newest first: the folder of the previous release moves to the new name too.
+  for (const legacyName of ['Bang Story', 'Studio Cerita']) {
+    const legacy = join(appData, legacyName)
+    if (!existsSync(current) && existsSync(legacy)) {
+      try {
+        renameSync(legacy, current)
+        break
+      } catch {
+        if (legacyName === 'Studio Cerita') return app.setPath('userData', legacy)
+      }
     }
   }
   app.setPath('userData', current)
@@ -42,7 +46,7 @@ registerSchemes()
  */
 function identifyToYouTube(): void {
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube.com/embed/*'] }, (details, done) => {
-    done({ requestHeaders: { ...details.requestHeaders, Referer: 'https://id.bangtutorial.bangstory/' } })
+    done({ requestHeaders: { ...details.requestHeaders, Referer: 'https://id.bangtutorial.pabrikcerita/' } })
   })
 }
 
@@ -55,7 +59,7 @@ function createWindow(): void {
     show: false,
     backgroundColor: '#FAF7F2',
     autoHideMenuBar: true,
-    title: 'Bang Story',
+    title: 'Pabrik Cerita',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: true,
@@ -96,7 +100,7 @@ if (!single) {
   })
 
   void app.whenReady().then(() => {
-    app.setAppUserModelId('id.bangtutorial.bangstory')
+    app.setAppUserModelId('id.bangtutorial.pabrikcerita')
     warmUpEncryption()
     getDb()
     handleStudioProtocol()

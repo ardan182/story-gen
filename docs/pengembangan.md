@@ -28,17 +28,17 @@ Electron 44 mengunduh programnya saat pertama dipakai. Kalau `node_modules/elect
 | `npm run typecheck` | TypeScript untuk main+preload+shared (`tsconfig.node.json`) dan renderer+shared (`tsconfig.web.json`) |
 | `npm run build` | build produksi ke `out/` |
 | `npm run preview` | jalankan hasil build |
-| `npm run dist` | build + installer Windows NSIS ke `dist/BangStory-Setup-<versi>.exe` |
+| `npm run dist` | build + installer Windows NSIS ke `dist/PabrikCerita-Setup-<versi>.exe` |
 
 Alias impor: `@shared/*` → `src/shared/*` (semua proses), `@renderer/*` → `src/renderer/src/*`.
 
 ## Folder data saat mengembangkan
 
-Mode pengembangan memakai folder data yang sama dengan aplikasi terpasang (`%APPDATA%\Bang Story`). Supaya
+Mode pengembangan memakai folder data yang sama dengan aplikasi terpasang (`%APPDATA%\Pabrik Cerita`). Supaya
 proyek dan kunci API asli tidak tersentuh saat bereksperimen, arahkan ke folder lain:
 
 ```powershell
-$env:STUDIO_USER_DATA = "C:\temp\bangstory-dev"; npm run dev
+$env:STUDIO_USER_DATA = "C:\temp\pabrikcerita-dev"; npm run dev
 ```
 
 ## Variabel lingkungan (hanya saat tidak dipaketkan)
@@ -142,7 +142,7 @@ selama ekspor berjalan.
    Halaman About membaca versi dari `app.getVersion()`.
 2. Catat perubahan di `CHANGELOG.md`.
 3. `npm run typecheck` dan `npm run build`.
-4. `npm run dist` → `dist/BangStory-Setup-<versi>.exe`.
+4. `npm run dist` → `dist/PabrikCerita-Setup-<versi>.exe`.
 
 Yang ikut dipaketkan (lihat `electron-builder.yml`): `out/`, FFmpeg (di luar asar), `resources/fonts` → `fonts`,
 `resources/whisper` → `whisper`, `resources/licenses` → `licenses`, dan lisensi FFmpeg →

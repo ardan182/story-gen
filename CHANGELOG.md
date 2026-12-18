@@ -10,7 +10,7 @@ Cara menaikkan versi ada di [docs/pengembangan.md](docs/pengembangan.md#versi-da
 
 ## [1.0.0] - 2026-10-02
 
-Rilis pertama Bang Story (sebelumnya bernama Studio Cerita).
+Rilis pertama Pabrik Cerita (sebelumnya bernama Studio Cerita).
 
 ### Alur produksi
 - Empat langkah: **Ide cerita → Naskah → Storyboard → Editor**, tersimpan otomatis di database lokal.

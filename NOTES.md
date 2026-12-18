@@ -55,12 +55,12 @@ Ditulis oleh Dadang (Hermes) untuk dipakai lintas sesi. **Bukan kode, bukan doku
 
 - Sample hasil jadi (video acuan) — Ardan belum kasih path; nanti disimpan di folder kerja project.
 - Exe referensi: `C:\Users\ardan\Documents\planet story app\PlanetStory-Setup-0.2.44.exe` (150 MB, 7 Dec 2026). Sudah terpasang di Windows; path `C:\Program Files\...` belum dikonfirmasi.
-- `C:\Users\ardan\Documents\bang story\Bang Story v1.0.0.zip` = **source zip**, bukan exe. Ekstrakannya di folder sebelahnya (18,8 MB, tanpa node_modules).
+- `C:\Users\ardan\Documents\bang story\Pabrik Cerita v1.0.0.zip` = **source zip**, bukan exe. Ekstrakannya di folder sebelahnya (18,8 MB, tanpa node_modules).
 - Ardan akan extract sendiri dan memberi tahu folder referensinya.
 
 ## Arsitektur "tanpa API" PLANET STORY (browser bridge)
 
-Catatan lengkap: `.opencode/plan/bang-story-flow-extension-bridge.md`.
+Catatan lengkap: `.opencode/plan/pabrik-cerita-flow-extension-bridge.md`.
 
 - App desktop membuka WebSocket lokal `ws://127.0.0.1:47613/flow` (protocol 3). Extension Chrome MV3 "PLANET STORY untuk Google Flow" v1.8.2 konek ke situ.
 - Permission extension: `debugger`, `scripting`, `downloads`, `storage`, `alarms`. Host: `flow.google.com`, `labs.google`, `gemini.google.com`, `*.scf.usercontent.goog`; opsional `muse.ai`, `nexabot.id`.
@@ -77,8 +77,8 @@ Risiko yang sudah tercatat: DOM Flow berubah sewaktu-waktu, ToS Google / penanda
 
 Keputusan final dari Ardan:
 - **Higgsfield dihapus total** (fix, bukan opsi). Semua generate gambar lewat browser.
-- Pondasi: **Canvas app sendiri** di Gemini Canvas, di-share live, link-nya dipakai Bang Story.
-- Urutan kerja: **Canvas dulu** (naskah + gambar), baru rombak Bang Story. Jangan buang Higgsfield sebelum Canvas terbukti.
+- Pondasi: **Canvas app sendiri** di Gemini Canvas, di-share live, link-nya dipakai Pabrik Cerita.
+- Urutan kerja: **Canvas dulu** (naskah + gambar), baru rombak Pabrik Cerita. Jangan buang Higgsfield sebelum Canvas terbukti.
 - Nama objek global di Canvas app: `bqCanvas` (bukan `psCanvas`).
 
 Fakta teknis kunci (dari bedah referensi PLANET STORY 0.2.46 + riset):
@@ -90,9 +90,21 @@ Fakta teknis kunci (dari bedah referensi PLANET STORY 0.2.46 + riset):
 
 Langkah besok (Ardan bikin Canvas di Gemini; Dadang siapkan panduan):
 1. `canvasApp.md` — instruksi + isi app (bqCanvas.image + bqCanvas.text + UI tes minimal).
-2. Extension kecil `bang-story-canvas` (manifest + popup/content, TANPA debugger).
-3. Baru sentuh `src/main/` Bang Story: modul `canvas.ts`, ganti sumber gambar, hapus higgsfield.
+2. Extension kecil `pabrik-cerita-canvas` (manifest + popup/content, TANPA debugger).
+3. Baru sentuh `src/main/` Pabrik Cerita: modul `canvas.ts`, ganti sumber gambar, hapus higgsfield.
 
 Belum pasti & harus dites dulu: apakah kunci suntikan Canvas masih jalan di app buatan sendiri, dan seberapa cepat kena limit. Kalau gagal -> rencana B, jangan maksa.
 
 Pertanyaan terbuka: link Canvas app dari Ardan; apakah Ardan punya akun Nexa/Muse.
+
+# PABRIK CERITA — catatan nama produk
+
+Nama produk resmi: **PABRIK CERITA** (ditulis biasa: **Pabrik Cerita**).
+
+- package name: `pabrik-cerita` · productName: `Pabrik Cerita` · appId: `id.bangtutorial.pabrikcerita`
+- artifact installer: `PabrikCerita-Setup-<versi>.exe`
+- folder data: `%APPDATA%\Pabrik Cerita` (folder lama `Bang Story` dan `Studio Cerita` dipindah otomatis)
+- sumber awal / referensi: Bang Story v1.0.0 (source sendiri) dan PLANET STORY 0.2.46 (referensi alur, bukan kode)
+- nama penulis/atribusi `Bang Tutorial` dipertahankan (channel + author di package.json) sampai Ardan memutuskan lain.
+- extension Chrome: "Mesin Video Gen" (folder `D:\_ARDAN\_project\mesin-video-gen`)
+- app Canvas Gemini: `window.bqCanvas`, share link `https://share.gemini.google/U6vx0Qm0oUpR`
