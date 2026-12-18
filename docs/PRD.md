@@ -226,6 +226,15 @@ setelah tab Canvas terbuka.
 
 ---
 
+
+### Di luar cakupan (jangan disentuh)
+
+- `D:\_ARDAN\_project\affiliate remotion` — proyek **berbeda** (workflow affiliate). Masih menyebut
+  "Bang Story" sebagai referensi di PRD/ADR/README-nya sendiri. Itu bukan urusan repo ini; jangan diubah
+  dari sini, jangan dipakai sebagai basis kode Pabrik Cerita.
+- `D:\_ARDAN\_project\video-generator`, `D:\_ARDAN\_project\affiliate video` — juga proyek lain.
+- Folder `refferensi/` — hanya bahan analisa (di-`.gitignore`), bukan kode yang ikut dirilis.
+
 ## 8. Referensi
 
 - `AGENTS.md` — aturan kode yang tidak boleh dilanggar
