@@ -4,8 +4,9 @@ Dokumen ini adalah **sumber kebenaran tunggal** untuk status produk: apa yang su
 sedang dikerjakan, apa yang belum, dan keputusan yang mengikat. Dibaca oleh manusia dan AI agent
 (Dadang/Hermes, opencode, Claude Code) sebelum menyentuh kode, supaya konteks tidak hilang antar sesi.
 
-- Versi dokumen: 1.0 · 18 Desember 2026
+- Versi dokumen: 1.1 · 18 Desember 2026
 - Versi aplikasi saat ini: 1.0.0 (belum naik setelah rename)
+- App Canvas Gemini: v4.0.0 (`https://share.gemini.google/BVwtQWKD7CDc`)
 - Nama produk: **PABRIK CERITA** (`Pabrik Cerita`)
 - Repo: `https://github.com/ardan182/story-gen.git` (branch `main`)
 - Folder kerja: `D:\_ARDAN\_project\story generate`
@@ -56,20 +57,22 @@ dengan satu proyek tersimpan, satu timeline, dan hasil ekspor yang konsisten den
 
 | Area | Status | Catatan |
 |---|---|---|
-| Naskah (Ide → Naskah) | ✅ jalan | LLM via Gemini/OpenRouter/Groq/endpoint custom |
+| Naskah (Ide → Naskah) | ✅ jalan | default lewat Canvas Gemini (`canvasStory`), cadangan LLM Gemini/OpenRouter/Groq/endpoint custom |
 | Rencana visual + storyboard | ✅ jalan | prompt gambar/video per adegan, karakter, wardrobe |
-| Gambar (klip + lembar karakter) | ✅ jalan | Canvas Gemini lewat Chrome; tanpa kunci API, antrean `canvas` satu per satu |
-| Video AI | ❌ belum tersedia | tombol tetap ada tetapi menampilkan pesan; Nexa/Muse/Flow belum disambungkan |
-| Narasi (TTS) | ✅ jalan | Gemini TTS, ElevenLabs, atau file unggahan |
-| Caption (Whisper) | ✅ jalan | whisper.cpp lokal + pencocokan kata naskah |
+| Gambar (klip + lembar karakter) | ✅ jalan | Canvas Gemini lewat Chrome; tanpa kunci API, antrean satu per satu; skema JSON dikirim di prompt |
+| Video AI | ⛔ belum tersedia | tombol tetap ada, pesan "belum tersedia"; Nexa/Muse/Flow belum disambungkan (Fase C) |
+| Narasi (TTS) | ✅ jalan | Gemini TTS (`gemini-3.8-flash-tts`) terbukti; ElevenLabs atau file unggahan sebagai opsi |
+| Caption (Whisper) | ✅ jalan | whisper.cpp lokal (`timedBy: whisper-dtw`), 44/44 klip ber-audio di dua proyek uji |
 | Editor + timeline | ✅ jalan | split, transisi, gerak kamera, overlay, musik |
-| Ekspor MP4 | ✅ jalan | FFmpeg, pratinjau konsisten |
-| Tema terang/gelap | ✅ selesai | pilihan di Pengaturan › Umum › Tampilan, tersimpan di localStorage |
+| Ekspor MP4 | ✅ terbukti | `kenapa-hujan-itu-air.mp4` 58,37 dtk, h264 1080x1920 + AAC 48 kHz, 59,7 MB |
+| Tema terang/gelap | ✅ selesai | Pengaturan > Umum > Tampilan, tersimpan di localStorage |
 | Nama produk Pabrik Cerita | ✅ selesai | rename menyeluruh, migrasi folder data |
-| Extension "Mesin Video Gen" | ✅ tersambung | WebSocket 47700; status koneksi di Pengaturan dan langkah Ide cerita |
-| Canvas Gemini sebagai backend | ✅ jalan | naskah + gambar lewat `src/main/canvas.ts` |
-| Jalur video tanpa API | ❌ belum | Nexa/Muse/Flow belum diimplementasikan |
-| Higgsfield dihapus dari kode | ✅ selesai | layanan, katalog model, estimasi kredit, dan UI terkait sudah dihapus |
+| Extension "Mesin Video Gen" | ✅ tersambung | WS 47700 + `chrome.alarms` 0,5 menit + ping 20 dtk (pola sama dengan referensi), status di Pengaturan |
+| Canvas Gemini sebagai backend | ✅ jalan | app Canvas v4.0.0 (log panggilan + status bar); `src/main/canvas.ts` |
+| Naskah dan visual lewat Canvas | ✅ selesai | switch `canvasStory` (default nyala) di Pengaturan > Gambar dan video |
+| ffmpeg-static | ✅ diperbaiki | biner rusak menyebabkan `spawn EFTYPE` di semua job narasi; unduh ulang lewat `node install.js` |
+| Jalur video tanpa API | ⛔ belum | Nexa/Muse/Flow belum diimplementasikan (satu-satunya fitur inti yang tersisa) |
+| Higgsfield dihapus dari kode | ✅ selesai | layanan, katalog model, estimasi kredit, UI terkait dihapus (`56ea0e1`) |
 
 ---
 
@@ -78,7 +81,8 @@ dengan satu proyek tersimpan, satu timeline, dan hasil ekspor yang konsisten den
 ### 3.1 Fondasi aplikasi (sampai v1.0.0)
 
 - Empat langkah produksi tersimpan otomatis di SQLite (`studio.db`, `PRAGMA user_version` untuk migrasi).
-- 14 model gambar + 34 model video Higgsfield, estimasi kredit dari endpoint `estimate`.
+- ~~14 model gambar + 34 model video Higgsfield, estimasi kredit dari endpoint `estimate`~~ — **dihapus** (lihat 3.3);
+  sekarang gambar lewat Canvas.
 - Narasi satu rekaman utuh lalu dipotong per adegan; tag ekspresi suara (`<whisper>`, `<long pause>`).
 - Whisper lokal (`whisper-cli.exe`, model Small ~488 MB, cek SHA-256) untuk waktu kata presisi;
   ejaan tetap dari naskah, waktu dari Whisper (`meta.timedBy = 'whisper-dtw'`).
@@ -122,7 +126,9 @@ App desktop ←→ (nanti) WebSocket lokal ←→ Extension Chrome MV3 ←→ fr
 Fakta teknis yang sudah terverifikasi (jangan diubah tanpa alasan kuat):
 
 - App Canvas di-host di Gemini, dibagikan sebagai link publik:
-  `https://share.gemini.google/OUaPo8VACIyG` (mengarah ke `gemini.google.com/share/...`).
+  `https://share.gemini.google/BVwtQWKD7CDc` (mengarah ke `gemini.google.com/share/...`) — **app Canvas v4.0.0**,
+  menampilkan status bar + riwayat panggilan supaya permintaan dari ekstensi terlihat di tab Canvas.
+  Link lama `OUaPo8VACIyG` rusak (script tidak parse) — jangan dipakai.
 - Global yang diekspos app: **`window.bqCanvas`** dengan `image({prompt, aspect, refs})` dan
   `text({system, prompt, schema, maxTokens, model})`.
 - Kunci API **disuntikkan Canvas** ke baris literal `const apiKey = "";` yang harus jadi statement pertama
@@ -151,47 +157,64 @@ setelah tab Canvas terbuka.
 
 ---
 
-## 4. Yang belum dikerjakan (backlog berurutan)
+### 3.6 Naskah lewat Canvas + perbaikan service worker (18 Des 2026, malam)
 
-### Fase A — Sambungkan extension ke aplikasi (NEXT)
+- `canvasStory` (default **nyala**) di Pengaturan > Gambar dan video: `generateJson` memakai `canvasText`
+  lebih dulu; naskah, rencana visual, dan prompt musik jadi tanpa kunci API. Cadangan ke provider LLM hanya
+  bila Canvas gagal **dan** kunci provider tersimpan.
+- JSON Schema **tidak** bisa dikirim native oleh `bqCanvas.text` (hanya toggle `schema: boolean`), jadi skema
+  ditempel di prompt + divalidasi terhadap `required` + retry sekali; kegagalan menyertakan potongan balasan mentah.
+- Extension: `chrome.alarms` (`mvg-connect`, 0,5 menit) + `onInstalled`/`onStartup` + ping/pong 20 dtk.
+  Diagnosis awal (`setInterval` mati bersama service worker MV3) **dikonfirmasi** di `refferensi/flow-extension`:
+  jalur referensi memakai `chrome.alarms` dan **tidak** memakai `setInterval` sama sekali.
 
-1. **WebSocket server di main process** (`src/main/canvas.ts`)
-   - Bind **hanya** `127.0.0.1`, port **baru** `47700` (jangan pakai 47613 milik PLANET STORY).
-   - Verifikasi `Origin` = extension ID milik sendiri + token sekali pakai per sesi.
-   - Protokol: `hello` → `image` / `text` → respons `{ok, data, mimeType, model, ms}`.
-   - Pacing + timeout; job gagal jelas, bukan menggantung.
+### 3.7 Ekspor MP4 pertama + ffmpeg rusak (18 Des 2026, malam)
 
-2. **WS client di extension** (`background.js`)
-   - Reconnect otomatis, backoff; status popup berubah "Tersambung ke aplikasi" hanya bila WS hidup.
-   - Teruskan `image`/`text` ke frame `bqCanvas`.
+- `kenapa-hujan-itu-air.mp4`: 58,37 dtk, h264 High 1080x1920, AAC 48 kHz stereo, 59,7 MB — dibuka dari
+  proyek "Kenapa Hujan Itu Air?" (11 klip, 11 audio, 7 gambar).
+- **Bug:** semua job narasi gagal `spawn EFTYPE` di progress 0.05. Penyebab bukan TTS: `node_modules/ffmpeg-static/ffmpeg.exe`
+  (82,7 MB) kepotong/tidak bisa dieksekusi. Perbaikan: `node install.js` di folder itu (unduh ulang, jadi 6.1.1);
+  `narration.ts` sekarang memberi pesan yang menyebut EFTYPE dan cara memperbaikinya.
+- Verifikasi pendukung: `whisper-cli.exe` + `ggml-small.bin` jalan (2 dtk audio → JSON ~8 dtk), silencedetect
+  dan cut ffmpeg diuji pada WAV sintetis, TTS `gemini-3.8-flash-tts` diuji langsung untuk `en-us-enya` dan `Charon`.
 
-3. **Antarmuka di app**: status koneksi Canvas di Pengaturan + tombol "Buka tab Canvas".
+## 4. Backlog berurutan (status per 18 Des 2026 malam)
 
-### Fase B — Ganti sumber gambar
+### Fase A — Sambungkan extension ke aplikasi — ✅ SELESAI
 
-4. `src/main/generation.ts`: sumber gambar (klip + lembar karakter) dari `hf` → `canvas.ts`.
-5. **Hapus Higgsfield**: `services/higgsfield.ts`, `shared/higgsfield.ts`, `shared/higgsfield-catalog.json`,
-   `higgsfield` dari `ApiProvider`/`PROVIDER_NAMES`, Settings, ModelPicker, ModelLogo, ProviderLogo,
-   estimasi kredit, `resumeJobs`, docs & README. `npm run typecheck` wajib bersih sesudahnya.
-6. Migrasi DB untuk kolom/tipe yang menyebut higgsfield (cek `data-model.md`).
+Terbukti: app meminta gambar/naskah lewat extension tanpa membuka popup, hasil tersimpan sebagai `asset`.
 
-### Fase C — Jalur video tanpa API
+- `src/main/canvas.ts`: WS server `127.0.0.1:47700` (bukan 47613), protokol `hello` → `request(image|text)` →
+  `result`, ping/pong, timeout, antrean satu per satu.
+- Extension: reconnect lewat `chrome.alarms` (`mvg-connect`, 0,5 menit) + `onInstalled`/`onStartup` + ping 20 dtk;
+  **bukan `setInterval`** (mati bersama service worker MV3).
+- Popup khusus status + tombol "Buka tab Canvas" yang membuka `CANVAS_URL` bila belum ada tab.
 
-7. Pilih satu jalur dulu: **Nexa (nexabot.id)** — menutup video **dan** narasi; lebih sederhana dari Flow.
-8. Adapter form: mode (image-to-video / text-to-video), orientasi, resolusi, durasi, upload gambar klip,
-   prompt, klik Generate, polling job, unduh hasil.
-9. **Belum** mengerjakan Flow (butuh `chrome.debugger` + adapter DOM ~55 KB + pacing ketat + risiko flag
+### Fase B — Ganti sumber gambar + hapus Higgsfield — ✅ SELESAI
+
+- Gambar klip & lembar karakter dari `canvas.ts`; `typecheck`/`build` bersih; `higgsfield` 0 hit di `src/`.
+- Provider gambar di DB: `gemini` / `gemini-3.1-flash-image`.
+- **Tambahan sesi ini:** naskah, rencana visual, dan prompt musik juga lewat Canvas (`canvasStory`, default nyala);
+  JSON Schema dikirim di prompt + validasi `required` + retry sekali (`src/main/services/llm.ts`).
+
+### Fase C — Jalur video tanpa API (SATU-SATUNYA FITUR INTI YANG TERSISA)
+
+1. Pilih **Nexa (nexabot.id)** dulu — menutup video **dan** narasi alternatif; lebih sederhana dari Flow.
+2. Adapter form: mode (image-to-video / text-to-video), orientasi, resolusi, durasi, unggah gambar klip,
+   prompt, klik Generate, polling job, unduh hasil ke `assets` (`kind='video'`).
+3. `generateClipVideo` / `generateMissingVideos` di `generation.ts` masih stub berparameter `_` — isi dengan
+   adapter di atas lewat kanal yang sama seperti Canvas (extension + `executeScript` ke tab Nexa).
+4. **Belum** mengerjakan Flow (butuh `chrome.debugger`, adapter DOM ~55 KB, pacing ketat, risiko flag
    "unusual activity"). Muse opsional, paling akhir.
 
 ### Fase D — Kualitas produk
 
-10. Perbaiki masalah yang tercatat di `docs/masalah-diketahui.md` (gerak kamera bergetar di pratinjau,
-    belum ada undo/redo, Whisper hanya Windows, installer hanya Windows).
-11. `npm run dist` (installer) belum dites setelah `--ignore-scripts` — `electron-builder install-app-deps`
-    masih akan memanggil node-gyp dan butuh MSVC. Perlu keputusan: pasang Build Tools, atau pakai trik
-    prebuild N-API yang sudah terbukti.
-
----
+5. `docs/masalah-diketahui.md`: gerak kamera bergetar di pratinjau (video), belum ada undo/redo, Whisper &
+   installer hanya Windows.
+6. `npm run dist` (installer) belum dites setelah `--ignore-scripts`; `electron-builder install-app-deps`
+   masih memanggil node-gyp (butuh MSVC) — perlu keputusan: pasang Build Tools atau pakai prebuild N-API.
+7. Melengkapi gambar proyek lama: "Kisah Nyata Kelahiran iPhone" 29/33 klip belum bergambar,
+   "Kenapa Hujan Itu Air?" 4/11 belum (batasi batch karena limit harian Canvas).
 
 ## 5. Batasan & risiko yang harus diingat
 
@@ -203,17 +226,23 @@ setelah tab Canvas terbuka.
 | ToS Google / otomasi | Akun bisa ditandai | Volume wajar; hindari otomasi UI Flow bila bisa |
 | DOM pihak ketiga berubah | Fitur video mati | Adapter terisolasi + pesan error yang bisa ditindak |
 | Sebelumnya pakai API berbayar | Kualitas/kecepatan beda | Ukur dulu sebelum menghapus jalur lama (sudah: Canvas dulu) |
+| App Canvas hasil publish bisa rusak (script tidak parse) | `bqCanvas` tidak pernah terdaftar → ekstensi lapor "bqCanvas belum ada" | Ambil HTML dari link share + `node --check` script-nya sebelum dipakai (lihat skill `gemini-canvas-bridge`) |
+| `ffmpeg-static` rusak setelah clone/install | Semua narasi & ekspor gagal (`spawn EFTYPE`) | `node install.js` di `node_modules/ffmpeg-static`, lalu tes `-version` dari Node |
+| Skema JSON lewat prompt Canvas | Model bisa menjawab bentuk lain | Validasi `required` + retry sekali + pesan berisi potongan balasan |
 
 ---
 
 ## 6. Definisi selesai (acceptance)
 
-- **Fase A selesai** bila: app bisa meminta 1 gambar lewat extension tanpa membuka popup, dan hasilnya
-  tersimpan sebagai `asset` di proyek.
-- **Fase B selesai** bila: tidak ada satu pun referensi `higgsfield` di `src/`, `typecheck` bersih,
-  `build` sukses, dan gambar klip tetap bisa dibuat.
-- **Fase C selesai** bila: satu klip video dihasilkan dari gambar klip lewat Nexa, dari dalam app.
-- **Fase D selesai** bila: `npm run dist` menghasilkan installer yang bisa dipasang dan dijalankan.
+| Fase | Kriteria | Status |
+|---|---|---|
+| A | app meminta gambar lewat extension tanpa membuka popup, hasil tersimpan sebagai `asset` | ✅ 11–12 gambar tersimpan di 2 proyek |
+| B | 0 referensi `higgsfield` di `src/`, `typecheck` & `build` bersih, gambar klip tetap bisa dibuat | ✅ |
+| B+ | naskah & rencana visual lewat Canvas, tanpa kunci API | ✅ `canvasStory` (default nyala) |
+| Narasi | TTS + caption Whisper untuk semua klip | ✅ 44/44 klip ber-audio, `timedBy: whisper-dtw` |
+| Ekspor | satu MP4 utuh dari proyek nyata | ✅ `kenapa-hujan-itu-air.mp4` 58,37 dtk, 1080x1920 h264 + AAC |
+| C | satu klip video dihasilkan dari gambar klip lewat Nexa, dari dalam app | ⛔ belum |
+| D | `npm run dist` menghasilkan installer yang bisa dipasang dan dijalankan | ⛔ belum dites |
 
 ---
 
@@ -225,6 +254,13 @@ setelah tab Canvas terbuka.
 3. Default kerja: **plan dulu** (read-only), laporkan file yang akan diubah, tunggu aba-aba build.
 4. Selesai kerja: `npm run typecheck` + `npm run build`, lalu perbarui bagian **Status** di dokumen ini.
 5. Temuan baru yang mengubah keputusan → catat di `docs/keputusan-teknis.md` dan ringkas di sini.
+6. **Jangan percaya klaim agen.** Verifikasi sendiri: `typecheck`/`build` dijalankan ulang, hasil dicocokkan ke
+   `studio.db` (`%APPDATA%\Pabrik Cerita\studio.db`) dan file keluaran nyata (MP4/WAV/gambar), bukan ke log agen.
+7. **App Canvas yang dipublikasikan wajib diverifikasi:** tarik HTML dari link share, ekstrak isi ```html
+   (JSON-escape dua lapis), lalu `node --check` pada isinya. Pernah kejadian: versi publish tidak bisa parse →
+   `bqCanvas` hilang → ekstensi melaporkan "bqCanvas belum ada di halaman".
+8. Bila menyentuh jalur audio/ekspor: pastikan `ffmpeg-static` benar-benar bisa dieksekusi (`-version`) sebelum
+   menyalahkan kode. Gejala khas biner rusak: `spawn EFTYPE` tepat di progress 0.05 pada job narasi.
 
 ---
 

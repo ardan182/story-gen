@@ -1,5 +1,15 @@
 # Masalah yang diketahui dan ide pengembangan
 
+## Sudah diperbaiki (jangan dicari lagi)
+
+- **Narasi gagal `spawn EFTYPE`** (18 Des 2026): `node_modules/ffmpeg-static/ffmpeg.exe` rusak/kepotong.
+  Diperbaiki dengan `node install.js` di folder itu; sekarang `narration.ts` memberi pesan yang menyebut
+  cara memperbaikinya. Bila muncul lagi setelah clone ulang, ulangi langkah tersebut.
+- **Extension "Belum tersambung" padahal tab Canvas terbuka**: service worker MV3 mati saat idle. Diganti
+  `chrome.alarms` + ping/pong (pola sama dengan referensi).
+- **App Canvas hasil publish tidak punya `bqCanvas`**: script hasil paste tidak bisa di-parse (stub
+  `callInteractions` nyangkut). Verifikasi tiap publish dengan `node --check` pada HTML dari link share.
+
 ## Masalah terbuka
 
 | Masalah | Keterangan | Petunjuk |
@@ -12,7 +22,10 @@
 | Sinkron Whisper menimpa edit caption manual | `syncCaptions` menulis ulang `meta.words` dari naskah, jadi teks caption yang diedit tangan kembali ke naskah. Ini terjadi pada mode "semua klip", dan pada klip yang memang perlu disinkronkan. | Lewati klip dengan `meta.editedWords`, atau tanya pengguna dulu. |
 | Riwayat versi aset setelah split | Bagian kedua memakai gambar/video milik klip asal; riwayat versinya ada di klip asal. | Salin baris aset untuk klip baru kalau riwayat per bagian diperlukan. |
 | Caption sulit digeser utuh | Potongan caption berdempetan, jadi menyeret badannya sering tidak punya ruang. | Tarik tepinya; atau izinkan geser yang ikut mendorong potongan tetangga. |
-| Tidak semua model sudah diuji langsung | Katalog Higgsfield berisi 48 model; sebagian besar baru diuji lewat body permintaan, belum lewat generate sungguhan. Penyedia LLM selain Gemini juga belum semuanya diuji. | Uji model yang sering dipakai, lalu catat model yang bermasalah. |
+
+| Canvas Gemini menampilkan gambar kecil di tab-nya | Panggilan dari ekstensi tidak memperbesar pratinjau; hasil di app sudah benar. Kosmetik, diparkir oleh Ardan. | Kalau perlu: tampilkan thumbnail besar dari `catatSukses` di app Canvas. |
+| Naskah lewat Canvas bisa keluar bentuk lain | `bqCanvas.text` hanya punya toggle `schema: boolean`; skema ditempel di prompt. Mitigasi: validasi `required` + retry sekali + pesan memuat potongan balasan. | Kalau sering meleset: kirim objek skema native ke `bqCanvas` (perlu ubahan di app Gemini Canvas). |
+| Gambar proyek lama belum lengkap | "Kisah Nyata Kelahiran iPhone" 29/33 klip tanpa gambar; "Kenapa Hujan Itu Air?" 4/11. | Generate bertahap (batas harian Canvas), utamakan proyek yang mau dipakai. |
 
 ## Ide pengembangan
 
