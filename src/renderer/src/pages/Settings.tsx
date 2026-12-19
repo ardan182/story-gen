@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { LANGUAGES, LLM_PROVIDERS } from '@shared/models'
 import type { ApiProvider, AppSettings, KeyStatus, KeyTestResult, LlmProvider, TtsProvider } from '@shared/types'
-import { Logo } from '../components/Logo'
+import { AppHeader } from '../components/AppHeader'
 import { ModelPicker } from '../components/ModelPicker'
 import { Select } from '../components/Select'
 import { AboutSection } from './AboutSection'
@@ -670,17 +670,11 @@ export function Settings() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-[68px] shrink-0 items-center gap-3.5 border-b border-line bg-surface px-8">
-        <button type="button" onClick={() => go({ name: 'home' })}>
-          <Logo />
-        </button>
-        <span className="text-xl text-line-3">/</span>
-        <span className="font-semibold">Pengaturan</span>
-        <div className="flex-1" />
+      <AppHeader active="settings">
         <Button icon={<ArrowLeft className="size-[18px]" />} onClick={() => go(back)}>
-          {back.name === 'project' ? 'Kembali ke proyek' : 'Kembali ke beranda'}
+          {back.name === 'project' ? 'Kembali ke proyek' : back.name === 'projects' ? 'Kembali ke proyek saya' : 'Kembali ke beranda'}
         </Button>
-      </header>
+      </AppHeader>
       <div className="grid min-h-0 flex-1 grid-cols-[280px_minmax(0,1fr)]">
         <nav aria-label="Bagian pengaturan" className="flex flex-col gap-1 border-r border-line pl-6 pr-4 pt-7">
           {NAV.map((n) => (

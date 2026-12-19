@@ -225,7 +225,7 @@ setelah tab Canvas terbuka.
   `:root[data-theme='dark']`; pilihan disimpan di localStorage `pabrik-cerita:theme` dan diterapkan sebelum
   render (`main.tsx` + `lib/theme.ts`), dengan pilihan Terang/Gelap di Pengaturan › Umum › Tampilan.
 
-### 3.10 Beranda dirapikan (19 Des 2026)
+### 3.11 Beranda dirapikan (19 Des 2026)
 
 - Kotak **"Cari proyek"** di header beranda dihapus (`Home.tsx`: import `Search`, state `query`, penyaring `visible`).
   Chip filter status tetap. Alasannya: Ardan akan membuat halaman **Proyek** terpisah untuk mengatur semua
@@ -259,6 +259,27 @@ Filter lain di halaman itu: chip status (Semua / Draf / Dalam proses / Diekspor,
 Keputusan yang masih diminta dari Ardan sebelum halaman Proyek dibuat: (1) menu lewat **tombol di header** atau
 **sidebar kiri**; (2) grup = **folder**, **kategori**, atau dua-duanya; (3) kalau kategori, pakai 21 daftar
 referensi atau daftar Pabrik Cerita sendiri.
+
+### 3.12 Halaman Proyek + folder (19 Des 2026)
+
+Menu bar bersama `AppHeader` (Logo · **Beranda** · **Proyek** · Pengaturan) dipakai di halaman Beranda,
+Proyek, dan Pengaturan. Di dalam proyek tetap `ProjectHeader` sendiri, jadi area kerja tidak menyempit (tidak
+ada sidebar — keputusan Ardan: menu bar supaya tetap full screen).
+
+- Route baru `{ name: 'projects' }` (`store/app.ts`), halaman `pages/Projects.tsx`.
+- **Folder** = rak manual, bukan kategori. Migrasi DB v8: `CREATE TABLE folders (id, name, created_at)`,
+  `ALTER TABLE projects ADD COLUMN folder_id TEXT`, index `projects_folder`. Menghapus folder hanya
+  `UPDATE projects SET folder_id = NULL` lalu `DELETE FROM folders` — **proyek tidak ikut terhapus**.
+- API baru: `window.api.folders.list/create/rename/remove`, `window.api.projects.setFolder(id, folderId|null)`.
+  Nama folder dirapikan (spasi dirapatkan, maks 60 karakter, kosong ditolak: "Isi nama foldernya dulu.").
+- Halaman Proyek: chip status berangka, kotak cari (`Cari proyek` / `Cari di {folder}`), kartu folder
+  ("Semua proyek" + tiap folder dengan jumlah proyek + **Folder baru**), menu ⋮ folder (Ganti nama, Hapus
+  folder dengan konfirmasi yang menjelaskan proyeknya aman), menu ⋮ kartu (Buka, **Pindahkan ke folder**,
+  Duplikat, Hapus), empty state folder *"Folder ini masih kosong. Pindahkan proyek ke sini lewat menu ⋮ ›
+  Pindahkan ke folder."*, dan label folder kecil di kartu saat melihat "Semua proyek".
+- Beranda: daftar proyek dibatasi **6 terbaru** + tombol **Lihat semua** ke halaman Proyek. Kotak ide tetap.
+- **Belum dikerjakan (sengaja)**: kategori video (`STORY_CATEGORIES` referensi), series/part, seret kartu ke
+  folder (baru lewat menu ⋮), dan sidebar.
 
 ## 4. Backlog berurutan (status per 18 Des 2026 malam)
 

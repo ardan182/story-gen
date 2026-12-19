@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { ConfirmHost } from './components/ui'
 import { Toasts } from './components/Toasts'
 import { Home } from './pages/Home'
+import { Projects } from './pages/Projects'
 import { ProjectPage } from './pages/project/ProjectPage'
 import { Settings } from './pages/Settings'
 import { useApp } from './store/app'
@@ -54,6 +55,7 @@ export function App() {
   return (
     <>
       {route.name === 'home' && <Home />}
+      {route.name === 'projects' && <Projects />}
       {route.name === 'settings' && <Settings />}
       {route.name === 'project' && <ProjectPage key={route.id} id={route.id} />}
       <Toasts />

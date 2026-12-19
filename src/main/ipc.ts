@@ -33,6 +33,7 @@ import { assetAbsPath } from './paths'
 import { detachVoice, splitClip } from './editing'
 import { emit } from './events'
 import {
+  createFolder,
   createProject,
   duplicateProject,
   getAsset,
@@ -40,10 +41,14 @@ import {
   getCharacter,
   getProject,
   insertAsset,
+  listFolders,
   listProjects,
+  removeFolder,
   removeProject,
+  renameFolder,
   saveSnapshot,
   setCharacterSheet,
+  setProjectFolder,
   updateAssetMeta
 } from './repo'
 import { clearSecret, keyStatuses, recordCheck, revealSecret, setSecret } from './secrets'
@@ -87,6 +92,12 @@ export function registerIpc(): void {
   handle('projects:save', (snap: ProjectSnapshot) => ({ updatedAt: saveSnapshot(snap) }))
   handle('projects:remove', (id: string) => removeProject(id))
   handle('projects:duplicate', (id: string) => duplicateProject(id))
+
+  handle('folders:list', () => listFolders())
+  handle('folders:create', (name: string) => createFolder(name))
+  handle('folders:rename', (id: string, name: string) => renameFolder(id, name))
+  handle('folders:remove', (id: string) => removeFolder(id))
+  handle('projects:setFolder', (id: string, folderId: string | null) => setProjectFolder(id, folderId))
 
   handle('story:script', (projectId: string) => generateScript(projectId))
   handle('story:musicPrompt', (projectId: string) => generateMusicPrompt(projectId))

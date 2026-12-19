@@ -21,7 +21,14 @@ const api: StudioApi = {
     get: call('projects:get'),
     save: call('projects:save'),
     remove: call('projects:remove'),
-    duplicate: call('projects:duplicate')
+    duplicate: call('projects:duplicate'),
+    setFolder: call('projects:setFolder')
+  },
+  folders: {
+    list: call('folders:list'),
+    create: call('folders:create'),
+    rename: call('folders:rename'),
+    remove: call('folders:remove')
   },
   story: {
     script: call('story:script'),

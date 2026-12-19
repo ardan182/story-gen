@@ -8,6 +8,7 @@ import type {
   Character,
   Clip,
   EditorSettings,
+  Folder,
   Job,
   JobKind,
   JobStatus,
@@ -148,8 +149,54 @@ export function listProjects(): ProjectSummary[] {
     clipCount: r.clip_count,
     totalMs: r.total_ms,
     coverUrl: r.cover_path ? assetUrl(r.id, r.cover_path) : null,
-    updatedAt: r.updated_at
+    updatedAt: r.updated_at,
+    folderId: r.folder_id ?? null
   }))
+}
+
+export function listFolders(): Folder[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT f.id, f.name, f.created_at,
+        (SELECT COUNT(*) FROM projects p WHERE p.folder_id = f.id) AS project_count
+       FROM folders f ORDER BY f.name COLLATE NOCASE`
+    )
+    .all() as Row[]
+  return rows.map((r) => ({ id: r.id, name: r.name, createdAt: r.created_at, projectCount: r.project_count }))
+}
+
+/** Trimmed folder name, at most 60 characters; an empty one is rejected before it reaches the DB. */
+function folderName(name: string): string {
+  const n = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)
+  if (!n) throw new Error('Isi nama foldernya dulu.')
+  return n
+}
+
+export function createFolder(name: string): Folder {
+  const row = { id: randomUUID(), name: folderName(name), createdAt: Date.now() }
+  getDb().prepare('INSERT INTO folders (id, name, created_at) VALUES (?, ?, ?)').run(row.id, row.name, row.createdAt)
+  return { ...row, projectCount: 0 }
+}
+
+export function renameFolder(id: string, name: string): void {
+  getDb().prepare('UPDATE folders SET name = ? WHERE id = ?').run(folderName(name), id)
+}
+
+/** Removes the folder only: its projects stay and land back in "Proyek di luar folder". */
+export function removeFolder(id: string): void {
+  const db = getDb()
+  db.transaction(() => {
+    db.prepare('UPDATE projects SET folder_id = NULL WHERE folder_id = ?').run(id)
+    db.prepare('DELETE FROM folders WHERE id = ?').run(id)
+  })()
+}
+
+export function setProjectFolder(projectId: string, folderId: string | null): void {
+  const db = getDb()
+  if (folderId && !db.prepare('SELECT 1 FROM folders WHERE id = ?').get(folderId)) {
+    throw new Error('Folder tidak ditemukan')
+  }
+  db.prepare('UPDATE projects SET folder_id = ? WHERE id = ?').run(folderId, projectId)
 }
 
 export function createProject(input: NewProjectInput): Project {

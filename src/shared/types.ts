@@ -230,6 +230,16 @@ export interface ProjectSummary {
   totalMs: number
   coverUrl: string | null
   updatedAt: number
+  /** Folder on the Proyek page; null means "Proyek di luar folder". */
+  folderId: string | null
+}
+
+/** A shelf on the Proyek page. Deleting one keeps its projects. */
+export interface Folder {
+  id: string
+  name: string
+  createdAt: number
+  projectCount: number
 }
 
 /** What the renderer sends on save. Asset links are owned by the main process and never overwritten by a save. */

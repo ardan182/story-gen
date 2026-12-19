@@ -7,6 +7,7 @@ import type {
   WhisperStatus,
   WordTiming,
   ExportOptions,
+  Folder,
   Job,
   KeyStatus,
   KeyTestResult,
@@ -30,6 +31,15 @@ export interface StudioApi {
     save(snapshot: ProjectSnapshot): Promise<{ updatedAt: number }>
     remove(id: string): Promise<void>
     duplicate(id: string): Promise<ProjectSummary>
+    /** Moves a project into a folder, or out of every folder with `null`. */
+    setFolder(id: string, folderId: string | null): Promise<void>
+  }
+  folders: {
+    list(): Promise<Folder[]>
+    create(name: string): Promise<Folder>
+    rename(id: string, name: string): Promise<void>
+    /** Deletes the folder only; its projects move back to "Proyek di luar folder". */
+    remove(id: string): Promise<void>
   }
   story: {
     /** Idea → scene-by-scene script (story and voice-over). */

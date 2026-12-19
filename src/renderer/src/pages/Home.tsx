@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ArrowRight, Copy, FolderOpen, MoreHorizontal, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Copy, FolderKanban, FolderOpen, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import { DURATIONS, LANGUAGES, llmName } from '@shared/models'
 import { getStyle } from '@shared/styles'
 import type { ApiProvider, AppSettings, AspectRatio, KeyStatus, ProjectStatus, ProjectSummary, TtsProvider } from '@shared/types'
-import { Logo } from '../components/Logo'
+import { AppHeader } from '../components/AppHeader'
 import { Select, type SelectOption } from '../components/Select'
 import { StyleSwatch } from '../components/StyleArt'
 import { StyleMenu } from '../components/StyleMenu'
@@ -27,6 +27,8 @@ const FILTERS: { id: 'all' | 'draft' | 'progress' | 'exported'; label: string; m
   { id: 'progress', label: 'Dalam proses', match: (s) => s === 'script' || s === 'storyboard' || s === 'editing' },
   { id: 'exported', label: 'Diekspor', match: (s) => s === 'exported' }
 ]
+
+const HOME_LIMIT = 6
 
 const SUGGESTIONS = [
   'Asal-usul Sumpah Palapa dan bagaimana Gajah Mada menepatinya',
@@ -107,9 +109,13 @@ export function Home() {
     return issues
   }, [keys, appSettings, canvas.connected])
 
+  // Beranda hanya menampilkan ringkasan; seluruh katalog (dan folder) ada di halaman Proyek.
   const visible = useMemo(() => {
     const f = FILTERS.find((x) => x.id === filter)!
-    return (projects ?? []).filter((p) => f.match(p.status))
+    return (projects ?? [])
+      .filter((p) => f.match(p.status))
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, HOME_LIMIT)
   }, [projects, filter])
 
   const start = async (): Promise<void> => {
@@ -146,14 +152,9 @@ export function Home() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-[68px] shrink-0 items-center gap-6 border-b border-line bg-surface px-8">
-        <Logo />
-        <div className="flex-1" />
-        <Button icon={<SlidersHorizontal className="size-[18px]" />} onClick={() => go({ name: 'settings', back: { name: 'home' } })}>
-          Pengaturan
-          {setupIssues.length > 0 && <span className="size-2 rounded-full bg-accent" />}
-        </Button>
-      </header>
+      <AppHeader active="home">
+        {setupIssues.length > 0 && <span className="size-2 rounded-full bg-accent" />}
+      </AppHeader>
 
       <main className="scroll-thin flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[1280px] flex-col gap-5 px-12 pt-11">
@@ -231,6 +232,15 @@ export function Home() {
         <section className="mx-auto flex max-w-[1280px] flex-col gap-[18px] px-12 pb-12 pt-11">
           <div className="flex items-center gap-4">
             <h2 className="font-display text-[27px] font-bold tracking-[-0.015em]">Proyek kamu</h2>
+            <div className="flex-1" />
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<FolderKanban className="size-[16px]" />}
+              onClick={() => go({ name: 'projects' })}
+            >
+              Lihat semua
+            </Button>
             <div className="ml-2 flex gap-1.5">
               {FILTERS.map((f) => {
                 const count = (projects ?? []).filter((p) => f.match(p.status)).length
