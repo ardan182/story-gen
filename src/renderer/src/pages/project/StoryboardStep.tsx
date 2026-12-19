@@ -478,15 +478,8 @@ export function StoryboardStep() {
     narration.stale === 0 &&
     !narration.running
   const makeVideos = async (): Promise<void> => {
-    const n = stats.needVideo.length
-    const ok = await confirmDialog({
-      title: `Jadikan ${n} klip video AI?`,
-      body:
-        'Setiap gambar klip dianimasikan dengan sumber video AI, panjangnya mengikuti suara narasi klip itu. ' +
-        'Klip yang sudah punya video tidak dibuat ulang.',
-      confirm: `Buat ${n} video`
-    })
-    if (ok) await bulk(() => window.api.generate.missingVideos(project!.id))
+    // The source is not connected yet, so surface its message right away instead of a pointless confirm.
+    await bulk(() => window.api.generate.missingVideos(project!.id))
   }
 
   // Scenes added or rewritten in the script since the last visual plan.

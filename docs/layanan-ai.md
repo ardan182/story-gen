@@ -51,6 +51,8 @@ pengguna sendiri.
 - `canvasImage(prompt, aspect, refs)` mengirim `refs` berupa daftar `{ name, dataUrl }`; `generation.ts`
   mengubah lembar karakter yang tersimpan menjadi data URL dan menunggu job lembar karakter selesai dulu.
 - Job gambar dan lembar karakter memakai provider `gemini` dan antrean `canvas` dengan batas 1 job sekaligus.
+- Tidak ada pilihan model gambar/video dan tidak ada perkiraan kredit di UI: model gambar dipin di app Canvas
+  (`gemini-3.1-flash-image`), dan hasil yang tersimpan mencatat model yang dilaporkan Canvas.
 - Error sesi/401 dicoba ulang sampai 3 kali dengan jeda yang makin panjang. Error yang mengandung `limit` atau
   `quota` memicu jeda eksponensial sebelum permintaan berikutnya: 30 menit, 1 jam, 2 jam, maksimal 4 jam.
 - Status koneksi ekstensi dan tombol **Buka tab Canvas** ada di Pengaturan › Gambar dan video serta langkah

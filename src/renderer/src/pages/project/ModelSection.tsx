@@ -1,4 +1,4 @@
-import { ExternalLink, Film, Image as ImageIcon, Move, Users } from 'lucide-react'
+import { Check, ExternalLink, Film, Image as ImageIcon, Move, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Badge, Button, cx } from '../../components/ui'
 import { errorText } from '../../lib/format'
@@ -14,7 +14,7 @@ function LargeCard({
 }: {
   icon: ReactNode
   title: string
-  badge: ReactNode
+  badge?: ReactNode
   disabled?: boolean
   children: ReactNode
 }) {
@@ -22,22 +22,22 @@ function LargeCard({
     <div
       aria-disabled={disabled || undefined}
       className={cx(
-        'flex min-w-0 flex-col gap-3 rounded-2xl border-[1.5px] bg-surface p-5',
+        'flex min-h-[248px] min-w-0 flex-col gap-3 rounded-3xl border-[1.5px] bg-surface p-6',
         disabled ? 'border-dashed border-line-2' : 'border-line-2'
       )}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-3.5">
         <span
           className={cx(
-            'flex size-11 shrink-0 items-center justify-center rounded-xl border border-ink',
+            'flex size-12 shrink-0 items-center justify-center rounded-2xl border-[1.5px] border-ink',
             disabled ? 'bg-sand text-muted shadow-none' : 'bg-accent-soft text-accent-dark shadow-ink'
           )}
         >
           {icon}
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1 pt-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={cx('text-[15px] font-bold', disabled && 'text-ink-2')}>{title}</span>
+            <span className={cx('font-display text-[18px] font-bold leading-tight', disabled && 'text-ink-2')}>{title}</span>
             {badge}
           </div>
         </div>
@@ -70,7 +70,7 @@ export function ModelSection({ clipCount }: { clipCount: number }) {
         <LargeCard
           icon={<ImageIcon className="size-5" />}
           title="Gambar klip & lembar karakter"
-          badge={canvas.connected ? <Badge tone="ok">Terhubung</Badge> : <Badge tone="draft">Belum tersambung</Badge>}
+          badge={<Badge tone="info">Canvas Gemini</Badge>}
         >
           <p className="text-[13px] leading-relaxed text-ink-2">
             Gambar klip dan lembar karakter dibuat di <strong className="font-semibold text-ink">Canvas Gemini</strong> yang terbuka di Chrome,
@@ -91,15 +91,24 @@ export function ModelSection({ clipCount }: { clipCount: number }) {
               Pasang ekstensi Chrome "Mesin Video Gen", lalu buka tab app Canvas Gemini dan biarkan tersambung.
             </p>
           )}
-          <div className="mt-auto flex items-center gap-2 pt-1">
+          <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3">
+            {canvas.connected ? (
+              <Badge tone="ok">
+                <Check className="size-3" strokeWidth={3} />
+                Connected
+              </Badge>
+            ) : (
+              <Badge tone="draft">Belum tersambung</Badge>
+            )}
+            {canvas.connected && canvas.extensionVersion && <span className="text-xs text-muted">Ekstensi v{canvas.extensionVersion}</span>}
+            <div className="flex-1" />
             <Button size="sm" icon={<ExternalLink className="size-4" />} onClick={() => void focusCanvas()}>
               Buka tab Canvas
             </Button>
-            {canvas.connected && canvas.extensionVersion && <span className="text-xs text-muted">Ekstensi v{canvas.extensionVersion}</span>}
           </div>
         </LargeCard>
 
-        <LargeCard icon={<Film className="size-5" />} title="Video AI" badge={<Badge tone="draft">Belum tersedia</Badge>} disabled>
+        <LargeCard icon={<Film className="size-5" />} title="Video AI" disabled>
           <p className="text-[13px] leading-relaxed text-ink-2">
             Belum tersedia — sumber video berikutnya (Nexa/Muse/Flow) belum disambungkan.
           </p>
@@ -107,6 +116,9 @@ export function ModelSection({ clipCount }: { clipCount: number }) {
             <Move className="mt-px size-3.5 shrink-0" />
             Sementara itu, pakai Gerak kamera yang dirender gratis di komputer.
           </p>
+          <div className="mt-auto flex items-center gap-2 border-t border-dashed border-line pt-3">
+            <Badge tone="draft">Belum tersedia</Badge>
+          </div>
         </LargeCard>
       </div>
     </div>
