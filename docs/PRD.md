@@ -65,6 +65,8 @@ dengan satu proyek tersimpan, satu timeline, dan hasil ekspor yang konsisten den
 | Pemeran lahir dari naskah | ✅ selesai | `SCRIPT_SCHEMA.characters` (nama, identity, outfit); pemeran disimpan sebelum storyboard, muncul di langkah Naskah |
 | Batas 3 pemeran berulang | ✅ selesai | `MAX_CHARACTERS = 3` di `repo.ts`; sisanya **figuran** (disebut dalam aksi adegan, tanpa nama, tanpa lembar) |
 | Pemeran yatim dibersihkan | ✅ selesai | saat naskah disusun ulang: pemeran tanpa lembar yang tidak disebut naskah baru dihapus; yang punya lembar dipertahankan |
+| Kotak "Cari proyek" di beranda | ␡ dihapus 19 Des 2026 | atas keputusan Ardan; filter chip status (`Semua/Draf/Dalam proses/Diekspor`) tetap. Kembalikan bila proyek banyak (cuma di `Home.tsx`) |
+| Tagline logo | ✅ selesai | "by Bang Tutorial" → **"pabrik video AI"** (19 Des 2026) |
 | Video AI | ⛔ belum tersedia | tombol tetap ada, pesan "belum tersedia"; Nexa/Muse/Flow belum disambungkan (Fase C) |
 | Narasi (TTS) | ✅ jalan | Gemini TTS (`gemini-3.8-flash-tts`) terbukti; ElevenLabs atau file unggahan sebagai opsi |
 | Caption (Whisper) | ✅ jalan | whisper.cpp lokal (`timedBy: whisper-dtw`), 44/44 klip ber-audio di dua proyek uji |
@@ -111,7 +113,9 @@ Commit `46a95c5`. Yang berubah:
 
 Verifikasi: `npm run typecheck` bersih, `npm run build` sukses.
 
-**Dipertahankan sengaja:** atribusi "Bang Tutorial" (author, channel YouTube, halaman About).
+**Dipertahankan sengaja:** atribusi "Bang Tutorial" (author, channel YouTube, halaman About). **Diubah 19 Des 2026:**
+tagline di bawah logo beranda jadi **"pabrik video AI"** (`Logo.tsx`); atribusi di halaman About + `devharness.ts`
+tetap "Bang Tutorial".
 
 ### 3.3 Keputusan strategis: Higgsfield diganti Canvas (17–18 Des 2026)
 
@@ -220,6 +224,41 @@ setelah tab Canvas terbuka.
 - Tema terang/gelap: semua warna di `styles.css` menjadi variabel yang bisa ditimpa lewat
   `:root[data-theme='dark']`; pilihan disimpan di localStorage `pabrik-cerita:theme` dan diterapkan sebelum
   render (`main.tsx` + `lib/theme.ts`), dengan pilihan Terang/Gelap di Pengaturan › Umum › Tampilan.
+
+### 3.10 Beranda dirapikan (19 Des 2026)
+
+- Kotak **"Cari proyek"** di header beranda dihapus (`Home.tsx`: import `Search`, state `query`, penyaring `visible`).
+  Chip filter status tetap. Alasannya: Ardan akan membuat halaman **Proyek** terpisah untuk mengatur semua
+  video, jadi pencarian di beranda tidak perlu.
+- Tagline di bawah nama produk (beranda) "by Bang Tutorial" → **"pabrik video AI"** (`Logo.tsx`).
+- Atribusi Bang Tutorial yang tersisa: `AboutSection.tsx` (link channel) dan `devharness.ts` (teks uji) —
+  dibiarkan sesuai keputusan "ganti Logo saja".
+
+#### Analisa halaman "Proyek saya" PLANET STORY (bahan halaman Proyek berikutnya, BELUM dikerjakan)
+
+Sidebar kiri PLANET STORY: `RUANG KERJA` = Beranda · **Proyek saya** · Konten · Pengaturan · Tutorial · Notifikasi;
+kaki sidebar = tombol Canvas + kredit + akun. Pabrik Cerita belum punya sidebar (header + tombol).
+
+Di 142 tempat bundle-nya menyebut **folder** (bukan "kategori"): tabel `folders (id, name, created_at)` +
+`projects.folder_id` (satu proyek maksimal satu folder; menghapus folder **tidak** menghapus proyeknya, hanya
+melepas `folder_id`). Fitur: **Buat folder**, **Ganti nama folder**, **Hapus folder**, **Pindahkan ke folder**
+(lewat menu ⋮ kartu proyek *atau* sret kartunya), "Tanpa folder", seksi **"Proyek di luar folder"**, badge jumlah
+di tiap folder, empty state *"Folder ini masih kosong. Pindahkan proyek ke sini lewat menu ⋮ › Pindahkan ke
+folder, atau seret kartunya ke folder."* Ada juga ikon `folder-search` / `folder-up`.
+
+**Kategori** = jenis video, kolom `projects.category`, hasil `STORY_CATEGORIES` (21 kategori, 3 grup):
+narasi — Story, Video POV, Sejarah, Tipografi, Ensiklopedia, Bedah Bisnis; dialog — Story Dialog, Drama Pendek,
+Cerita Anak; animasi — Mini Rescue, Mini Cooking, Cooking, Rust Removal, Mechanical Toy, Food Buddies, Edukasi
+Anak, Buah Bicara, Aku Adalah. Dipilih saat membuat proyek (mempengaruhi prompt), lalu muncul sebagai dropdown
+filter **Kategori** ("Semua kategori") di halaman Proyek saya. Jadi **kategori ≠ folder**.
+
+Filter lain di halaman itu: chip status (Semua / Draf / Dalam proses / Diekspor, dengan angka), kotak cari
+(`Cari proyek.` / `Cari di {folder}.`). Aksi kartu: buka, **Duplikat**, **Hapus**, **Pindahkan ke folder**,
+**Jadikan series** (seri = beberapa proyek nyambung sebagai part 1/2/3; kolom `series_id`, `series_part`).
+
+Keputusan yang masih diminta dari Ardan sebelum halaman Proyek dibuat: (1) menu lewat **tombol di header** atau
+**sidebar kiri**; (2) grup = **folder**, **kategori**, atau dua-duanya; (3) kalau kategori, pakai 21 daftar
+referensi atau daftar Pabrik Cerita sendiri.
 
 ## 4. Backlog berurutan (status per 18 Des 2026 malam)
 
