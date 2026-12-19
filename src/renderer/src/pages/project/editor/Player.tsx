@@ -345,30 +345,35 @@ export function Player({
           </span>
         )}
       </div>
-      <div className="flex items-center gap-2.5" style={{ width: box.w }}>
-        <IconButton label="Klip sebelumnya" className="border-transparent bg-transparent" onClick={() => jump(-1)}>
-          <SkipBack className="size-5" />
-        </IconButton>
-        <button
-          type="button"
-          aria-label={playing ? 'Jeda' : 'Putar'}
-          onClick={() => {
-            stopAudition()
-            if (!playing && t >= total - 0.05) seek(0)
-            toggle()
-          }}
-          className="flex size-12 items-center justify-center rounded-full border-[1.5px] border-ink bg-ink text-paper hover:bg-ink-2"
-        >
-          {playing ? <Pause className="size-5" fill="currentColor" /> : <Play className="ml-0.5 size-5" fill="currentColor" />}
-        </button>
-        <IconButton label="Klip berikutnya" className="border-transparent bg-transparent" onClick={() => jump(1)}>
-          <SkipForward className="size-5" />
-        </IconButton>
-        <span className="font-mono text-sm">
+      {/* As in the reference: timecode left, transport centered under the video, hint right. */}
+      <div
+        className="grid max-w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3"
+        style={{ width: `max(${box.w}px, min(100%, 560px))` }}
+      >
+        <span className="whitespace-nowrap font-mono text-sm">
           {timecode(t)} <span className="text-muted">/ {timecode(total)}</span>
         </span>
-        <span className="flex-1" />
-        <span className="text-xs text-ink-2">Spasi untuk putar atau jeda</span>
+        <div className="flex items-center gap-1.5">
+          <IconButton label="Klip sebelumnya" className="border-transparent bg-transparent shadow-none hover:bg-surface" onClick={() => jump(-1)}>
+            <SkipBack className="size-5" />
+          </IconButton>
+          <button
+            type="button"
+            aria-label={playing ? 'Jeda' : 'Putar'}
+            onClick={() => {
+              stopAudition()
+              if (!playing && t >= total - 0.05) seek(0)
+              toggle()
+            }}
+            className="flex size-12 items-center justify-center rounded-full bg-[#ff0000] text-white shadow-[0_3px_10px_#ff000055] hover:bg-[#cc0000]"
+          >
+            {playing ? <Pause className="size-5" fill="currentColor" /> : <Play className="ml-0.5 size-5" fill="currentColor" />}
+          </button>
+          <IconButton label="Klip berikutnya" className="border-transparent bg-transparent shadow-none hover:bg-surface" onClick={() => jump(1)}>
+            <SkipForward className="size-5" />
+          </IconButton>
+        </div>
+        <span className="truncate text-right text-xs text-ink-2">Spasi untuk putar atau jeda</span>
       </div>
     </section>
   )
