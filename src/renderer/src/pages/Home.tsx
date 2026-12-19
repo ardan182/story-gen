@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ArrowRight, Copy, FolderOpen, MoreHorizontal, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Copy, FolderOpen, MoreHorizontal, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { DURATIONS, LANGUAGES, llmName } from '@shared/models'
 import { getStyle } from '@shared/styles'
 import type { ApiProvider, AppSettings, AspectRatio, KeyStatus, ProjectStatus, ProjectSummary, TtsProvider } from '@shared/types'
@@ -50,7 +50,6 @@ export function Home() {
   const [keys, setKeys] = useState<KeyStatus[]>([])
   const [appSettings, setAppSettings] = useState<AppSettings | null>(null)
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all')
-  const [query, setQuery] = useState('')
   const [synopsis, setSynopsis] = useState('')
   const [durationSec, setDurationSec] = useState(60)
   const [language, setLanguage] = useState('id')
@@ -110,9 +109,8 @@ export function Home() {
 
   const visible = useMemo(() => {
     const f = FILTERS.find((x) => x.id === filter)!
-    const q = query.trim().toLowerCase()
-    return (projects ?? []).filter((p) => f.match(p.status) && (!q || p.title.toLowerCase().includes(q)))
-  }, [projects, filter, query])
+    return (projects ?? []).filter((p) => f.match(p.status))
+  }, [projects, filter])
 
   const start = async (): Promise<void> => {
     setCreating(true)
@@ -150,17 +148,6 @@ export function Home() {
     <div className="flex h-full flex-col">
       <header className="flex h-[68px] shrink-0 items-center gap-6 border-b border-line bg-surface px-8">
         <Logo />
-        <label className="flex h-10 w-[360px] items-center gap-2 rounded-full border border-line bg-sand px-3.5 text-muted">
-          <Search className="size-[18px]" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari proyek"
-            aria-label="Cari proyek"
-            className="flex-1 bg-transparent text-sm text-ink outline-none"
-          />
-        </label>
         <div className="flex-1" />
         <Button icon={<SlidersHorizontal className="size-[18px]" />} onClick={() => go({ name: 'settings', back: { name: 'home' } })}>
           Pengaturan
