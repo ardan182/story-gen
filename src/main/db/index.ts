@@ -144,6 +144,60 @@ const MIGRATIONS: string[] = [
   );
   ALTER TABLE projects ADD COLUMN folder_id TEXT;
   CREATE INDEX projects_folder ON projects(folder_id);
+  `,
+  // Konten: posts (one video) with one target per platform account, plus the encrypted token vault.
+  `
+  CREATE TABLE content_posts (
+    id TEXT PRIMARY KEY,
+    project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+    title TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE content_targets (
+    id TEXT PRIMARY KEY,
+    post_id TEXT NOT NULL REFERENCES content_posts(id) ON DELETE CASCADE,
+    account_id TEXT NOT NULL,
+    account_name TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    format TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    tags_json TEXT NOT NULL DEFAULT '[]',
+    privacy TEXT NOT NULL DEFAULT 'public',
+    made_for_kids INTEGER NOT NULL DEFAULT 0,
+    ai_label INTEGER NOT NULL DEFAULT 1,
+    scheduled_at INTEGER,
+    status TEXT NOT NULL DEFAULT 'queued',
+    progress REAL NOT NULL DEFAULT 0,
+    message TEXT,
+    error TEXT,
+    warning TEXT,
+    remote_id TEXT,
+    permalink TEXT,
+    published_at INTEGER,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX content_targets_post ON content_targets(post_id);
+  CREATE INDEX content_targets_status ON content_targets(status);
+  CREATE TABLE content_accounts (
+    id TEXT PRIMARY KEY,
+    platform TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    picture_url TEXT,
+    created_at INTEGER NOT NULL,
+    UNIQUE (platform, external_id)
+  );
+  CREATE TABLE content_secrets (
+    key TEXT PRIMARY KEY,
+    value BLOB NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
   `
 ]
 

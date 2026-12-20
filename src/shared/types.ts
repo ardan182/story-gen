@@ -345,3 +345,93 @@ export interface CharacterPatchEvent {
   characterId: string
   patch: Partial<Character>
 }
+
+// ---------- Konten (unggah ke YouTube, dst.) ----------
+
+export type ContentPlatform = 'youtube' | 'facebook' | 'instagram'
+export type ContentFormat = 'video' | 'short' | 'reel'
+export type ContentPrivacy = 'public' | 'unlisted' | 'private'
+export type ContentStatus = 'queued' | 'sending' | 'scheduled' | 'published' | 'failed' | 'uncertain' | 'missed' | 'canceled'
+
+export interface ContentAccount {
+  id: string
+  platform: ContentPlatform
+  externalId: string
+  name: string
+  pictureUrl: string | null
+  createdAt: number
+}
+
+export interface ContentConnections {
+  /** safeStorage available: tokens can be stored encrypted. */
+  secure: boolean
+  youtube: { clientSaved: boolean; clientHint: string | null; accounts: ContentAccount[] }
+  /** Facebook & Instagram are shown as "belum didukung" until their modules exist. */
+  facebook: { accounts: ContentAccount[]; available: boolean }
+  instagram: { accounts: ContentAccount[]; available: boolean }
+}
+
+export interface ContentTarget {
+  id: string
+  postId: string
+  accountId: string
+  accountName: string
+  platform: ContentPlatform
+  format: ContentFormat
+  title: string
+  body: string
+  tags: string[]
+  privacy: ContentPrivacy
+  madeForKids: boolean
+  aiLabel: boolean
+  scheduledAt: number | null
+  status: ContentStatus
+  progress: number
+  message: string | null
+  error: string | null
+  warning: string | null
+  remoteId: string | null
+  permalink: string | null
+  publishedAt: number | null
+  updatedAt: number
+}
+
+export interface ContentPost {
+  id: string
+  projectId: string | null
+  title: string
+  filePath: string
+  width: number
+  height: number
+  durationMs: number
+  sizeBytes: number
+  createdAt: number
+  targets: ContentTarget[]
+}
+
+export interface ContentTargetInput {
+  accountId: string
+  title?: string
+  body?: string
+  tags?: string[]
+  privacy?: ContentPrivacy
+  madeForKids?: boolean
+  aiLabel?: boolean
+}
+
+export interface ContentInput {
+  path: string
+  projectId?: string | null
+  title: string
+  targets: ContentTargetInput[]
+  scheduledAt?: number | null
+}
+
+export interface PickedVideo {
+  path: string
+  name: string
+  width: number
+  height: number
+  durationMs: number
+  sizeBytes: number
+}

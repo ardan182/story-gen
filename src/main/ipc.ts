@@ -5,6 +5,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import type {
   ApiProvider,
   AppSettings,
+  ContentInput,
   ExportOptions,
   KeyTestResult,
   ModelSource,
@@ -26,6 +27,23 @@ import {
   setActiveAsset
 } from './generation'
 import { canvasFocusTab, canvasStatus } from './canvas'
+import {
+  cancelConnect,
+  cancelQueued,
+  clearYoutubeClient,
+  connectYoutube,
+  connections,
+  createPost,
+  disconnectAccount,
+  listPosts,
+  openFolderOf,
+  pickVideo,
+  removePost,
+  rescheduleTarget,
+  retryTarget,
+  saveYoutubeClient,
+  startPublisher
+} from './content'
 import { cancelJob } from './jobs'
 import { generateNarration, syncCaptions } from './narration'
 import { cancelDownload, downloadModel, openModelFolder, removeModel, whisperStatus } from './whisper'
@@ -284,6 +302,22 @@ export function registerIpc(): void {
     return res.filePaths[0]
   })
   handle('export:reveal', (path: string) => shell.showItemInFolder(path))
+
+  handle('content:list', () => listPosts())
+  handle('content:connections', () => connections())
+  handle('content:pickVideo', () => pickVideo())
+  handle('content:create', (input: ContentInput) => createPost(input))
+  handle('content:removePost', (id: string) => removePost(id))
+  handle('content:retry', (targetId: string) => retryTarget(targetId))
+  handle('content:cancel', (targetId: string) => cancelQueued(targetId))
+  handle('content:reschedule', (targetId: string, at: number | null) => rescheduleTarget(targetId, at))
+  handle('content:revealFile', (path: string) => openFolderOf(path))
+  handle('content:saveYoutubeClient', (id: string, secret: string) => saveYoutubeClient(id, secret))
+  handle('content:clearYoutubeClient', () => clearYoutubeClient())
+  handle('content:connectYoutube', () => connectYoutube())
+  handle('content:cancelConnect', () => cancelConnect())
+  handle('content:disconnect', (accountId: string) => disconnectAccount(accountId))
+  startPublisher()
 
   handle('canvas:status', () => canvasStatus())
   handle('canvas:focusTab', () => canvasFocusTab())

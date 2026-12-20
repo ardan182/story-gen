@@ -6,12 +6,18 @@ import type {
   ClipPatchEvent,
   WhisperStatus,
   WordTiming,
+  ContentAccount,
+  ContentConnections,
+  ContentInput,
+  ContentPost,
+  ContentTarget,
   ExportOptions,
   Folder,
   Job,
   KeyStatus,
   KeyTestResult,
   ModelList,
+  PickedVideo,
   ModelSource,
   MusicPrompt,
   NewProjectInput,
@@ -123,7 +129,25 @@ export interface StudioApi {
     /** Meminta ekstensi memfokuskan (atau membuka) tab app Canvas Gemini. */
     focusTab(): Promise<{ ok: boolean }>
   }
+  content: {
+    list(): Promise<ContentPost[]>
+    connections(): Promise<ContentConnections>
+    pickVideo(): Promise<PickedVideo | null>
+    /** Validates the file and queues one target per chosen account. */
+    create(input: ContentInput): Promise<ContentPost>
+    removePost(id: string): Promise<void>
+    retry(targetId: string): Promise<void>
+    cancel(targetId: string): Promise<void>
+    reschedule(targetId: string, at: number | null): Promise<void>
+    revealFile(path: string): Promise<void>
+    saveYoutubeClient(clientId: string, clientSecret: string): Promise<void>
+    clearYoutubeClient(): Promise<void>
+    connectYoutube(): Promise<ContentAccount>
+    cancelConnect(): Promise<void>
+    disconnect(accountId: string): Promise<void>
+  }
   on: {
+    content(cb: (target: ContentTarget) => void): () => void
     whisper(cb: (status: WhisperStatus) => void): () => void
     job(cb: (job: Job) => void): () => void
     clip(cb: (e: ClipPatchEvent) => void): () => void
@@ -139,5 +163,6 @@ export const EVENTS = {
   character: 'event:character',
   asset: 'event:asset',
   whisper: 'event:whisper',
+  content: 'event:content',
   canvas: 'event:canvas'
 } as const

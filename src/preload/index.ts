@@ -96,7 +96,24 @@ const api: StudioApi = {
     status: call('canvas:status'),
     focusTab: call('canvas:focusTab')
   },
+  content: {
+    list: call('content:list'),
+    connections: call('content:connections'),
+    pickVideo: call('content:pickVideo'),
+    create: call('content:create'),
+    removePost: call('content:removePost'),
+    retry: call('content:retry'),
+    cancel: call('content:cancel'),
+    reschedule: call('content:reschedule'),
+    revealFile: call('content:revealFile'),
+    saveYoutubeClient: call('content:saveYoutubeClient'),
+    clearYoutubeClient: call('content:clearYoutubeClient'),
+    connectYoutube: call('content:connectYoutube'),
+    cancelConnect: call('content:cancelConnect'),
+    disconnect: call('content:disconnect')
+  },
   on: {
+    content: listen(EVENTS.content),
     whisper: listen(EVENTS.whisper),
     job: listen(EVENTS.job),
     clip: listen(EVENTS.clip),

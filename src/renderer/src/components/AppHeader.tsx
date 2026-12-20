@@ -1,4 +1,4 @@
-import { FolderKanban, House, SlidersHorizontal } from 'lucide-react'
+import { CalendarClock, FolderKanban, House, SlidersHorizontal } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Logo } from './Logo'
 import { Button, cx } from './ui'
@@ -6,14 +6,15 @@ import { useApp } from '../store/app'
 
 const NAV = [
   { id: 'home' as const, label: 'Beranda', icon: House },
-  { id: 'projects' as const, label: 'Proyek', icon: FolderKanban }
+  { id: 'projects' as const, label: 'Proyek', icon: FolderKanban },
+  { id: 'content' as const, label: 'Konten', icon: CalendarClock }
 ]
 
 /**
  * The app's menu bar. Shown on the top-level pages (Beranda, Proyek, Pengaturan) only — inside a
  * project the ProjectHeader takes over so the work area keeps the full width.
  */
-export function AppHeader({ active, children }: { active: 'home' | 'projects' | 'settings'; children?: ReactNode }) {
+export function AppHeader({ active, children }: { active: 'home' | 'projects' | 'content' | 'settings'; children?: ReactNode }) {
   const go = useApp((s) => s.go)
   return (
     <header className="flex h-[68px] shrink-0 items-center gap-6 border-b border-line bg-surface px-8">

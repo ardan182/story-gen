@@ -281,6 +281,49 @@ ada sidebar — keputusan Ardan: menu bar supaya tetap full screen).
 - **Belum dikerjakan (sengaja)**: kategori video (`STORY_CATEGORIES` referensi), series/part, seret kartu ke
   folder (baru lewat menu ⋮), dan sidebar.
 
+### 3.13 Menu Konten: unggah YouTube + jadwal (20 Des 2026)
+
+Menu bar bersama menambah **Konten** (`CalendarClock`) di antara Proyek dan Pengaturan; route baru
+`{ name: 'content' }`, halaman `pages/Content.tsx` dengan empat tab: **Konten** (daftar) · **Kalender** ·
+**Upload** · **Akun**.
+
+- **DB v9** (`db/index.ts`): `content_posts` (satu video), `content_targets` (satu baris per akun tujuan;
+  status, progress, message, error, warning, remote_id, permalink, published_at, scheduled_at),
+  `content_accounts` (platform, external_id, name, picture_url), `content_secrets` (vault safeStorage).
+  `content_targets.post_id` → `content_posts.id` `ON DELETE CASCADE`.
+- **`src/main/content.ts`**: OAuth YouTube (loopback `127.0.0.1` port acak + PKCE S256, scope
+  `youtube.upload` + `youtube.readonly`), refresh token per channel disimpan di `content_secrets`
+  (`yt:refresh:<channelId>`), client ID/secret di `yt:client`; probe video lewat ffmpeg; aturan format
+  (tegak ≤180 dtk → Shorts); antrean `pump()` satu per satu dengan upload resumable per chunk 8 MB
+  (`308` → lanjut dari offset); status: queued, sending, scheduled, published, failed, uncertain,
+  missed, canceled; jadwal YouTube = `privacyStatus private` + `publishAt` (PC boleh mati); jadwal
+  diubah setelah upload lewat `PUT videos?part=status`.
+- **IPC**: `content:list/connections/pickVideo/create/removePost/retry/cancel/reschedule/revealFile/
+  saveYoutubeClient/clearYoutubeClient/connectYoutube/cancelConnect/disconnect`, event `event:content`
+  (target diperbarui). `startPublisher()` dipanggil di `registerIpc()`: target `sending` yang terputus
+  saat aplikasi ditutup dikembalikan ke `queued`.
+- **UI**: Upload = pilih MP4 → pilih channel → judul/deskripsi/tag/privasi/madeForKids/aiLabel → waktu
+  (sekarang / jadwalkan). Daftar = kartu per video dengan baris target per akun, badge status, progress,
+  aksi Batalkan / Kirim ulang / Ubah jadwal / Buka di YouTube. Kalender = dikelompokkan per hari.
+  Akun = form Client ID/Secret, tombol Hubungkan channel YouTube (browser), Putuskan.
+- **Belum ada (sengaja, tahap berikut)**: Facebook Page & Instagram (tab Akun menampilkannya sebagai
+  "belum didukung"); pilih video dari proyek Pabrik Cerita langsung (sekarang hanya file MP4);
+  statistik tayangan; thumbnail kustom; multi-akun lebih dari satu channel tetap didukung lewat
+  tabel, tapi UI Upload memilih channel dari daftar yang terhubung.
+- **Kekurangan yang gua temukan dan usul dikembangkan** (analisa, belum dikerjakan):
+  1. **Ambil video dari proyek** — pilih proyek (hasil ekspor terakhir) alih-alih cari file manual.
+  2. **Thumbnail kustom** untuk YouTube (upload gambar ≤ 2 MB) — referensi melakukannya.
+  3. **Caption/hashtag per platform** — sekarang satu kolom deskripsi untuk YouTube saja.
+  4. **Statistik tayangan** (views/likes/komentar) lewat `videos?part=statistics` + tombol "Perbarui statistik".
+  5. **Facebook Page** (video + Reels, jadwal native 11 menit–29 hari) — jalur paling mudah setelah YouTube.
+  6. **Instagram Reels** — butuh host publik (Cloudinary/S3) karena IG menarik dari URL; jadwal IG
+     tidak native (aplikasi harus nyala di jam tayang; status "Terlewat" bila lewat).
+  7. **Pilih beberapa video sekaligus** (antrean batch) dan **drag file** ke halaman Upload.
+  8. **Pengingat/notifikasi** kalau ada target gagal atau "Perlu dicek".
+  9. **Zona waktu** — `datetime-local` memakai jam komputer; tampilkan WIB eksplisit di daftar.
+  10. **Aksesibilitas & keyboard** — modal Ubah jadwal belum punya fokus otomatis; tombol status
+      belum bisa dioperasikan lewat keyboard di semua tempat.
+
 ## 4. Backlog berurutan (status per 18 Des 2026 malam)
 
 ### Fase A — Sambungkan extension ke aplikasi — ✅ SELESAI
