@@ -441,6 +441,8 @@ export interface LibraryVideo {
   renderedAt: number
   coverUrl: string | null
   uploaded: boolean
+  /** When it was marked uploaded (or published/scheduled), for the "Diupload 20 Des" label. */
+  uploadedAt: number | null
 }
 
 export interface Library {

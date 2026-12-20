@@ -324,6 +324,25 @@ Menu bar bersama menambah **Konten** (`CalendarClock`) di antara Proyek dan Peng
   10. **Aksesibilitas & keyboard** — modal Ubah jadwal belum punya fokus otomatis; tombol status
       belum bisa dioperasikan lewat keyboard di semua tempat.
 
+
+- `LibraryVideo` dan `Library` (`types.ts`): tambahan `uploadedAt` (tanggal ditandai / dipublish, untuk label "Diupload 20 Des").
+- UI `Content.tsx`: pustaka dikemas sebagai grid dua bentuk (9:16 + 16:9) dengan tabel `marks` (`content_marks`) menyimpan tanda manual. Cover video dihasilkan ffmpeg ke `content-covers/` dan disajikan lewat `studio://content/*`; pemutaran lewat `studio://video/<base64 path>` dengan Range supaya bisa seek.
+- Point 1–6 selesai: (1) cari judul, (2) urutkan (terbaru/terlama/terbesar/durasi terlama), (3) ringkasan atas halaman (jumlah video / belum diupload / terjadwal), (4) chip "Cocok Shorts" / "Terlalu panjang untuk Shorts" / "Cocok video biasa", (5) label "Diupload {tanggal}", (6) hover preview video tanpa suara.
+### 3.14 Task tertunda tab Konten (belum dikerjakan, tunggu app siap)
+
+Dari brainstorming UX 20 Des 2026, point 7–14 sengaja ditunda:
+
+7. Batch select (checkbox kartu → upload beberapa video sekaligus, antrean berurutan).
+8. Drag & drop file dari Explorer ke tab Konten (tanya salin ke folder ekspor bila di luar).
+9. Detail video (resolusi, fps, bitrate, path, proyek asal, tombol Buka di Editor).
+10. Sampul pilihan (slider frame untuk cover/thumbnail YouTube).
+11. Arsip (sembunyikan dari pustaka tanpa hapus file) + filter Arsip.
+12. Statistik di kartu (views/likes via YouTube API, tombol Perbarui statistik).
+13. Duplikat pengaturan upload ("Upload lagi dengan setting sama").
+14. Pengingat slot kosong minggu ini di kalender.
+
+Dikerjakan setelah jalur YouTube terbukti (upload nyata) atau saat Ardan minta.
+
 ## 4. Backlog berurutan (status per 18 Des 2026 malam)
 
 ### Fase A — Sambungkan extension ke aplikasi — ✅ SELESAI

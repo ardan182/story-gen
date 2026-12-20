@@ -15,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Search,
   Smartphone,
   SquarePlay,
   Trash2,
@@ -35,6 +36,7 @@ import type {
   PickedVideo
 } from '@shared/types'
 import { AppHeader } from '../components/AppHeader'
+import { Select } from '../components/Select'
 import { Badge, Button, Chip, Field, IconButton, Menu, Modal, Segmented, Switch, confirmDialog, cx, inputCls } from '../components/ui'
 import { errorText, mmss } from '../lib/format'
 import { useApp } from '../store/app'
@@ -223,6 +225,8 @@ function LibraryView({
 }) {
   const [filter, setFilter] = useState<'all' | 'todo' | 'done'>('all')
   const [shape, setShape] = useState<'all' | 'portrait' | 'landscape'>('all')
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<'recent' | 'old' | 'large' | 'long'>('recent')
   const [playing, setPlaying] = useState<LibraryVideo | null>(null)
 
   const videos = lib?.videos ?? []
@@ -231,8 +235,22 @@ function LibraryView({
       .filter((p) => p.filePath === v.path)
       .flatMap((p) => p.targets)
       .filter((t) => t.status !== 'canceled')
-  const shown = videos.filter((v) => filter === 'all' || (filter === 'done') === v.uploaded)
+  const titleOf = (v: LibraryVideo): string => (v.projectTitle ?? v.name).toLowerCase()
+  const q = query.trim().toLowerCase()
+  const searched = videos.filter((v) => !q || titleOf(v).includes(q))
   const todo = videos.filter((v) => !v.uploaded).length
+  const scheduled = (posts ?? []).flatMap((p) => p.targets).filter((t) => t.status === 'scheduled' || t.status === 'queued' || t.status === 'sending').length
+  const shown = searched
+    .filter((v) => filter === 'all' || (filter === 'done') === v.uploaded)
+    .sort((a, b) =>
+      sort === 'recent'
+        ? b.renderedAt - a.renderedAt
+        : sort === 'old'
+          ? a.renderedAt - b.renderedAt
+          : sort === 'large'
+            ? b.sizeBytes - a.sizeBytes
+            : b.durationMs - a.durationMs
+    )
   const portrait = shape === 'landscape' ? [] : shown.filter((v) => v.height > v.width)
   const landscape = shape === 'portrait' ? [] : shown.filter((v) => v.height <= v.width)
 
@@ -256,6 +274,30 @@ function LibraryView({
 
   return (
     <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-ink-2">
+          <span className="font-semibold text-ink">{videos.length} video</span>
+          <span aria-hidden className="text-line-3">·</span>
+          <span>{todo} belum diupload</span>
+          <span aria-hidden className="text-line-3">·</span>
+          <span>{scheduled} terjadwal</span>
+        </p>
+        <div className="ml-auto flex min-w-0 items-center gap-2">
+          <span className="min-w-0 max-w-[300px] truncate text-[12.5px] text-muted" title={lib?.folder}>
+            Folder ekspor: {lib?.folder ?? '…'}
+          </span>
+          <Button size="sm" icon={<FolderOpen className="size-4" />} onClick={() => void window.api.content.openFolder()}>
+            Buka
+          </Button>
+          <Button size="sm" icon={<FolderSearch className="size-4" />} onClick={() => void changeFolder()}>
+            Ganti
+          </Button>
+          <IconButton label="Muat ulang pustaka" size={36} onClick={onReload}>
+            <RefreshCw className={cx('size-4', loading && 'animate-spin')} />
+          </IconButton>
+        </div>
+      </div>
+
       <div className="flex flex-wrap items-center gap-3">
         <Segmented
           value={filter}
@@ -295,20 +337,31 @@ function LibraryView({
             }
           ]}
         />
-        <div className="ml-auto flex min-w-0 items-center gap-2">
-          <span className="min-w-0 max-w-[300px] truncate text-[12.5px] text-muted" title={lib?.folder}>
-            Folder ekspor: {lib?.folder ?? '…'}
-          </span>
-          <Button size="sm" icon={<FolderOpen className="size-4" />} onClick={() => void window.api.content.openFolder()}>
-            Buka
-          </Button>
-          <Button size="sm" icon={<FolderSearch className="size-4" />} onClick={() => void changeFolder()}>
-            Ganti
-          </Button>
-          <IconButton label="Muat ulang pustaka" size={36} onClick={onReload}>
-            <RefreshCw className={cx('size-4', loading && 'animate-spin')} />
-          </IconButton>
-        </div>
+        <label className="flex h-9 min-w-[180px] flex-1 items-center gap-2 rounded-full border border-line bg-sand px-3 text-muted sm:max-w-[240px]">
+          <Search className="size-[15px] shrink-0" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Cari judul video"
+            aria-label="Cari judul video"
+            className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-muted"
+          />
+        </label>
+        <Select
+          value={sort}
+          onChange={setSort}
+          size="sm"
+          searchable={false}
+          label="Urutkan"
+          className="w-[168px]"
+          options={[
+            { value: 'recent', label: 'Terbaru' },
+            { value: 'old', label: 'Terlama' },
+            { value: 'large', label: 'Terbesar' },
+            { value: 'long', label: 'Durasi terlama' }
+          ]}
+        />
       </div>
 
       {!lib && loading && <p className="text-sm text-muted">Membaca video di folder ekspor…</p>}
@@ -326,11 +379,13 @@ function LibraryView({
 
       {lib && videos.length > 0 && shown.length === 0 && (
         <p className="text-sm text-muted">
-          {shape === 'portrait'
-            ? 'Tidak ada video potret dengan status ini.'
-            : shape === 'landscape'
-              ? 'Tidak ada video landscape dengan status ini.'
-              : 'Tidak ada video dengan status ini.'}
+          {q
+            ? `Tidak ada video yang judulnya memuat “${query.trim()}”.`
+            : shape === 'portrait'
+              ? 'Tidak ada video potret dengan status ini.'
+              : shape === 'landscape'
+                ? 'Tidak ada video landscape dengan status ini.'
+                : 'Tidak ada video dengan status ini.'}
         </p>
       )}
 
@@ -378,6 +433,13 @@ function LibraryView({
   )
 }
 
+function fitOf(v: LibraryVideo): { label: string; ok: boolean } {
+  const vertical = v.height > v.width
+  const sec = v.durationMs / 1000
+  if (vertical) return sec <= 180 ? { label: 'Cocok Shorts', ok: true } : { label: 'Terlalu panjang untuk Shorts', ok: false }
+  return { label: 'Cocok video biasa', ok: true }
+}
+
 function VideoCard({
   v,
   targets,
@@ -392,6 +454,8 @@ function VideoCard({
   onMark: (uploaded: boolean | null) => void
 }) {
   const vertical = v.height > v.width
+  const [hover, setHover] = useState(false)
+  const fit = fitOf(v)
   const chips = (['youtube', 'facebook', 'instagram'] as ContentPlatform[]).flatMap((p) => {
     const mine = targets.filter((t) => t.platform === p)
     const best = RANK.map((s) => mine.find((t) => t.status === s)).find(Boolean)
@@ -399,8 +463,25 @@ function VideoCard({
   })
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface">
-      <div className={cx('group relative w-full bg-sand', vertical ? 'aspect-[9/16]' : 'aspect-video')}>
-        {v.coverUrl && <img src={v.coverUrl} alt="" className="size-full object-cover" loading="lazy" />}
+      <div
+        className={cx('group relative w-full bg-sand', vertical ? 'aspect-[9/16]' : 'aspect-video')}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+      >
+        {hover ? (
+          <video
+            src={`${videoUrl(v.path)}#t=0.1`}
+            muted
+            autoPlay
+            loop
+            playsInline
+            preload="none"
+            aria-hidden
+            className="size-full object-cover"
+          />
+        ) : (
+          v.coverUrl && <img src={v.coverUrl} alt="" className="size-full object-cover" loading="lazy" />
+        )}
         <button
           type="button"
           onClick={onPlay}
@@ -417,7 +498,7 @@ function VideoCard({
         {v.uploaded && (
           <span className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-[11px] font-semibold text-ok-ink">
             <CircleCheck className="size-3" />
-            Diupload
+            Diupload{v.uploadedAt ? ` ${shortDate(v.uploadedAt)}` : ''}
           </span>
         )}
       </div>
@@ -428,6 +509,14 @@ function VideoCard({
         <p className="text-[12px] text-muted">
           {v.width}×{v.height} · {(v.sizeBytes / 1024 / 1024).toFixed(1)} MB · {shortDate(v.renderedAt)}
         </p>
+        <span
+          className={cx(
+            'self-start rounded-md px-1.5 py-0.5 text-[11px] font-semibold',
+            fit.ok ? 'bg-info-soft text-info-ink' : 'bg-draft text-ink-2'
+          )}
+        >
+          {fit.label}
+        </span>
         {chips.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {chips.map((c) => (

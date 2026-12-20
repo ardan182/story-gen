@@ -12,7 +12,9 @@ import type {
   ContentInput,
   ContentPlatform,
   ContentPost,
-  ContentTarget
+  ContentTarget,
+  Library,
+  LibraryVideo
 } from '@shared/types'
 import { getDb } from './db'
 import { emit } from './events'
@@ -780,27 +782,6 @@ export function startPublisher(): void {
 
 const VIDEO_FILE = /\.(mp4|mov|webm|mkv)$/i
 
-export interface LibraryVideo {
-  path: string
-  name: string
-  projectId: string | null
-  projectTitle: string | null
-  width: number
-  height: number
-  durationMs: number
-  sizeBytes: number
-  modifiedAt: number
-  /** Local date of the render: export job finish time, falling back to file mtime. */
-  renderedAt: number
-  coverUrl: string | null
-  uploaded: boolean
-}
-
-export interface Library {
-  folder: string
-  videos: LibraryVideo[]
-}
-
 let coversDir: string | null = null
 
 function coverDir(): string {
@@ -857,10 +838,14 @@ export async function library(): Promise<Library> {
   for (const r of db.prepare('SELECT file_path FROM content_posts').all() as Row[]) {
     if (existsSync(String(r.file_path))) paths.add(String(r.file_path))
   }
-  const marks = new Map<string, boolean>()
-  for (const m of db.prepare('SELECT path, uploaded FROM content_marks').all() as Row[]) marks.set(String(m.path), !!m.uploaded)
-  const published = new Set<string>()
-  for (const r of db.prepare("SELECT DISTINCT p.file_path FROM content_targets t JOIN content_posts p ON p.id = t.post_id WHERE t.status IN ('published','scheduled')").all() as Row[]) published.add(String(r.file_path))
+  const marks = new Map<string, { uploaded: boolean; at: number }>()
+  for (const m of db.prepare('SELECT path, uploaded, updated_at FROM content_marks').all() as Row[])
+    marks.set(String(m.path), { uploaded: !!m.uploaded, at: m.updated_at })
+  const published = new Map<string, number>()
+  for (const r of db
+    .prepare("SELECT p.file_path, MAX(COALESCE(t.published_at, t.scheduled_at, t.updated_at)) AS at FROM content_targets t JOIN content_posts p ON p.id = t.post_id WHERE t.status IN ('published','scheduled') GROUP BY p.file_path")
+    .all() as Row[])
+    published.set(String(r.file_path), r.at)
 
   const videos: LibraryVideo[] = []
   for (const abs of paths) {
@@ -876,6 +861,9 @@ export async function library(): Promise<Library> {
     const key = `${st.size}:${Math.round(st.mtimeMs)}`
     const coverUrl = await makeCover(abs, key)
     const proj = projectOf.get(abs) ?? null
+    const mark = marks.get(abs)
+    const doneAt = published.get(abs) ?? null
+    const uploaded = mark ? mark.uploaded : doneAt !== null
     videos.push({
       path: abs,
       name: basename(abs),
@@ -888,7 +876,8 @@ export async function library(): Promise<Library> {
       modifiedAt: st.mtimeMs,
       renderedAt: renderedAt.get(abs) ?? st.mtimeMs,
       coverUrl,
-      uploaded: marks.get(abs) ?? published.has(abs)
+      uploaded,
+      uploadedAt: uploaded ? (doneAt ?? mark?.at ?? null) : null
     })
   }
   videos.sort((a, b) => b.renderedAt - a.renderedAt)
