@@ -198,6 +198,14 @@ const MIGRATIONS: string[] = [
     value BLOB NOT NULL,
     updated_at INTEGER NOT NULL
   );
+  `,
+  // Tanda manual "sudah diunggah" untuk video di pustaka lokal (tanpa akun).
+  `
+  CREATE TABLE content_marks (
+    path TEXT PRIMARY KEY,
+    uploaded INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
   `
 ]
 

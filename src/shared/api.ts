@@ -16,6 +16,7 @@ import type {
   Job,
   KeyStatus,
   KeyTestResult,
+  Library,
   ModelList,
   PickedVideo,
   ModelSource,
@@ -130,6 +131,12 @@ export interface StudioApi {
     focusTab(): Promise<{ ok: boolean }>
   }
   content: {
+    /** Local exported videos on disk — works without any connected account. */
+    library(): Promise<Library>
+    mark(path: string, uploaded: boolean | null): Promise<void>
+    openFolder(): Promise<void>
+    /** The export folder the library reads; changing it reuses exporter.pickFolder. */
+    exportFolder(): Promise<string>
     list(): Promise<ContentPost[]>
     connections(): Promise<ContentConnections>
     pickVideo(): Promise<PickedVideo | null>

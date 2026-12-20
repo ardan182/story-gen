@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { basename, join } from 'node:path'
 import { BrowserWindow, dialog, safeStorage, shell } from 'electron'
@@ -16,6 +16,7 @@ import type {
 } from '@shared/types'
 import { getDb } from './db'
 import { emit } from './events'
+import { getSettings } from './settings'
 import { binPath, dataDir } from './paths'
 
 const YT_AUTH = 'https://accounts.google.com/o/oauth2/v2/auth'
@@ -772,6 +773,136 @@ export function startPublisher(): void {
   setInterval(() => {
     void pump()
   }, 30_000).unref()
+}
+
+
+// ---------- video library (local exports, no account needed) ----------
+
+const VIDEO_FILE = /\.(mp4|mov|webm|mkv)$/i
+
+export interface LibraryVideo {
+  path: string
+  name: string
+  projectId: string | null
+  projectTitle: string | null
+  width: number
+  height: number
+  durationMs: number
+  sizeBytes: number
+  modifiedAt: number
+  /** Local date of the render: export job finish time, falling back to file mtime. */
+  renderedAt: number
+  coverUrl: string | null
+  uploaded: boolean
+}
+
+export interface Library {
+  folder: string
+  videos: LibraryVideo[]
+}
+
+let coversDir: string | null = null
+
+function coverDir(): string {
+  if (!coversDir) {
+    coversDir = join(dataDir(), 'content-covers')
+    mkdirSync(coversDir, { recursive: true })
+  }
+  return coversDir
+}
+
+/** Makes a 480px-wide JPG cover from the video and returns the studio:// URL. */
+function makeCover(absPath: string, key: string): Promise<string | null> {
+  const file = `${createHash('sha1').update(`${absPath}|${key}`).digest('hex').slice(0, 20)}.jpg`
+  const out = join(coverDir(), file)
+  if (existsSync(out)) return Promise.resolve(`studio://content/${file}`)
+  return new Promise((resolve) => {
+    execFile(
+      binPath(ffmpegStatic!),
+      ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '1', '-i', absPath, '-frames:v', '1', '-vf', 'scale=480:-2', '-q:v', '4', out],
+      { windowsHide: true },
+      (err) => resolve(err ? null : `studio://content/${file}`)
+    )
+  })
+}
+
+export function exportFolderPath(): string {
+  return getSettings().exportFolder ?? join(dataDir(), 'exports')
+}
+
+/** Reads every exported video on disk (export folder + export jobs + posts) — no account required. */
+export async function library(): Promise<Library> {
+  const folder = exportFolderPath()
+  const paths = new Set<string>()
+  try {
+    for (const name of readdirSync(folder)) {
+      if (!name.startsWith('.') && VIDEO_FILE.test(name)) paths.add(join(folder, name))
+    }
+  } catch {
+    /* folder belum ada */
+  }
+  const db = getDb()
+  const projectOf = new Map<string, { id: string; title: string }>()
+  const rows = db
+    .prepare("SELECT j.message, j.updated_at, p.id, p.title FROM jobs j JOIN projects p ON p.id = j.project_id WHERE j.kind = 'export' AND j.status = 'done' AND j.message IS NOT NULL")
+    .all() as Row[]
+  const renderedAt = new Map<string, number>()
+  for (const r of rows) {
+    const p = String(r.message)
+    if (!VIDEO_FILE.test(p)) continue
+    projectOf.set(p, { id: r.id, title: r.title })
+    renderedAt.set(p, r.updated_at)
+    if (existsSync(p)) paths.add(p)
+  }
+  for (const r of db.prepare('SELECT file_path FROM content_posts').all() as Row[]) {
+    if (existsSync(String(r.file_path))) paths.add(String(r.file_path))
+  }
+  const marks = new Map<string, boolean>()
+  for (const m of db.prepare('SELECT path, uploaded FROM content_marks').all() as Row[]) marks.set(String(m.path), !!m.uploaded)
+  const published = new Set<string>()
+  for (const r of db.prepare("SELECT DISTINCT p.file_path FROM content_targets t JOIN content_posts p ON p.id = t.post_id WHERE t.status IN ('published','scheduled')").all() as Row[]) published.add(String(r.file_path))
+
+  const videos: LibraryVideo[] = []
+  for (const abs of paths) {
+    let st
+    try {
+      st = statSync(abs)
+    } catch {
+      continue
+    }
+    if (!st.isFile() || st.size < 1024) continue
+    const info = await probe(abs)
+    if (!info.width || !info.height || !info.durationMs) continue
+    const key = `${st.size}:${Math.round(st.mtimeMs)}`
+    const coverUrl = await makeCover(abs, key)
+    const proj = projectOf.get(abs) ?? null
+    videos.push({
+      path: abs,
+      name: basename(abs),
+      projectId: proj?.id ?? null,
+      projectTitle: proj?.title ?? null,
+      width: info.width,
+      height: info.height,
+      durationMs: info.durationMs,
+      sizeBytes: st.size,
+      modifiedAt: st.mtimeMs,
+      renderedAt: renderedAt.get(abs) ?? st.mtimeMs,
+      coverUrl,
+      uploaded: marks.get(abs) ?? published.has(abs)
+    })
+  }
+  videos.sort((a, b) => b.renderedAt - a.renderedAt)
+  return { folder, videos }
+}
+
+export function markVideo(path: string, uploaded: boolean | null): void {
+  const db = getDb()
+  if (uploaded === null) db.prepare('DELETE FROM content_marks WHERE path = ?').run(path)
+  else
+    db.prepare(
+      `INSERT INTO content_marks (path, uploaded, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT(path) DO UPDATE SET uploaded = excluded.uploaded, updated_at = excluded.updated_at`
+    ).run(path, uploaded ? 1 : 0, Date.now())
 }
 
 export function openFolderOf(path: string): void {

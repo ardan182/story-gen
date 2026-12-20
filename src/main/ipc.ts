@@ -35,7 +35,10 @@ import {
   connections,
   createPost,
   disconnectAccount,
+  exportFolderPath,
+  library,
   listPosts,
+  markVideo,
   openFolderOf,
   pickVideo,
   removePost,
@@ -303,6 +306,10 @@ export function registerIpc(): void {
   })
   handle('export:reveal', (path: string) => shell.showItemInFolder(path))
 
+  handle('content:library', () => library())
+  handle('content:mark', (path: string, uploaded: boolean | null) => markVideo(path, uploaded))
+  handle('content:openFolder', () => openFolderOf(exportFolderPath()))
+  handle('content:exportFolder', () => exportFolderPath())
   handle('content:list', () => listPosts())
   handle('content:connections', () => connections())
   handle('content:pickVideo', () => pickVideo())

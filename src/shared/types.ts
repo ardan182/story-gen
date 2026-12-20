@@ -427,6 +427,27 @@ export interface ContentInput {
   scheduledAt?: number | null
 }
 
+export interface LibraryVideo {
+  path: string
+  name: string
+  projectId: string | null
+  projectTitle: string | null
+  width: number
+  height: number
+  durationMs: number
+  sizeBytes: number
+  modifiedAt: number
+  /** Local render date: export job finish time, or the file mtime when the job row is gone. */
+  renderedAt: number
+  coverUrl: string | null
+  uploaded: boolean
+}
+
+export interface Library {
+  folder: string
+  videos: LibraryVideo[]
+}
+
 export interface PickedVideo {
   path: string
   name: string

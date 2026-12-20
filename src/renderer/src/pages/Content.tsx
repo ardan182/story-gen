@@ -1,16 +1,25 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarClock,
   CircleAlert,
+  CircleCheck,
   CloudUpload,
   Film,
+  FolderOpen,
+  FolderSearch,
   Link2,
+  Monitor,
+  MoreHorizontal,
   Pencil,
+  Play,
   Plus,
+  RefreshCw,
   RotateCcw,
+  Smartphone,
   SquarePlay,
   Trash2,
-  Unlink
+  Unlink,
+  Upload as UploadIcon
 } from 'lucide-react'
 import type {
   ContentAccount,
@@ -21,10 +30,12 @@ import type {
   ContentPrivacy,
   ContentStatus,
   ContentTarget,
+  Library,
+  LibraryVideo,
   PickedVideo
 } from '@shared/types'
 import { AppHeader } from '../components/AppHeader'
-import { Badge, Button, Chip, Field, IconButton, Modal, Switch, confirmDialog, cx, inputCls } from '../components/ui'
+import { Badge, Button, Chip, Field, IconButton, Menu, Modal, Segmented, Switch, confirmDialog, cx, inputCls } from '../components/ui'
 import { errorText, mmss } from '../lib/format'
 import { useApp } from '../store/app'
 
@@ -46,11 +57,12 @@ const PRIVACY: { id: ContentPrivacy; label: string }[] = [
   { id: 'private', label: 'Pribadi' }
 ]
 
-type Tab = 'list' | 'calendar' | 'upload' | 'accounts'
+type Tab = 'list' | 'calendar' | 'upload' | 'process' | 'accounts'
 const TABS: { id: Tab; label: string }[] = [
   { id: 'list', label: 'Konten' },
   { id: 'calendar', label: 'Kalender' },
   { id: 'upload', label: 'Upload' },
+  { id: 'process', label: 'Proses' },
   { id: 'accounts', label: 'Akun' }
 ]
 
@@ -58,14 +70,28 @@ function fmtDate(ts: number): string {
   return new Date(ts).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
-/** Konten: upload videos (YouTube for now) and schedule them. */
+function shortDate(ts: number): string {
+  return new Date(ts).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
+}
+
+/** studio://video/<base64url path><ext> — the protocol handler streams the file with Range support. */
+function videoUrl(path: string): string {
+  const b64 = btoa(unescape(encodeURIComponent(path))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  const ext = path.slice(path.lastIndexOf('.')).toLowerCase()
+  return `studio://video/${b64}${ext}`
+}
+
+/** Konten: local render library + uploads/schedules to connected accounts. */
 export function Content() {
   const { go, toast } = useApp()
   const [tab, setTab] = useState<Tab>('list')
   const [posts, setPosts] = useState<ContentPost[] | null>(null)
   const [conns, setConns] = useState<ContentConnections | null>(null)
+  const [lib, setLib] = useState<Library | null>(null)
+  const [libLoading, setLibLoading] = useState(false)
+  const [toUpload, setToUpload] = useState<PickedVideo | null>(null)
 
-  const load = (): void => {
+  const loadPosts = (): void => {
     void window.api.content
       .list()
       .then(setPosts)
@@ -76,9 +102,19 @@ export function Content() {
       .catch((e) => toast('error', errorText(e)))
   }
 
+  const loadLib = (): void => {
+    setLibLoading(true)
+    void window.api.content
+      .library()
+      .then(setLib)
+      .catch((e) => toast('error', errorText(e)))
+      .finally(() => setLibLoading(false))
+  }
+
   useEffect(() => {
-    load()
-    return window.api.on.content(() => load())
+    loadPosts()
+    loadLib()
+    return window.api.on.content(() => loadPosts())
   }, [])
 
   const accounts = useMemo(() => {
@@ -87,15 +123,21 @@ export function Content() {
   }, [conns])
 
   const activeCount = (posts ?? []).reduce((n, p) => n + p.targets.filter((t) => t.status === 'queued' || t.status === 'sending').length, 0)
+  const postCount = (posts ?? []).length
 
   const act = async (fn: () => Promise<unknown>, okText?: string): Promise<void> => {
     try {
       await fn()
-      load()
+      loadPosts()
       if (okText) toast('success', okText)
     } catch (e) {
       toast('error', errorText(e))
     }
+  }
+
+  const startUpload = (v: LibraryVideo): void => {
+    setToUpload({ path: v.path, name: v.name, width: v.width, height: v.height, durationMs: v.durationMs, sizeBytes: v.sizeBytes })
+    setTab('upload')
   }
 
   return (
@@ -107,10 +149,13 @@ export function Content() {
             <div className="flex-1">
               <h1 className="font-display text-[38px] font-bold leading-tight tracking-[-0.02em]">Konten</h1>
               <p className="mt-1.5 text-[15px] text-ink-2">
-                Unggah video hasil ekspor ke channel YouTube dan atur jadwal tayangnya. {activeCount > 0 ? `${activeCount} sedang dalam antrean.` : ''}
+                {tab === 'list'
+                  ? 'Pustaka video hasil render di komputer ini. Putar, tandai, atau kirim ke channel yang terhubung.'
+                  : 'Unggah video ke channel YouTube dan atur jadwal tayangnya.'}{' '}
+                {activeCount > 0 ? `${activeCount} sedang dalam antrean.` : ''}
               </p>
             </div>
-            <div className="flex gap-1.5 rounded-xl border border-line bg-sand p-[3px]">
+            <nav aria-label="Bagian Konten" className="flex gap-1.5 rounded-xl border border-line bg-sand p-[3px]">
               {TABS.map((t) => (
                 <button
                   key={t.id}
@@ -118,19 +163,38 @@ export function Content() {
                   aria-pressed={tab === t.id}
                   onClick={() => setTab(t.id)}
                   className={cx(
-                    'h-9 rounded-[9px] px-3.5 text-sm font-medium transition-colors',
+                    'flex h-9 items-center gap-1.5 rounded-[9px] px-3.5 text-sm font-medium transition-colors',
                     tab === t.id ? 'bg-surface text-ink shadow-[0_0_0_1px_var(--color-line)]' : 'text-ink-2 hover:text-ink'
                   )}
                 >
                   {t.label}
+                  {t.id === 'process' && postCount > 0 && (
+                    <span className={cx('rounded-full px-1.5 text-[11px] font-semibold', tab === t.id ? 'bg-sand text-ink-2' : 'bg-draft text-ink-2')}>
+                      {postCount}
+                    </span>
+                  )}
                 </button>
               ))}
-            </div>
+            </nav>
           </div>
 
-          {tab === 'list' && <PostList posts={posts} onAct={act} />}
+          {tab === 'list' && (
+            <LibraryView lib={lib} loading={libLoading} posts={posts} onReload={loadLib} onUpload={startUpload} onToast={toast} />
+          )}
           {tab === 'calendar' && <Calendar posts={posts} onAct={act} />}
-          {tab === 'upload' && <Upload accounts={accounts} onDone={() => { setTab('list'); load() }} />}
+          {tab === 'upload' && (
+            <Upload
+              accounts={accounts}
+              initial={toUpload}
+              onConsumed={() => setToUpload(null)}
+              onDone={() => {
+                setTab('process')
+                loadPosts()
+                loadLib()
+              }}
+            />
+          )}
+          {tab === 'process' && <PostList posts={posts} onAct={act} />}
           {tab === 'accounts' && <Accounts conns={conns} onAct={act} onGoProjects={() => go({ name: 'projects' })} />}
         </div>
       </main>
@@ -138,7 +202,291 @@ export function Content() {
   )
 }
 
-// ---------- list ----------
+// ---------- library (local exports) ----------
+
+const RANK: ContentStatus[] = ['sending', 'queued', 'scheduled', 'published', 'uncertain', 'failed', 'missed', 'canceled']
+
+function LibraryView({
+  lib,
+  loading,
+  posts,
+  onReload,
+  onUpload,
+  onToast
+}: {
+  lib: Library | null
+  loading: boolean
+  posts: ContentPost[] | null
+  onReload: () => void
+  onUpload: (v: LibraryVideo) => void
+  onToast: (tone: 'error' | 'success', text: string) => void
+}) {
+  const [filter, setFilter] = useState<'all' | 'todo' | 'done'>('all')
+  const [shape, setShape] = useState<'all' | 'portrait' | 'landscape'>('all')
+  const [playing, setPlaying] = useState<LibraryVideo | null>(null)
+
+  const videos = lib?.videos ?? []
+  const targetsOf = (v: LibraryVideo): ContentTarget[] =>
+    (posts ?? [])
+      .filter((p) => p.filePath === v.path)
+      .flatMap((p) => p.targets)
+      .filter((t) => t.status !== 'canceled')
+  const shown = videos.filter((v) => filter === 'all' || (filter === 'done') === v.uploaded)
+  const todo = videos.filter((v) => !v.uploaded).length
+  const portrait = shape === 'landscape' ? [] : shown.filter((v) => v.height > v.width)
+  const landscape = shape === 'portrait' ? [] : shown.filter((v) => v.height <= v.width)
+
+  const mark = async (v: LibraryVideo, uploaded: boolean | null): Promise<void> => {
+    try {
+      await window.api.content.mark(v.path, uploaded)
+      onReload()
+    } catch (e) {
+      onToast('error', errorText(e))
+    }
+  }
+
+  const changeFolder = async (): Promise<void> => {
+    try {
+      const f = await window.api.exporter.pickFolder()
+      if (f) onReload()
+    } catch (e) {
+      onToast('error', errorText(e))
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented
+          value={filter}
+          onChange={setFilter}
+          size="sm"
+          options={[
+            { id: 'all', label: `Semua (${videos.length})` },
+            { id: 'todo', label: `Belum diupload (${todo})` },
+            { id: 'done', label: `Sudah diupload (${videos.length - todo})` }
+          ]}
+        />
+        <Segmented
+          value={shape}
+          onChange={setShape}
+          size="sm"
+          options={[
+            { id: 'all', label: 'Semua' },
+            {
+              id: 'portrait',
+              title: 'Video tegak 9:16 (Reels & Shorts)',
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <Smartphone className="size-3.5" />
+                  Potret ({videos.filter((v) => v.height > v.width).length})
+                </span>
+              )
+            },
+            {
+              id: 'landscape',
+              title: 'Video landscape 16:9',
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <Monitor className="size-3.5" />
+                  Landscape ({videos.filter((v) => v.height <= v.width).length})
+                </span>
+              )
+            }
+          ]}
+        />
+        <div className="ml-auto flex min-w-0 items-center gap-2">
+          <span className="min-w-0 max-w-[300px] truncate text-[12.5px] text-muted" title={lib?.folder}>
+            Folder ekspor: {lib?.folder ?? '…'}
+          </span>
+          <Button size="sm" icon={<FolderOpen className="size-4" />} onClick={() => void window.api.content.openFolder()}>
+            Buka
+          </Button>
+          <Button size="sm" icon={<FolderSearch className="size-4" />} onClick={() => void changeFolder()}>
+            Ganti
+          </Button>
+          <IconButton label="Muat ulang pustaka" size={36} onClick={onReload}>
+            <RefreshCw className={cx('size-4', loading && 'animate-spin')} />
+          </IconButton>
+        </div>
+      </div>
+
+      {!lib && loading && <p className="text-sm text-muted">Membaca video di folder ekspor…</p>}
+
+      {lib && videos.length === 0 && (
+        <div className="flex flex-col items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-line-3 px-6 py-14 text-center">
+          <CloudUpload className="size-8 text-accent" />
+          <h2 className="text-[18px] font-bold">Belum ada video hasil render</h2>
+          <p className="max-w-[480px] text-sm text-muted">
+            Video yang diekspor dari langkah Editor &amp; ekspor muncul di sini, siap diunggah ke YouTube. Folder yang dibaca:{' '}
+            <span className="font-medium text-ink-2">{lib.folder}</span>
+          </p>
+        </div>
+      )}
+
+      {lib && videos.length > 0 && shown.length === 0 && (
+        <p className="text-sm text-muted">
+          {shape === 'portrait'
+            ? 'Tidak ada video potret dengan status ini.'
+            : shape === 'landscape'
+              ? 'Tidak ada video landscape dengan status ini.'
+              : 'Tidak ada video dengan status ini.'}
+        </p>
+      )}
+
+      {portrait.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+            <Smartphone className="size-[18px] text-ink-2" />
+            Reels &amp; Shorts
+            <span className="text-[13px] font-normal text-muted">video tegak 9:16 · {portrait.length}</span>
+          </h2>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-4">
+            {portrait.map((v) => (
+              <VideoCard key={v.path} v={v} targets={targetsOf(v)} onPlay={() => setPlaying(v)} onUpload={() => onUpload(v)} onMark={(m) => void mark(v, m)} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {landscape.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+            <Monitor className="size-[18px] text-ink-2" />
+            Video landscape
+            <span className="text-[13px] font-normal text-muted">16:9 · {landscape.length}</span>
+          </h2>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
+            {landscape.map((v) => (
+              <VideoCard key={v.path} v={v} targets={targetsOf(v)} onPlay={() => setPlaying(v)} onUpload={() => onUpload(v)} onMark={(m) => void mark(v, m)} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {playing && (
+        <PlayerModal
+          v={playing}
+          onClose={() => setPlaying(null)}
+          onUpload={() => {
+            setPlaying(null)
+            onUpload(playing)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function VideoCard({
+  v,
+  targets,
+  onPlay,
+  onUpload,
+  onMark
+}: {
+  v: LibraryVideo
+  targets: ContentTarget[]
+  onPlay: () => void
+  onUpload: () => void
+  onMark: (uploaded: boolean | null) => void
+}) {
+  const vertical = v.height > v.width
+  const chips = (['youtube', 'facebook', 'instagram'] as ContentPlatform[]).flatMap((p) => {
+    const mine = targets.filter((t) => t.platform === p)
+    const best = RANK.map((s) => mine.find((t) => t.status === s)).find(Boolean)
+    return best ? [{ ...best, count: mine.length }] : []
+  })
+  return (
+    <article className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className={cx('group relative w-full bg-sand', vertical ? 'aspect-[9/16]' : 'aspect-video')}>
+        {v.coverUrl && <img src={v.coverUrl} alt="" className="size-full object-cover" loading="lazy" />}
+        <button
+          type="button"
+          onClick={onPlay}
+          aria-label={`Putar ${v.projectTitle ?? v.name}`}
+          className="absolute inset-0 flex items-center justify-center bg-ink/0 transition-colors hover:bg-ink/25 focus-visible:bg-ink/25 focus-visible:outline-none"
+        >
+          <span className="flex size-11 items-center justify-center rounded-full bg-accent text-white opacity-0 shadow-[0_6px_18px_#1f1d1a55] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            <Play className="ml-0.5 size-5" fill="currentColor" />
+          </span>
+        </button>
+        <span className="pointer-events-none absolute bottom-2 right-2 rounded-md bg-ink/85 px-1.5 py-0.5 font-mono text-[11px] text-paper">
+          {mmss(v.durationMs)}
+        </span>
+        {v.uploaded && (
+          <span className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-[11px] font-semibold text-ok-ink">
+            <CircleCheck className="size-3" />
+            Diupload
+          </span>
+        )}
+      </div>
+      <div className="flex flex-col gap-1.5 px-3 pb-2.5 pt-2.5">
+        <h3 className="line-clamp-2 min-h-[34px] text-sm font-semibold leading-snug" title={v.projectTitle ?? v.name}>
+          {v.projectTitle ?? v.name.replace(/\.[^.]+$/, '')}
+        </h3>
+        <p className="text-[12px] text-muted">
+          {v.width}×{v.height} · {(v.sizeBytes / 1024 / 1024).toFixed(1)} MB · {shortDate(v.renderedAt)}
+        </p>
+        {chips.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {chips.map((c) => (
+              <Badge key={c.platform} tone={STATUS[c.status].tone}>
+                {PLATFORM[c.platform]} · {STATUS[c.status].label}
+              </Badge>
+            ))}
+          </div>
+        )}
+        <div className="mt-1 flex items-center gap-1.5">
+          <Button size="sm" variant="primary" icon={<UploadIcon className="size-4" />} className="flex-1" onClick={onUpload}>
+            Upload
+          </Button>
+          <Menu
+            trigger={(open) => (
+              <IconButton label={`Opsi ${v.projectTitle ?? v.name}`} size={36} onClick={open}>
+                <MoreHorizontal className="size-[18px]" />
+              </IconButton>
+            )}
+            items={[
+              { label: 'Putar', icon: <Play className="size-4" />, run: onPlay },
+              { label: 'Buka file di folder', icon: <FolderOpen className="size-4" />, run: () => void window.api.content.revealFile(v.path) },
+              v.uploaded
+                ? { label: 'Tandai belum diupload', icon: <RotateCcw className="size-4" />, run: () => onMark(false) }
+                : { label: 'Tandai sudah diupload', icon: <CircleCheck className="size-4" />, run: () => onMark(true) }
+            ]}
+          />
+        </div>
+      </div>
+    </article>
+  )
+}
+
+function PlayerModal({ v, onClose, onUpload }: { v: LibraryVideo; onClose: () => void; onUpload: () => void }) {
+  const vertical = v.height > v.width
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={v.projectTitle ?? v.name}
+      subtitle={`${v.width}×${v.height} · ${mmss(v.durationMs)} · ${(v.sizeBytes / 1024 / 1024).toFixed(1)} MB`}
+      width={vertical ? 520 : 900}
+    >
+      <div className={cx('mx-auto w-full overflow-hidden rounded-xl bg-black', vertical ? 'max-w-[300px]' : '')}>
+        <video src={videoUrl(v.path)} controls autoPlay className="block max-h-[62vh] w-full" />
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <Button variant="ghost" icon={<FolderOpen className="size-4" />} onClick={() => void window.api.content.revealFile(v.path)}>
+          Buka di folder
+        </Button>
+        <Button variant="primary" icon={<UploadIcon className="size-4" />} onClick={onUpload}>
+          Upload video ini
+        </Button>
+      </div>
+    </Modal>
+  )
+}
+
+// ---------- process list ----------
 
 function PostList({ posts, onAct }: { posts: ContentPost[] | null; onAct: (fn: () => Promise<unknown>, ok?: string) => Promise<void> }) {
   const [reschedule, setReschedule] = useState<ContentTarget | null>(null)
@@ -150,7 +498,7 @@ function PostList({ posts, onAct }: { posts: ContentPost[] | null; onAct: (fn: (
         <CloudUpload className="size-8 text-ink-2" />
         <p className="text-base font-semibold">Belum ada video yang diunggah.</p>
         <p className="max-w-[460px] text-sm text-muted">
-          Buka tab Upload, pilih file MP4 hasil ekspor, lalu pilih channel YouTube tujuan. Video bisa langsung dikirim atau dijadwalkan.
+          Pilih video dari tab Konten atau tab Upload, lalu pilih channel YouTube tujuan. Video bisa langsung dikirim atau dijadwalkan.
         </p>
       </div>
     )
@@ -178,7 +526,7 @@ function PostList({ posts, onAct }: { posts: ContentPost[] | null; onAct: (fn: (
                 onClick={async () => {
                   const ok = await confirmDialog({
                     title: 'Hapus dari daftar?',
-                    body: `“${p.title}” akan hilang dari daftar Konten. File video dan video yang sudah tayang di YouTube tidak ikut terhapus.`,
+                    body: `“${p.title}” akan hilang dari daftar proses. File video dan video yang sudah tayang di YouTube tidak ikut terhapus.`,
                     confirm: 'Hapus',
                     danger: true
                   })
@@ -309,7 +657,7 @@ function Calendar({ posts, onAct }: { posts: ContentPost[] | null; onAct: (fn: (
   if (items.length === 0)
     return (
       <p className="rounded-2xl border-[1.5px] border-dashed border-line-3 px-6 py-14 text-center text-sm text-muted">
-        Belum ada jadwal. Jadwalkan video di tab Upload, atau ubah jadwal target yang sudah ada di tab Konten.
+        Belum ada jadwal. Jadwalkan video di tab Upload, atau ubah jadwal target yang sudah ada di tab Proses.
       </p>
     )
 
@@ -354,10 +702,20 @@ function Calendar({ posts, onAct }: { posts: ContentPost[] | null; onAct: (fn: (
 
 // ---------- upload ----------
 
-function Upload({ accounts, onDone }: { accounts: ContentAccount[]; onDone: () => void }) {
+function Upload({
+  accounts,
+  initial,
+  onConsumed,
+  onDone
+}: {
+  accounts: ContentAccount[]
+  initial: PickedVideo | null
+  onConsumed: () => void
+  onDone: () => void
+}) {
   const { toast } = useApp()
-  const [video, setVideo] = useState<PickedVideo | null>(null)
-  const [title, setTitle] = useState('')
+  const [video, setVideo] = useState<PickedVideo | null>(initial)
+  const [title, setTitle] = useState(initial ? initial.name.replace(/\.[^.]+$/, '') : '')
   const [body, setBody] = useState('')
   const [tags, setTags] = useState('')
   const [privacy, setPrivacy] = useState<ContentPrivacy>('public')
@@ -366,6 +724,16 @@ function Upload({ accounts, onDone }: { accounts: ContentAccount[]; onDone: () =
   const [when, setWhen] = useState<'now' | 'later'>('now')
   const [at, setAt] = useState('')
   const [busy, setBusy] = useState(false)
+  const consumed = useRef(false)
+
+  useEffect(() => {
+    if (initial && !consumed.current) {
+      consumed.current = true
+      setVideo(initial)
+      setTitle(initial.name.replace(/\.[^.]+$/, ''))
+      onConsumed()
+    }
+  }, [initial, onConsumed])
 
   const youtube = accounts.filter((a) => a.platform === 'youtube')
   const [picked, setPicked] = useState<Record<string, boolean>>({})
@@ -478,9 +846,7 @@ function Upload({ accounts, onDone }: { accounts: ContentAccount[]; onDone: () =
               </label>
             ))}
           </div>
-          <p className="text-[13px] text-muted">
-            Facebook Page dan Instagram Reels belum didukung — sambungannya menyusul.
-          </p>
+          <p className="text-[13px] text-muted">Facebook Page dan Instagram Reels belum didukung — sambungannya menyusul.</p>
         </section>
 
         <section className="flex flex-col gap-3">

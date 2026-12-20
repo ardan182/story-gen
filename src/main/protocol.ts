@@ -1,8 +1,9 @@
 import { createReadStream, statSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { extname, join, normalize, sep } from 'node:path'
 import { Readable } from 'node:stream'
 import { protocol } from 'electron'
-import { fontsDir, projectsRoot } from './paths'
+import { dataDir, fontsDir, projectsRoot } from './paths'
 
 const TYPES: Record<string, string> = {
   '.png': 'image/png',
@@ -24,11 +25,51 @@ export function registerSchemes(): void {
   ])
 }
 
+
+/** Streams a local file with Range support (used for library video playback). */
+function streamFile(abs: string, range: string | null): Response {
+  let size: number
+  try {
+    size = statSync(abs).size
+  } catch {
+    return new Response('Not found', { status: 404 })
+  }
+  const type = TYPES[extname(abs).toLowerCase()] ?? 'application/octet-stream'
+  const m = range ? /bytes=(\d*)-(\d*)/.exec(range) : null
+  if (m) {
+    const start = m[1] ? parseInt(m[1], 10) : Math.max(0, size - parseInt(m[2], 10))
+    const end = m[1] && m[2] ? Math.min(parseInt(m[2], 10), size - 1) : size - 1
+    if (start >= size || start > end) {
+      return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } })
+    }
+    const body = Readable.toWeb(createReadStream(abs, { start, end })) as ReadableStream
+    return new Response(body, {
+      status: 206,
+      headers: {
+        'Content-Type': type,
+        'Content-Length': String(end - start + 1),
+        'Content-Range': `bytes ${start}-${end}/${size}`,
+        'Accept-Ranges': 'bytes'
+      }
+    })
+  }
+  const body = Readable.toWeb(createReadStream(abs)) as ReadableStream
+  return new Response(body, { status: 200, headers: { 'Content-Type': type, 'Content-Length': String(size), 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' } })
+}
+
 /** Serves project assets and caption fonts to the renderer, with Range support so audio and video can seek. */
 export function handleStudioProtocol(): void {
   protocol.handle('studio', (req) => {
     const url = new URL(req.url)
-    const root = url.hostname === 'fonts' ? fontsDir() : url.hostname === 'asset' ? projectsRoot() : null
+    if (url.hostname === 'video') {
+      // studio://video/<base64url absolute path>.mp4 — plays exported videos from the library.
+      const b64 = decodeURIComponent(url.pathname).replace(/^\/+/, '').replace(/\.[^.]+$/, '')
+      const abs = Buffer.from(b64, 'base64url').toString('utf8')
+      return streamFile(abs, req.headers.get('range'))
+    }
+    const covers = join(dataDir(), 'content-covers')
+    if (url.hostname === 'content') mkdirSync(covers, { recursive: true })
+    const root = url.hostname === 'fonts' ? fontsDir() : url.hostname === 'asset' ? projectsRoot() : url.hostname === 'content' ? covers : null
     if (!root) return new Response('Not found', { status: 404 })
     const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '')
     const abs = normalize(join(root, rel))

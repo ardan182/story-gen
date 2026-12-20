@@ -97,6 +97,10 @@ const api: StudioApi = {
     focusTab: call('canvas:focusTab')
   },
   content: {
+    library: call('content:library'),
+    mark: call('content:mark'),
+    openFolder: call('content:openFolder'),
+    exportFolder: call('content:exportFolder'),
     list: call('content:list'),
     connections: call('content:connections'),
     pickVideo: call('content:pickVideo'),
