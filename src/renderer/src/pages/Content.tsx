@@ -495,10 +495,14 @@ function VideoCard({
         <span className="pointer-events-none absolute bottom-2 right-2 rounded-md bg-ink/85 px-1.5 py-0.5 font-mono text-[11px] text-paper">
           {mmss(v.durationMs)}
         </span>
-        {v.uploaded && (
+        {v.uploaded ? (
           <span className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-[11px] font-semibold text-ok-ink">
             <CircleCheck className="size-3" />
             Diupload{v.uploadedAt ? ` ${shortDate(v.uploadedAt)}` : ''}
+          </span>
+        ) : (
+          <span className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded-full bg-draft px-2 py-0.5 text-[11px] font-semibold text-ink-2">
+            Belum diupload
           </span>
         )}
       </div>
