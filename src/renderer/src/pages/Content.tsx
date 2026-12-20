@@ -61,7 +61,7 @@ const PRIVACY: { id: ContentPrivacy; label: string }[] = [
 
 type Tab = 'list' | 'calendar' | 'upload' | 'process' | 'accounts'
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'list', label: 'Konten' },
+  { id: 'list', label: 'Video' },
   { id: 'calendar', label: 'Kalender' },
   { id: 'upload', label: 'Upload' },
   { id: 'process', label: 'Proses' },
@@ -83,7 +83,7 @@ function videoUrl(path: string): string {
   return `studio://video/${b64}${ext}`
 }
 
-/** Konten: local render library + uploads/schedules to connected accounts. */
+/** Publish: local render library + uploads/schedules to connected accounts. */
 export function Content() {
   const { go, toast } = useApp()
   const [tab, setTab] = useState<Tab>('list')
@@ -149,7 +149,7 @@ export function Content() {
         <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-12 pb-14 pt-10">
           <div className="flex flex-wrap items-end gap-4">
             <div className="flex-1">
-              <h1 className="font-display text-[38px] font-bold leading-tight tracking-[-0.02em]">Konten</h1>
+              <h1 className="font-display text-[38px] font-bold leading-tight tracking-[-0.02em]">Publish</h1>
               <p className="mt-1.5 text-[15px] text-ink-2">
                 {tab === 'list'
                   ? 'Pustaka video hasil render di komputer ini. Putar, tandai, atau kirim ke channel yang terhubung.'
@@ -157,7 +157,7 @@ export function Content() {
                 {activeCount > 0 ? `${activeCount} sedang dalam antrean.` : ''}
               </p>
             </div>
-            <nav aria-label="Bagian Konten" className="flex gap-1.5 rounded-xl border border-line bg-sand p-[3px]">
+            <nav aria-label="Bagian Publish" className="flex gap-1.5 rounded-xl border border-line bg-sand p-[3px]">
               {TABS.map((t) => (
                 <button
                   key={t.id}
@@ -591,7 +591,7 @@ function PostList({ posts, onAct }: { posts: ContentPost[] | null; onAct: (fn: (
         <CloudUpload className="size-8 text-ink-2" />
         <p className="text-base font-semibold">Belum ada video yang diunggah.</p>
         <p className="max-w-[460px] text-sm text-muted">
-          Pilih video dari tab Konten atau tab Upload, lalu pilih channel YouTube tujuan. Video bisa langsung dikirim atau dijadwalkan.
+          Pilih video dari tab Video atau tab Upload, lalu pilih channel YouTube tujuan. Video bisa langsung dikirim atau dijadwalkan.
         </p>
       </div>
     )
@@ -1047,7 +1047,7 @@ function Accounts({ conns, onAct }: { conns: ContentConnections | null; onAct: (
               onClick={async () => {
                 const ok = await confirmDialog({
                   title: `Putuskan ${a.name}?`,
-                  body: 'Konten yang sudah tayang tetap ada di daftar. Upload baru ke channel ini tidak bisa sampai dihubungkan lagi.',
+                  body: 'Video yang sudah tayang tetap ada di daftar. Upload baru ke channel ini tidak bisa sampai dihubungkan lagi.',
                   confirm: 'Putuskan',
                   danger: true
                 })

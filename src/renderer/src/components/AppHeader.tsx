@@ -7,7 +7,7 @@ import { useApp } from '../store/app'
 const NAV = [
   { id: 'home' as const, label: 'Beranda', icon: House },
   { id: 'projects' as const, label: 'Proyek', icon: FolderKanban },
-  { id: 'content' as const, label: 'Konten', icon: CalendarClock }
+  { id: 'content' as const, label: 'Publish', icon: CalendarClock }
 ]
 
 /**
