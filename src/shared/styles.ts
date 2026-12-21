@@ -161,10 +161,10 @@ export const VISUAL_STYLES: VisualStyle[] = [
     swatch: '#7C8F5A',
     ink: '#1F1D1A',
     prompt:
-      'Early-2000s open-world video game screenshot look, PS2 era: low-poly 3D characters with blocky faces, flat-shaded low-resolution textures, simple pixelated clothing, stiff standing poses like in-game NPCs, thick distance fog, flat saturated sky, simple roads and sidewalks, harsh directional sunlight, visible jagged edges and low-res texture seams, in-game camera at eye level. Characters are ordinary Indonesian / Southeast Asian people with tan skin and black hair. ' +
+      'Early-2000s open-world video game screenshot look, sixth-generation console era: low-poly 3D characters with blocky faces, flat-shaded low-resolution textures, simple pixelated clothing, stiff standing poses like in-game NPCs, thick distance fog, flat saturated sky, simple roads and sidewalks, harsh directional sunlight, visible jagged edges and low-res texture seams, in-game camera at eye level. Characters are ordinary Indonesian / Southeast Asian people with tan skin and black hair. ' +
       NO_TEXT,
     characterHint:
-      'a low-poly PS2-era video game NPC character, an Indonesian person with tan skin and black hair, blocky face, flat-shaded clothing, standing in a stiff in-game pose'
+      'a low-poly early-2000s console video game NPC character, an Indonesian person with tan skin and black hair, blocky face, flat-shaded clothing, standing in a stiff in-game pose'
   },
   {
     id: 'diorama',
