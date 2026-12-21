@@ -161,10 +161,10 @@ export const VISUAL_STYLES: VisualStyle[] = [
     swatch: '#7C8F5A',
     ink: '#1F1D1A',
     prompt:
-      'Early-2000s open-world video game screenshot look, sixth-generation console era: low-poly 3D characters with blocky faces, flat-shaded low-resolution textures, simple pixelated clothing, stiff standing poses like in-game NPCs, thick distance fog, flat saturated sky, simple roads and sidewalks, harsh directional sunlight, visible jagged edges and low-res texture seams, in-game camera at eye level. Characters are ordinary Indonesian / Southeast Asian people with tan skin and black hair. ' +
+      'Screenshot from a 2004 sixth-generation console open-world crime game: 640x480 internal resolution upscaled, blurry low-resolution hand-painted textures stretched over very few polygons, no anti-aliasing, hard polygon edges and jagged silhouettes, dithered colour banding, JPEG compression artifacts, flat vertex lighting with NO dynamic shadows (only a dark blob shadow under the feet), smoggy orange-brown haze, pale yellow sky, palm trees, low stucco houses, concrete sidewalks, wooden utility poles, chain-link fences, boxy 1990s parked cars. Characters are Indonesian / Southeast Asian NPCs with painted-on faces smeared from a low-res face texture, boxy torsos, chunky fused-finger hands, standing idle with arms hanging at their sides, blank stare toward the camera. Third-person game camera slightly above eye level. Must look like an old low-budget game screenshot, not a clean modern render: no smooth shading, no depth of field, no cinematic lighting. ' +
       NO_TEXT,
     characterHint:
-      'a low-poly early-2000s console video game NPC character, an Indonesian person with tan skin and black hair, blocky face, flat-shaded clothing, standing in a stiff in-game pose'
+      'an Indonesian NPC from a 2004 console open-world crime game: boxy low-poly body, painted-on face from a smeared low-res texture, blocky painted hair, plain t-shirt and cargo pants, chunky fused-finger hands, standing idle facing the camera, flat vertex lighting, old 640x480 game-asset look'
   },
   {
     id: 'diorama',
