@@ -50,6 +50,7 @@ const toProject = (r: Row): Project => ({
   step: r.step,
   coverAssetId: r.cover_asset_id,
   editor: { ...DEFAULT_EDITOR, ...JSON.parse(r.editor_json || '{}') },
+  storyMode: (r.story_mode as Project['storyMode']) ?? 'narasi',
   createdAt: r.created_at,
   updatedAt: r.updated_at
 })
@@ -207,8 +208,8 @@ export function createProject(input: NewProjectInput): Project {
   getDb()
     .prepare(
       `INSERT INTO projects (id, title, synopsis, duration_sec, language, aspect_ratio, style_id, tts_provider, tts_voice,
-        status, step, editor_json, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, ?, ?, ?)`
+        status, step, editor_json, story_mode, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, ?, ?, ?, ?)`
     )
     .run(
       id,
@@ -221,6 +222,7 @@ export function createProject(input: NewProjectInput): Project {
       tts,
       tts === 'gemini' ? 'Charon' : '',
       JSON.stringify(DEFAULT_EDITOR),
+      input.storyMode ?? 'narasi',
       now,
       now
     )

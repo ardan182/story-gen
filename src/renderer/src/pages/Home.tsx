@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, ArrowRight, Copy, FolderKanban, FolderOpen, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import { DURATIONS, LANGUAGES, llmName } from '@shared/models'
 import { getStyle } from '@shared/styles'
-import type { ApiProvider, AppSettings, AspectRatio, KeyStatus, ProjectStatus, ProjectSummary, TtsProvider } from '@shared/types'
+import type { ApiProvider, AppSettings, AspectRatio, KeyStatus, ProjectStatus, ProjectSummary, StoryMode, TtsProvider } from '@shared/types'
 import { AppHeader } from '../components/AppHeader'
+import { DashboardLayout } from '../components/DashboardLayout'
 import { Select, type SelectOption } from '../components/Select'
 import { StyleSwatch } from '../components/StyleArt'
 import { StyleMenu } from '../components/StyleMenu'
@@ -30,11 +31,42 @@ const FILTERS: { id: 'all' | 'draft' | 'progress' | 'exported'; label: string; m
 
 const HOME_LIMIT = 6
 
-const SUGGESTIONS = [
-  'Asal-usul Sumpah Palapa dan bagaimana Gajah Mada menepatinya',
-  'Misteri Segitiga Bermuda: fakta dan mitosnya',
-  'Kenapa kucing suka masuk ke dalam kotak?'
-]
+/** Per-mode copy for the idea box: Narasi (cerita), Dialog (tokoh bicara), Motion (teks/grafik bergerak). */
+const MODES: Record<
+  StoryMode,
+  { label: string; placeholder: string; suggestions: string[] }
+> = {
+  narasi: {
+    label: 'Ide cerita atau sinopsis',
+    placeholder:
+      'Contoh: Gajah Mada bersumpah tidak akan menikmati palapa sebelum Nusantara bersatu. Para menteri menertawakannya, tapi dia membuktikannya…',
+    suggestions: [
+      'Asal-usul Sumpah Palapa dan bagaimana Gajah Mada menepatinya',
+      'Misteri Segitiga Bermuda: fakta dan mitosnya',
+      'Kenapa kucing suka masuk ke dalam kotak?'
+    ]
+  },
+  dialog: {
+    label: 'Tokoh dan ceritanya',
+    placeholder:
+      'Contoh: Seorang ayah pulang setelah sepuluh tahun merantau, dan anaknya tidak lagi mengenalinya…',
+    suggestions: [
+      'Ayah yang pulang setelah sepuluh tahun merantau',
+      'Kakak dan adik berebut rumah warisan orang tua',
+      'Dua sahabat lama bertemu lagi di reuni sekolah'
+    ]
+  },
+  motion: {
+    label: 'Ide motion grafis',
+    placeholder:
+      'Contoh: Tiga hal yang diam-diam bikin uang Rp1.000 cepat habis, dijelaskan dengan angka dan grafik sederhana…',
+    suggestions: [
+      '5 fakta tentang antariksa dalam 30 detik',
+      'Kenapa uang Rp1.000 dulu bisa beli bakso, sekarang tidak?',
+      'Cara kerja mesin ATM dalam tiga langkah'
+    ]
+  }
+}
 
 /** "a, b dan c" */
 function joinList(items: string[]): string {
@@ -47,7 +79,8 @@ const ASPECTS: SelectOption<AspectRatio>[] = [
 ]
 
 export function Home() {
-  const { go, toast } = useApp()
+  const { go, toast, storyMode } = useApp()
+  const mode = MODES[storyMode]
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null)
   const [keys, setKeys] = useState<KeyStatus[]>([])
   const [appSettings, setAppSettings] = useState<AppSettings | null>(null)
@@ -60,6 +93,11 @@ export function Home() {
   const [tts, setTts] = useState<TtsProvider>('gemini')
   const [creating, setCreating] = useState(false)
   const canvas = useCanvasStatus()
+
+  // Copy suggestions belong to one mode; a new mode starts with an empty box.
+  useEffect(() => {
+    setSynopsis('')
+  }, [storyMode])
 
   const refresh = (): void => {
     window.api.projects
@@ -121,7 +159,7 @@ export function Home() {
   const start = async (): Promise<void> => {
     setCreating(true)
     try {
-      const b = await window.api.projects.create({ synopsis, durationSec, language, aspectRatio, styleId, ttsProvider: tts })
+      const b = await window.api.projects.create({ synopsis, durationSec, language, aspectRatio, styleId, ttsProvider: tts, storyMode })
       go({ name: 'project', id: b.project.id })
     } catch (e) {
       toast('error', errorText(e))
@@ -156,6 +194,7 @@ export function Home() {
         {setupIssues.length > 0 && <span className="size-2 rounded-full bg-accent" />}
       </AppHeader>
 
+      <DashboardLayout>
       <main className="scroll-thin flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[1280px] flex-col gap-5 px-12 pt-11">
           {setupIssues.length > 0 && (
@@ -171,21 +210,28 @@ export function Home() {
             </div>
           )}
           <div>
-            <h1 className="font-display text-[46px] font-bold leading-[1.08] tracking-[-0.025em]">Mau bikin video apa hari ini?</h1>
+            <h1 className="font-display text-[46px] font-bold leading-[1.08] tracking-[-0.025em]">
+              {storyMode === 'dialog' ? 'Siapa yang mau bicara hari ini?' : storyMode === 'motion' ? 'Apa yang mau digerakkan hari ini?' : 'Mau bikin video apa hari ini?'}
+            </h1>
             <p className="mt-3 text-[17px] text-ink-2">
               Tulis idenya. AI menyusun klip, naskah, dan suaranya, lalu kamu tinggal merapikan di editor.
             </p>
           </div>
           <div className="flex flex-col gap-3 rounded-[18px] border-[1.5px] border-ink bg-surface py-5 pl-6 pr-5 shadow-ink-lg">
-            <label htmlFor="ide" className="text-[13px] font-semibold text-ink-2">
-              Ide cerita atau sinopsis
-            </label>
+            <div className="flex items-center gap-2">
+              <label htmlFor="ide" className="text-[13px] font-semibold text-ink-2">
+                {mode.label}
+              </label>
+              <span className="rounded-full bg-sand px-2 py-0.5 text-[11px] font-semibold text-ink-2">
+                {storyMode === 'narasi' ? 'Narasi' : storyMode === 'dialog' ? 'Dialog' : 'Motion'}
+              </span>
+            </div>
             <textarea
               id="ide"
               rows={3}
               value={synopsis}
               onChange={(e) => setSynopsis(e.target.value)}
-              placeholder="Contoh: Gajah Mada bersumpah tidak akan menikmati palapa sebelum Nusantara bersatu. Para menteri menertawakannya, tapi dia membuktikannya…"
+              placeholder={mode.placeholder}
               className="resize-none bg-transparent text-lg leading-relaxed outline-none placeholder:text-muted/70"
             />
             <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3.5">
@@ -216,7 +262,7 @@ export function Home() {
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
             <span>Coba ide ini:</span>
-            {SUGGESTIONS.map((s) => (
+            {mode.suggestions.map((s) => (
               <button
                 key={s}
                 type="button"
@@ -315,6 +361,7 @@ export function Home() {
           )}
         </section>
       </main>
+      </DashboardLayout>
     </div>
   )
 }

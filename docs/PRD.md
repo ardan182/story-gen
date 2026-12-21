@@ -343,6 +343,28 @@ Dari brainstorming UX 20 Des 2026, point 7–14 sengaja ditunda:
 
 Dikerjakan setelah jalur YouTube terbukti (upload nyata) atau saat Ardan minta.
 
+### 3.15 Fase 1 navigasi: sidebar Dashboard + mode Cerita (Narasi/Dialog/Motion) + halaman kosong (21 Des 2026)
+
+Layar utama dipecah: **menu bar atas** tetap ada di semua halaman dashboard (`Dashboard · Proyek · Publish`
++ Pengaturan), tapi **sidebar kiri 240px hanya muncul di Dashboard**. Proyek, Publish, dan halaman kerja di
+dalam proyek tetap fullscreen tanpa sidebar; Pengaturan tetap memakai sidebar internalnya.
+
+- `components/DashboardLayout.tsx` (baru): grid `[240px_minmax(0,1fr)]`; isi sidebar = label **CERITA**
+  (selalu terbuka, bukan accordion) → **Narasi · Dialog · Motion**, garis pemisah, lalu **Video Product** dan
+  **Autoclip**. Item aktif `bg-ink text-paper`, item lain `hover:bg-sand`, gaya sama dengan nav Pengaturan.
+- **Opsi A**: klik Narasi/Dialog/Motion hanya mengganti `storyMode` di store (`useApp.storyMode`, default
+  `narasi`) lalu kembali ke Dashboard. Kotak ide di Dashboard berubah judul, placeholder, 3 contoh ide, dan
+  judul halaman per mode; tombol **Mulai** membuat proyek dengan `storyMode` tersimpan.
+- **DB v11**: `ALTER TABLE projects ADD COLUMN story_mode TEXT NOT NULL DEFAULT 'narasi'` (aditif, proyek lama
+  tetap `narasi`). `types.ts`: `StoryMode`, `Project.storyMode`, `NewProjectInput.storyMode`.
+- Route baru: `product`, `autoclip`. Halamannya masih **kosong** ("Segera hadir") — `pages/Product.tsx`
+  dan `pages/Autoclip.tsx` — tapi menu sidebar-nya sudah bisa diklik dan menandai item aktif.
+- Label menu bar "Beranda" → **Dashboard**. Route tetap `home`.
+- **Belum ada di fase ini**: galeri tema ala referensi (Story/Sejarah/Tipografi/…), prompt naskah khusus
+  Dialog/Motion, caption per-speaker, isi alur Video Product (Fase 2) dan Autoclip (Fase 3).
+- Catatan referensi: PLANET STORY punya 18 `STORY_CATEGORIES` dalam 3 grup (`Narasi` 6, `Dialog` 3,
+  `Animasi` 9; satu — Drama Pendek — disembunyikan); di sana tema dipilih di modal buat proyek, bukan menu.
+
 ## 4. Backlog berurutan (status per 18 Des 2026 malam)
 
 ### Fase A — Sambungkan extension ke aplikasi — ✅ SELESAI

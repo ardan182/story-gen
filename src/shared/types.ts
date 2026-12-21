@@ -1,5 +1,7 @@
 export type ProjectStatus = 'draft' | 'script' | 'storyboard' | 'editing' | 'exported'
 export type AspectRatio = '16:9' | '9:16'
+/** Jenis cerita di sidebar Dashboard: cerita bernarasi, dialog, atau motion grafis. */
+export type StoryMode = 'narasi' | 'dialog' | 'motion'
 export type TtsProvider = 'gemini' | 'elevenlabs'
 export type LlmProvider = 'gemini' | 'openrouter' | 'groq' | 'custom'
 export type ApiProvider = 'gemini' | 'elevenlabs' | 'openrouter' | 'groq' | 'custom'
@@ -108,6 +110,7 @@ export interface Project {
   step: Step
   coverAssetId: string | null
   editor: EditorSettings
+  storyMode: StoryMode
   createdAt: number
   updatedAt: number
 }
@@ -256,6 +259,7 @@ export interface NewProjectInput {
   aspectRatio?: AspectRatio
   styleId?: string
   ttsProvider?: TtsProvider
+  storyMode?: StoryMode
 }
 
 export interface KeyStatus {

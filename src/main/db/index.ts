@@ -206,6 +206,10 @@ const MIGRATIONS: string[] = [
     uploaded INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
+  `,
+  // Mode cerita (Narasi/Dialog/Motion) dipilih dari sidebar Dashboard; proyek lama = narasi.
+  `
+  ALTER TABLE projects ADD COLUMN story_mode TEXT NOT NULL DEFAULT 'narasi';
   `
 ]
 

@@ -3,6 +3,8 @@ import { ConfirmHost } from './components/ui'
 import { Toasts } from './components/Toasts'
 import { Home } from './pages/Home'
 import { Content } from './pages/Content'
+import { Autoclip } from './pages/Autoclip'
+import { Product } from './pages/Product'
 import { Projects } from './pages/Projects'
 import { ProjectPage } from './pages/project/ProjectPage'
 import { Settings } from './pages/Settings'
@@ -58,6 +60,8 @@ export function App() {
       {route.name === 'home' && <Home />}
       {route.name === 'projects' && <Projects />}
       {route.name === 'content' && <Content />}
+      {route.name === 'product' && <Product />}
+      {route.name === 'autoclip' && <Autoclip />}
       {route.name === 'settings' && <Settings />}
       {route.name === 'project' && <ProjectPage key={route.id} id={route.id} />}
       <Toasts />

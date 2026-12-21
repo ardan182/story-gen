@@ -5,7 +5,7 @@ import { Button, cx } from './ui'
 import { useApp } from '../store/app'
 
 const NAV = [
-  { id: 'home' as const, label: 'Beranda', icon: House },
+  { id: 'home' as const, label: 'Dashboard', icon: House },
   { id: 'projects' as const, label: 'Proyek', icon: FolderKanban },
   { id: 'content' as const, label: 'Publish', icon: CalendarClock }
 ]
