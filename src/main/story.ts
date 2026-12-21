@@ -293,6 +293,42 @@ function visualText(a: VisualScene): string {
     .join('\n')
 }
 
+/** Indonesian place words in the script mapped to the English words the setting must contain. */
+const PLACE_WORDS: { inScript: RegExp; inSetting: string[] }[] = [
+  { inScript: /\bkantor\b|\bkantoran\b|\brekan kerja\b|\brapat\b/gi, inSetting: ['office', 'meeting room', 'cubicle', 'workplace'] },
+  { inScript: /\bruang kelas\b|\bkelas\b|\bsekolah\b|\bguru\b|\bmurid\b|\bsiswa\b/gi, inSetting: ['classroom', 'school'] },
+  { inScript: /\bdapur\b|\bmasak\b|\bkompor\b/gi, inSetting: ['kitchen'] },
+  { inScript: /\bkamar tidur\b|\bkamar\b|\btidur\b/gi, inSetting: ['bedroom'] },
+  { inScript: /\bruang tamu\b|\bsalon\b|\bsof[a]?\b/gi, inSetting: ['living room'] },
+  { inScript: /\brumah sakit\b|\bdokter\b|\bperawat\b|\bpasien\b/gi, inSetting: ['hospital', 'clinic'] },
+  { inScript: /\bpasar\b|\bwarung\b|\bpedagang\b/gi, inSetting: ['market', 'stall', 'shop'] },
+  { inScript: /\bkafe\b|\bkopi\b|\bcoffee shop\b/gi, inSetting: ['cafe', 'coffee shop'] },
+  { inScript: /\brestoran\b|\brumah makan\b|\bmakan malam\b/gi, inSetting: ['restaurant'] },
+  { inScript: /\btoko\b|\btoserba\b|\bmall\b/gi, inSetting: ['shop', 'store', 'mall'] },
+  { inScript: /\bmasjid\b|\bmusholla\b/gi, inSetting: ['mosque'] },
+  { inScript: /\bgereja\b/gi, inSetting: ['church'] },
+  { inScript: /\bgudang\b|\bpabrik\b/gi, inSetting: ['warehouse', 'factory'] },
+  { inScript: /\bkereta\b|\bstasiun\b/gi, inSetting: ['train', 'station'] },
+  { inScript: /\bpesawat\b|\bbandara\b/gi, inSetting: ['airplane', 'airport'] },
+  { inScript: /\bmobil\b|\bangkot\b|\bbus\b/gi, inSetting: ['car', 'bus', 'vehicle'] },
+  { inScript: /\bpantai\b|\blaut\b/gi, inSetting: ['beach', 'sea', 'ocean'] },
+  { inScript: /\bhutan\b|\bgunung\b|\bsawah\b/gi, inSetting: ['forest', 'mountain', 'field', 'rice'] },
+  { inScript: /\bwhatsapp\b|\bgrup chat\b|\bchat\b|\bpesan\b|\bwa\b/gi, inSetting: ['phone', 'screen', 'chat', 'chat bubble', 'laptop'] }
+]
+
+/** Places the script clearly states, which the English setting must actually mention. */
+function missingPlaces(scriptText: string, setting: string): string[] {
+  const low = setting.toLowerCase()
+  const out: string[] = []
+  for (const p of PLACE_WORDS) {
+    p.inScript.lastIndex = 0
+    if (!p.inScript.test(scriptText)) continue
+    if (p.inSetting.some((w) => low.includes(w))) continue
+    out.push(p.inSetting[0])
+  }
+  return out
+}
+
 /**
  * Designs one image per scene (plus camera move, transition and AI-video direction) from the reviewed
  * script. "missing" only covers scenes without a plan or whose story changed since; "all" redoes every scene.
@@ -313,10 +349,12 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     'Rules for the image descriptions, which go to a text-to-image model that never sees the script:',
     '1. Every scene is self-contained. Always name the world (planet or country, era, technology) in the setting, even when the story makes it obvious, and add background details that prove it. Without this the model falls back to present-day Earth.',
     '2. Turn narration into a literal, showable moment. When the narration is a general statement ("after generations, children grow taller"), invent one concrete situation that shows it with visible evidence (a height chart, a comparison with an adult, an old photo), never a symbol or a vague mood.',
+    '2a. Scenes about messages, chats, comments, group chats, emails or social media are shown on a SCREEN: a close shot of a phone or laptop held by someone or resting on a desk, with chat bubbles and a keyboard visible but all text blurred and unreadable. Never show a chat as a crowd or a group of people talking, and never use the word "group" for people ("group" here only means a chat group).',
+    '2b. Keep the place the same as the script says. If the story happens in an office, the setting must name that office interior (desks, computers, partitions, fluorescent lights, office windows); do not replace an indoor place with a street, a landscape or an outdoor scene unless the script moves there.',
     '3. Describe people plainly as humans. Do not use words an image model may read literally or as fantasy, such as Martian, alien, native, creature, mutant, hybrid or "-born", unless they really are not human; describe the difference concretely instead ("a human teenager, about 2.1 m tall, very slender, long limbs, normal human face").',
     '4. Clothing must suit the place and action: no spacesuits or helmets inside a pressurized room, a spacesuit outside on an airless surface, period clothing for history. A recurring character keeps their default outfit (source "reference") unless the scene needs something else; then use "custom" and describe the new outfit in full. Describe the clothing of every extra too.',
     `5. Keep every recurring character visually consistent: reuse the existing characters exactly as given (same name, identity and outfit) and only add characters that are missing. The video has at most ${MAX_CHARACTERS} recurring characters in total; everyone else is an extra (figuran): describe them inside the scene's action, never name them in "characters" and never give them a wardrobe entry.`, 
-    '6. No readable text, signs, captions or labels in the image. Vary shot sizes, angles and camera moves across scenes so the video never feels repetitive.',
+    '6. No READABLE text in the image: signs, posters, book covers, documents and screens may appear but their text is blurred, out of focus or cut off. Small UI shapes (chat bubbles, keyboard, app icons) are allowed as long as no letter is legible. Vary shot sizes, angles and camera moves across scenes so the video never feels repetitive.',
     'Write "world", "identity", "outfit", "setting", "action", "wardrobe", "framing", "avoid" and "motion" in English.'
   ].join('\n')
   const script = clips
@@ -350,6 +388,37 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     const a = byNumber.get(t.n) ?? loose.shift()
     if (!a) continue
     updates.push(toSceneVisual(t.clip, a))
+  }
+
+  // Scene/setting check: when the script names a place (office, kitchen, chat) the setting must mention it.
+  // One corrective pass for the scenes that missed, then accept whatever we have.
+  const bad = targets
+    .map((tg) => {
+      const u = updates.find((x) => x.clipId === tg.clip.id)
+      if (!u) return null
+      const need = missingPlaces(`${tg.clip.title} ${tg.clip.story} ${tg.clip.narration}`, u.visualPrompt)
+      return need.length ? { n: tg.n, need } : null
+    })
+    .filter((x): x is { n: number; need: string[] } => x !== null)
+  if (bad.length) {
+    const fix = [
+      prompt,
+      'CORRECTIONS. These scenes missed the place the script describes, so the setting would show the wrong location. Rewrite ONLY these scenes with the required place named explicitly in the setting (with 3 to 5 concrete props that prove it):',
+      ...bad.map((b) => `- Scene ${b.n}: the setting must clearly be ${b.need.join(' / ')}.`)
+    ].join('\n\n')
+    const second = await generateJson<VisualPlan>({ system, prompt: fix, schema: VISUAL_SCHEMA, name: 'visuals' }).catch(
+      () => null
+    )
+    const retried = (second?.scenes ?? []).filter((s) => str(s.setting) || str(s.action))
+    for (const a of retried) {
+      const n = Number(a.scene)
+      const tg = targets.find((x) => x.n === n)
+      if (!tg) continue
+      const u = toSceneVisual(tg.clip, a)
+      const i = updates.findIndex((x) => x.clipId === tg.clip.id)
+      if (i >= 0) updates[i] = u
+      else updates.push(u)
+    }
   }
 
   // Hard cap: keep the existing cast, then the new names that appear in the most scenes; the rest of

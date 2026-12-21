@@ -8,8 +8,13 @@ export interface VisualStyle {
   /** Tile colors used for the picker until a real sample image exists. */
   swatch: string
   ink: string
-  /** Appended to every image prompt in the project. */
+  /** Appended to every image prompt in the project. Render medium only — never a location. */
   prompt: string
+  /**
+   * Optional outdoor flavour (light, sky, street furniture). Appended ONLY when the scene is outdoors,
+   * so an office scene never turns into a street. Keep `prompt` free of places.
+   */
+  environment?: string
   /** How characters should look on the character sheet. */
   characterHint: string
 }
@@ -161,8 +166,10 @@ export const VISUAL_STYLES: VisualStyle[] = [
     swatch: '#7C8F5A',
     ink: '#1F1D1A',
     prompt:
-      'Screenshot from Grand Theft Auto: San Andreas on PlayStation 2 (Rockstar, 2004): PS2-era 3D graphics, 640x480 internal resolution upscaled, blurry low-resolution hand-painted textures stretched over very few polygons, no anti-aliasing, hard polygon edges and jagged silhouettes, dithered colour banding, JPEG compression artifacts, flat vertex lighting with NO dynamic shadows (only a dark blob shadow under the feet), smoggy orange-brown Los Santos haze, pale yellow sky, palm trees, low stucco houses, concrete sidewalks, wooden utility poles, chain-link fences, boxy 1990s parked cars. Characters are Indonesian / Southeast Asian NPCs with painted-on faces smeared from a low-res face texture, boxy torsos, chunky fused-finger hands, standing idle with arms hanging at their sides, blank stare toward the camera, in the same stiff GTA San Andreas pedestrian pose. Third-person game camera slightly above eye level. Must look exactly like an old PS2 game screenshot, not a clean modern render: no smooth shading, no depth of field, no cinematic lighting. ' +
+      'Screenshot from Grand Theft Auto: San Andreas on PlayStation 2 (Rockstar, 2004): PS2-era 3D graphics, 640x480 internal resolution upscaled, blurry low-resolution hand-painted textures stretched over very few polygons, no anti-aliasing, hard polygon edges and jagged silhouettes, dithered colour banding, JPEG compression artifacts, flat vertex lighting with NO dynamic shadows (only a dark blob shadow under the feet), slightly smoggy warm haze, third-person game camera slightly above eye level. Rebuild the place named in the scene in that same PS2 game-engine look (walls, furniture, doors and props stay exactly as the scene describes, only their rendering style changes). Characters are Indonesian / Southeast Asian NPCs with painted-on faces smeared from a low-res face texture, boxy torsos, chunky fused-finger hands, standing idle with arms hanging at their sides, blank stare toward the camera, in the same stiff GTA San Andreas pedestrian pose. Must look exactly like an old PS2 game screenshot, not a clean modern render: no smooth shading, no depth of field, no cinematic lighting. ' +
       NO_TEXT,
+    environment:
+      'Outdoor flavour for open-air scenes only: smoggy orange-brown Los Santos haze, pale yellow sky, palm trees, low stucco houses, concrete sidewalks, wooden utility poles, chain-link fences, boxy 1990s parked cars.',
     characterHint:
       'an Indonesian pedestrian NPC in the style of Grand Theft Auto: San Andreas on PS2: boxy low-poly body, painted-on face from a smeared 64px texture, blocky painted hair, plain t-shirt and cargo pants, chunky fused-finger hands, standing idle facing the camera in the stiff GTA San Andreas pedestrian pose, flat vertex lighting, PS2-era 640x480 game-asset look'
   },

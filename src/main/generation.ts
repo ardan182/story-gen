@@ -71,6 +71,19 @@ function splitAvoid(visual: string): { scene: string; avoid: string } {
   return { scene: lines.join('\n').trim(), avoid }
 }
 
+const INDOOR = /\b(indoor|indoors|inside|interior|room|office|kitchen|bedroom|living room|classroom|school|hospital|wardrobe|cafe|restaurant|shop|store|mall|market stall|hallway|corridor|lobby|elevator|basement|attic|garage|lab|laboratory|studio|library|mosque|church|temple interior|meeting room|conference)\b/i
+const OUTDOOR = /\b(outdoor|outdoors|outside|street|road|sidewalk|field|farm|forest|jungle|mountain|beach|sea|ocean|river|desert|sky|garden|park|yard|village|town|city|market|harbor|harbour|port|rooftop|alley|highway|bridge|stadium|playground|courtyard|plaza|car park|parking lot)\b/i
+
+/** Outdoor only when the scene clearly says so; a mixed scene (office room with a window) counts as indoor. */
+function isOutdoor(scene: string): boolean {
+  const indoor = INDOOR.test(scene)
+  const outdoor = OUTDOOR.test(scene)
+  if (indoor && !outdoor) return false
+  if (outdoor && !indoor) return true
+  // Ambiguous: "office with a window onto the street" stays indoors.
+  return false
+}
+
 /**
  * The image prompt for a clip. The scene comes first so the model gets the content right, then who the
  * characters are, then the art style. Clothing follows the scene's Wardrobe line when it has one, so a
@@ -96,6 +109,10 @@ function clipPrompt(project: Project, clip: Clip, chars: Character[], refNames: 
         'Do not copy the sheet layout, poses or plain background.'
     )
   parts.push(`Art style: ${style.prompt}`)
+  // A style may carry outdoor flavour (sky, street furniture). It is added only for open-air scenes, so
+  // an office never becomes a street.
+  if (style.environment && isOutdoor(`${scene}\n${clip.visualPrompt}`))
+    parts.push(`Environment flavour, outdoors only: ${style.environment}`)
   if (avoid) parts.push(`Must not appear in the image: ${avoid}.`)
   parts.push(`Frame format ${project.aspectRatio}, full-bleed composition.`)
   const full = parts.join('\n\n')
