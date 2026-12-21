@@ -15,7 +15,11 @@ export interface VisualStyle {
    * so an office scene never turns into a street. Keep `prompt` free of places.
    */
   environment?: string
-  /** How characters should look on the character sheet. */
+  /**
+   * How characters look, shape only: species/build/face/limbs and the rendering of the figure.
+   * NEVER mention clothing, poses or gaze here — clothes and poses come from the character card and the
+   * scene, otherwise the style fights the reference sheet (a running story in jeans).
+   */
   characterHint: string
 }
 
@@ -39,7 +43,7 @@ export const VISUAL_STYLES: VisualStyle[] = [
     prompt:
       '2D flat vector illustration frame for a YouTube storytelling video. Colorful, detailed flat background (never plain white). ALL characters are simple STICKMAN figures: thin black line bodies, arms and legs, plain round white heads with minimal cartoon faces (dot eyes, small eyebrows, simple mouth), no realistic anatomy. Each stickman wears only small costume pieces that match their role (hat, crown, sash, headcloth, props) while the stick body stays visible. Clean bold outlines, flat colors with light soft shading, every character in the same consistent stickman style, cinematic composition with depth. ' +
       NO_TEXT,
-    characterHint: 'a stickman figure with a round white head and thin black line limbs, wearing role-specific costume pieces'
+    characterHint: 'a stickman figure with a round white head and thin black line limbs, plain body shape only'
   },
   {
     id: 'flat',
@@ -51,7 +55,7 @@ export const VISUAL_STYLES: VisualStyle[] = [
     prompt:
       'Flat vector explainer illustration, bold geometric shapes, a limited harmonious color palette, clean lines, friendly cartoon characters with simple features, soft subtle grain texture, clear readable composition. ' +
       NO_TEXT,
-    characterHint: 'a friendly flat vector cartoon character with simple geometric features'
+    characterHint: 'a friendly flat vector cartoon figure with simple geometric features'
   },
   {
     id: 'whiteboard',
@@ -75,7 +79,7 @@ export const VISUAL_STYLES: VisualStyle[] = [
     prompt:
       'Paper cut-out collage, layered textured paper, vintage photo cutouts, halftone print textures, torn edges, soft shadows between paper layers, editorial documentary style. ' +
       NO_TEXT,
-    characterHint: 'a paper cut-out collage figure with textured paper layers'
+    characterHint: 'a paper cut-out collage figure built from textured paper layers'
   },
   {
     id: 'watercolor',
@@ -99,7 +103,7 @@ export const VISUAL_STYLES: VisualStyle[] = [
     prompt:
       'High-quality anime film still, clean cel shading, expressive characters, detailed painted background, cinematic lighting and color. ' +
       NO_TEXT,
-    characterHint: 'an anime character with clean cel shading'
+    characterHint: 'an anime figure with clean cel shading'
   },
   {
     id: 'noir',
@@ -111,7 +115,7 @@ export const VISUAL_STYLES: VisualStyle[] = [
     prompt:
       'Dark graphic-novel comic panel, heavy black ink shadows, high contrast, muted palette with a single accent color, dramatic angles, halftone texture, suspenseful mood. ' +
       NO_TEXT,
-    characterHint: 'a graphic-novel character drawn with heavy ink shadows'
+    characterHint: 'a graphic-novel figure drawn with heavy ink shadows'
   },
   {
     id: 'pixel',
@@ -133,7 +137,7 @@ export const VISUAL_STYLES: VisualStyle[] = [
     prompt:
       '3D animated feature film render, stylized characters with big expressive faces, soft global illumination, subsurface scattering, vibrant colors, cinematic depth of field. ' +
       NO_TEXT,
-    characterHint: 'a stylized 3D animated film character with an expressive face'
+    characterHint: 'a stylized 3D animated-film figure with an expressive face'
   },
   {
     id: 'clay',
@@ -145,7 +149,7 @@ export const VISUAL_STYLES: VisualStyle[] = [
     prompt:
       'Claymation stop-motion scene, handcrafted plasticine characters and miniature sets, visible fingerprints and clay texture, soft studio lighting. ' +
       NO_TEXT,
-    characterHint: 'a handcrafted plasticine clay character'
+    characterHint: 'a handcrafted plasticine clay figure'
   },
   {
     id: 'lowpoly',
@@ -156,7 +160,7 @@ export const VISUAL_STYLES: VisualStyle[] = [
     ink: '#1F1D1A',
     prompt:
       'Low-poly 3D render, faceted geometric shapes, flat-shaded polygons, clean pastel colors, soft ambient lighting. ' + NO_TEXT,
-    characterHint: 'a low-poly 3D character with faceted shapes'
+    characterHint: 'a low-poly 3D figure with faceted shapes'
   },
   {
     id: 'npcgame',
@@ -166,12 +170,12 @@ export const VISUAL_STYLES: VisualStyle[] = [
     swatch: '#7C8F5A',
     ink: '#1F1D1A',
     prompt:
-      'Screenshot from Grand Theft Auto: San Andreas on PlayStation 2 (Rockstar, 2004): PS2-era 3D graphics, 640x480 internal resolution upscaled, blurry low-resolution hand-painted textures stretched over very few polygons, no anti-aliasing, hard polygon edges and jagged silhouettes, dithered colour banding, JPEG compression artifacts, flat vertex lighting with NO dynamic shadows (only a dark blob shadow under the feet), slightly smoggy warm haze, third-person game camera slightly above eye level. Rebuild the place named in the scene in that same PS2 game-engine look (walls, furniture, doors and props stay exactly as the scene describes, only their rendering style changes). Characters are Indonesian / Southeast Asian NPCs with painted-on faces smeared from a low-res face texture, boxy torsos, chunky fused-finger hands, standing idle with arms hanging at their sides, blank stare toward the camera, in the same stiff GTA San Andreas pedestrian pose. Must look exactly like an old PS2 game screenshot, not a clean modern render: no smooth shading, no depth of field, no cinematic lighting. ' +
+      'Screenshot from Grand Theft Auto: San Andreas on PlayStation 2 (Rockstar, 2004): PS2-era 3D graphics, 640x480 internal resolution upscaled, blurry low-resolution hand-painted textures stretched over very few polygons, no anti-aliasing, hard polygon edges and jagged silhouettes, dithered colour banding, JPEG compression artifacts, flat vertex lighting with NO dynamic shadows (only a dark blob shadow under the feet), slightly smoggy warm haze, third-person game camera slightly above eye level. Rebuild the place named in the scene in that same PS2 game-engine look (walls, furniture, doors and props stay exactly as the scene describes, only their rendering style changes). Characters are Indonesian / Southeast Asian NPCs with painted-on faces smeared from a low-res face texture, boxy torsos, chunky fused-finger hands, in whatever pose and action the scene describes. Must look exactly like an old PS2 game screenshot, not a clean modern render: no smooth shading, no depth of field, no cinematic lighting. ' +
       NO_TEXT,
     environment:
       'Outdoor flavour for open-air scenes only: smoggy orange-brown Los Santos haze, pale yellow sky, palm trees, low stucco houses, concrete sidewalks, wooden utility poles, chain-link fences, boxy 1990s parked cars.',
     characterHint:
-      'an Indonesian pedestrian NPC in the style of Grand Theft Auto: San Andreas on PS2: boxy low-poly body, painted-on face from a smeared 64px texture, blocky painted hair, plain t-shirt and cargo pants, chunky fused-finger hands, standing idle facing the camera in the stiff GTA San Andreas pedestrian pose, flat vertex lighting, PS2-era 640x480 game-asset look'
+      'an Indonesian NPC rendered like Grand Theft Auto: San Andreas on PS2: boxy low-poly body, painted-on face from a smeared 64px texture, blocky painted hair, chunky fused-finger hands, flat vertex lighting, PS2-era 640x480 game-asset look. Body and rendering only: the clothes come from the character card, the pose from the scene.'
   },
   {
     id: 'diorama',
@@ -183,7 +187,7 @@ export const VISUAL_STYLES: VisualStyle[] = [
     prompt:
       'Tilt-shift miniature diorama, tiny detailed 3D figures and buildings, shallow depth of field, soft daylight, toy-like scale. ' +
       NO_TEXT,
-    characterHint: 'a tiny detailed miniature figurine'
+    characterHint: 'a tiny detailed miniature figurine, figure only'
   },
   {
     id: 'cinematic',
@@ -231,7 +235,7 @@ export const VISUAL_STYLES: VisualStyle[] = [
     prompt:
       'Epic realistic fantasy concept art, highly detailed, volumetric light, grand scale, painterly realism, cinematic composition. ' +
       NO_TEXT,
-    characterHint: 'an epic realistic fantasy character, concept art'
+    characterHint: 'an epic realistic fantasy figure, concept-art rendering'
   }
 ]
 

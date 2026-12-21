@@ -96,17 +96,16 @@ function clipPrompt(project: Project, clip: Clip, chars: Character[], refNames: 
   const parts = [`Scene:\n${scene}`]
   if (chars.length)
     parts.push(
-      `Recurring characters in this scene. Keep each one's body, face, hair and skin exactly as described${refNames.length ? ' and as on their reference sheet' : ''}.` +
+      `Recurring characters in this scene. Keep each one's body, face, hair, skin AND clothing exactly as described${refNames.length ? ' and as on their reference sheet' : ''}: same colours, same garment shapes, no prints, no logos, no extra accessories. The same outfit in every scene of this video.` +
         (wardrobe
-          ? ' Their clothing follows the Wardrobe line of the scene: the default outfit only where it says so, otherwise the custom outfit.'
-          : ' They wear their default outfit.') +
+          ? ' Exception: only a character whose Wardrobe line says "custom outfit" changes clothes for this scene, and then exactly as that line says.'
+          : ' None of them changes clothes in this scene.') +
         `\n${chars.map(characterLine).join('\n')}`
     )
   if (refNames.length)
     parts.push(
-      `Reference images are character sheets, in this order: ${refNames.join(', ')}. Use them for each character's identity, proportions and colors. ` +
-        (wardrobe ? 'Copy the costume from a sheet only for characters whose Wardrobe line says "default outfit". ' : 'Match the costume to the sheet. ') +
-        'Do not copy the sheet layout, poses or plain background.'
+      `Reference images are character sheets, in this order: ${refNames.join(', ')}. They are the authority on identity, proportions, colours AND clothes: copy each character's outfit from their sheet. ` +
+        'Do not copy the sheet layout, poses, neutral stance or plain background.'
     )
   parts.push(`Art style: ${style.prompt}`)
   // A style may carry outdoor flavour (sky, street furniture). It is added only for open-air scenes, so

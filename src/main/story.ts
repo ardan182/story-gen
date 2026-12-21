@@ -51,7 +51,7 @@ const SCRIPT_SCHEMA = {
           outfit: {
             type: 'string',
             description:
-              'English, the default outfit this character wears in most scenes, with colors and one signature accessory.'
+              'English, the default outfit this character wears in most scenes: concrete garment types with explicit colors (\"navy running singlet, black running shorts, grey running shoes, black smartwatch on left wrist\"). It must fit the main activity of the story (sportswear for a running story, office wear for an office story). No vague words like casual, nice clothes, shirt or shorts alone. One signature accessory at most.'
           }
         },
         required: ['name', 'identity', 'outfit']
@@ -99,7 +99,8 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
     'You turn an idea into a sequence of short scenes. Each scene has one line of voice-over.',
     'The first scene is a strong hook. The story has a clear beginning, rising tension and a satisfying ending. The last scene can invite viewers to subscribe.',
     'Keep facts accurate for history and science topics, and always call each character by the same name.',
-    `The cast is small: at most ${MAX_CHARACTERS} people carry the story, and only they go in "characters" (main character first). Everyone else is an extra: someone the story mentions in passing, never named, never listed as a character.`, 
+    `The cast is small: at most ${MAX_CHARACTERS} people carry the story, and only they go in "characters" (main character first). Everyone else is an extra: someone the story mentions in passing, never named, never listed as a character.`,
+    'Give every character an outfit that matches what they actually do in the story: sportswear with colours for a running story, office clothes for an office story. Always name garment types and colours, never bare words like casual, shirt or shorts.', 
     'The narration is voiced by an expressive text-to-speech model. Where it helps the delivery, add a few English vocal tags in angle brackets inside the narration, such as <short pause>, <long pause>, <chuckles>, <sigh>, <gasp> or <whispers>. Use them sparingly, at most one or two per scene, and never other markup.',
     `Write everything in ${lang}, except the vocal tags, which stay in English.`
   ].join(' ')
@@ -170,7 +171,7 @@ const VISUAL_SCHEMA = {
           outfit: {
             type: 'string',
             description:
-              'English, the default outfit the character wears in MOST of their scenes, with colors and one signature accessory. Choose what fits most scenes: everyday indoor clothes if most scenes are indoors, a spacesuit or armor only if most scenes need it.'
+              'English, the default outfit the character wears in MOST of their scenes: concrete garment types with explicit colors, chosen for the main activity of the story (sportswear for a running story, office wear for an office story, everyday indoor clothes only when the story is domestic, a spacesuit or armor only when most scenes need it). No vague words like casual, nice clothes, shirt or shorts alone. One signature accessory at most.'
           }
         },
         required: ['name', 'identity', 'outfit']
@@ -274,14 +275,23 @@ function characterLook(c: { identity?: string; outfit?: string }): string {
  * The scene's image prompt as labelled lines the user can read and edit in the storyboard. The image
  * generator reads the Wardrobe and Avoid lines (see clipPrompt in generation.ts).
  */
-function visualText(a: VisualScene): string {
+/** Pulls the "Default outfit: ..." sentence out of a stored character description. */
+function cardOutfit(description: string): string {
+  const m = /Default outfit:\s*([^]+?)(?:\.\s|$)/i.exec(description ?? '')
+  return (m?.[1] ?? '').trim()
+}
+
+function visualText(a: VisualScene, cast: Map<string, string> = new Map()): string {
   const wardrobe = (a.wardrobe ?? [])
     .filter((w) => str(w.name))
-    .map((w) =>
-      w.source === 'reference'
-        ? `${str(w.name)} - default outfit as on the reference sheet${str(w.outfit) ? ` (${str(w.outfit)})` : ''}`
-        : `${str(w.name)} - custom for this scene: ${str(w.outfit)}`
-    )
+    // The Wardrobe line is for the recurring cast only; an extra that slips in is described by the Action.
+    .filter((w) => cast.size === 0 || cast.has(str(w.name).toLowerCase()))
+    .map((w) => {
+      const card = cast.get(str(w.name).toLowerCase())
+      return w.source === 'reference'
+        ? `${str(w.name)} - default outfit from their character card, unchanged${card ? `: ${card}` : str(w.outfit) ? `: ${str(w.outfit)}` : ''}`
+        : `${str(w.name)} - custom outfit for this scene only: ${str(w.outfit)}`
+    })
   return [
     str(a.setting) && `Setting: ${str(a.setting)}`,
     str(a.action) && `Action: ${str(a.action)}`,
@@ -353,7 +363,8 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     '2b. Keep the place the same as the script says. If the story happens in an office, the setting must name that office interior (desks, computers, partitions, fluorescent lights, office windows); do not replace an indoor place with a street, a landscape or an outdoor scene unless the script moves there.',
     '3. Describe people plainly as humans. Do not use words an image model may read literally or as fantasy, such as Martian, alien, native, creature, mutant, hybrid or "-born", unless they really are not human; describe the difference concretely instead ("a human teenager, about 2.1 m tall, very slender, long limbs, normal human face").',
     '4. Clothing must suit the place and action: no spacesuits or helmets inside a pressurized room, a spacesuit outside on an airless surface, period clothing for history. A recurring character keeps their default outfit (source "reference") unless the scene needs something else; then use "custom" and describe the new outfit in full. Describe the clothing of every extra too.',
-    `5. Keep every recurring character visually consistent: reuse the existing characters exactly as given (same name, identity and outfit) and only add characters that are missing. The video has at most ${MAX_CHARACTERS} recurring characters in total; everyone else is an extra (figuran): describe them inside the scene's action, never name them in "characters" and never give them a wardrobe entry.`, 
+    `5. Keep every recurring character visually consistent: reuse the existing characters exactly as given (same name, identity and outfit) and only add characters that are missing. The video has at most ${MAX_CHARACTERS} recurring characters in total; everyone else is an extra (figuran): describe them inside the scene's action, never name them in "characters" and NEVER add them to "wardrobe" — the Wardrobe array is only for the recurring characters.`,
+    '5a. For a recurring character whose outfit does not change, set source to "reference" and copy their outfit from the character card word for word, colours included. Use "custom" only when the story itself changes their clothes (a change of role, weather or time), and then write the full new outfit with colours.', 
     '6. No READABLE text in the image: signs, posters, book covers, documents and screens may appear but their text is blurred, out of focus or cut off. Small UI shapes (chat bubbles, keyboard, app icons) are allowed as long as no letter is legible. Vary shot sizes, angles and camera moves across scenes so the video never feels repetitive.',
     'Write "world", "identity", "outfit", "setting", "action", "wardrobe", "framing", "avoid" and "motion" in English.'
   ].join('\n')
@@ -383,11 +394,13 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     if (Number.isInteger(n) && targets.some((t) => t.n === n) && !byNumber.has(n)) byNumber.set(n, a)
     else loose.push(a)
   }
+  // name → outfit text, so every scene repeats the same clothes as the character card.
+  const castOutfit = new Map(known.map((c) => [c.name.trim().toLowerCase(), cardOutfit(c.description)]))
   const updates: SceneVisual[] = []
   for (const t of targets) {
     const a = byNumber.get(t.n) ?? loose.shift()
     if (!a) continue
-    updates.push(toSceneVisual(t.clip, a))
+    updates.push(toSceneVisual(t.clip, a, castOutfit))
   }
 
   // Scene/setting check: when the script names a place (office, kitchen, chat) the setting must mention it.
@@ -414,7 +427,7 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
       const n = Number(a.scene)
       const tg = targets.find((x) => x.n === n)
       if (!tg) continue
-      const u = toSceneVisual(tg.clip, a)
+      const u = toSceneVisual(tg.clip, a, castOutfit)
       const i = updates.findIndex((x) => x.clipId === tg.clip.id)
       if (i >= 0) updates[i] = u
       else updates.push(u)
@@ -446,13 +459,13 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
   return getBundle(projectId)
 }
 
-function toSceneVisual(clip: Clip, a: NonNullable<VisualPlan['scenes']>[number]): SceneVisual {
+function toSceneVisual(clip: Clip, a: NonNullable<VisualPlan['scenes']>[number], cast?: Map<string, string>): SceneVisual {
   const camera = str(a.camera) as CameraPresetId
   const strength = str(a.strength) as MotionStrength
   const transition = str(a.transition) as TransitionId
   return {
     clipId: clip.id,
-    visualPrompt: visualText(a),
+    visualPrompt: visualText(a, cast),
     characterNames: Array.isArray(a.characters) ? a.characters.filter((n): n is string => typeof n === 'string') : [],
     cameraPreset: CAMERA_IDS.includes(camera) ? camera : clip.cameraPreset,
     motionStrength: STRENGTH_IDS.includes(strength) ? strength : clip.motionStrength,
