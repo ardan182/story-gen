@@ -561,6 +561,14 @@ function CanvasSection({ settings, onSettings }: { settings: AppSettings; onSett
               {canvas.connected && canvas.extensionVersion
                 ? `Tersambung lewat ekstensi Chrome "Mesin Video Gen" v${canvas.extensionVersion}`
                 : 'Terhubung lewat ekstensi Chrome "Mesin Video Gen"'}
+              {canvas.connected && canvas.refs === false && (
+                <>
+                  {' · '}
+                  <span className="font-semibold text-accent-dark">
+                    app Canvas belum mengirim lembar karakter — pakai app v6
+                  </span>
+                </>
+              )}
             </span>
           </div>
           {canvas.connected ? (

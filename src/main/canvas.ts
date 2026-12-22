@@ -25,11 +25,14 @@ export interface CanvasStatus {
   connected: boolean
   extensionVersion: string | null
   since: number | null
+  /** Whether the open Canvas app forwards character sheets to Gemini (app v6+). */
+  refs: boolean | null
 }
 
 let server: WebSocketServer | null = null
 let client: WebSocket | null = null
 let clientVersion: string | null = null
+let clientRefs: boolean | null = null
 let connectedSince: number | null = null
 let nextId = 1
 const pending = new Map<number, Pending>()
@@ -38,7 +41,8 @@ function status(): CanvasStatus {
   return {
     connected: client !== null && client.readyState === 1,
     extensionVersion: clientVersion,
-    since: connectedSince
+    since: connectedSince,
+    refs: clientRefs
   }
 }
 
@@ -74,6 +78,7 @@ function handleMessage(raw: string): void {
   }
   if (msg.type === 'hello') {
     clientVersion = typeof msg.version === 'string' ? msg.version : null
+    clientRefs = typeof msg.refs === 'boolean' ? msg.refs : null
     connectedSince = Date.now()
     broadcastStatus()
     return
@@ -109,6 +114,7 @@ export function startCanvasBridge(): void {
       if (client === socket) {
         client = null
         clientVersion = null
+        clientRefs = null
         connectedSince = null
         rejectAllPending('Sambungan ke ekstensi Canvas terputus')
         broadcastStatus()

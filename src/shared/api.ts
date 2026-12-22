@@ -49,9 +49,9 @@ export interface StudioApi {
     remove(id: string): Promise<void>
   }
   story: {
-    /** Idea → scene-by-scene script (story and voice-over). */
+    /** Idea â†’ scene-by-scene script (story and voice-over). */
     script(projectId: string): Promise<ProjectBundle>
-    /** Script → one image plan per scene; "missing" skips scenes whose plan still matches their story. */
+    /** Script â†’ one image plan per scene; "missing" skips scenes whose plan still matches their story. */
     visuals(projectId: string, mode: 'missing' | 'all'): Promise<ProjectBundle>
     /** A background-music prompt that fits the finished script, for use in Suno or another music AI. */
     musicPrompt(projectId: string): Promise<MusicPrompt>
@@ -126,12 +126,12 @@ export interface StudioApi {
   }
   canvas: {
     /** Apakah ekstensi Chrome "Mesin Video Gen" sedang tersambung ke aplikasi ini. */
-    status(): Promise<{ connected: boolean; extensionVersion: string | null; since: number | null }>
+    status(): Promise<{ connected: boolean; extensionVersion: string | null; since: number | null; refs: boolean | null }>
     /** Meminta ekstensi memfokuskan (atau membuka) tab app Canvas Gemini. */
     focusTab(): Promise<{ ok: boolean }>
   }
   content: {
-    /** Local exported videos on disk — works without any connected account. */
+    /** Local exported videos on disk â€” works without any connected account. */
     library(): Promise<Library>
     mark(path: string, uploaded: boolean | null): Promise<void>
     openFolder(): Promise<void>
@@ -160,7 +160,7 @@ export interface StudioApi {
     clip(cb: (e: ClipPatchEvent) => void): () => void
     character(cb: (e: CharacterPatchEvent) => void): () => void
     asset(cb: (asset: Asset) => void): () => void
-    canvas(cb: (status: { connected: boolean; extensionVersion: string | null; since: number | null }) => void): () => void
+    canvas(cb: (status: { connected: boolean; extensionVersion: string | null; since: number | null; refs: boolean | null }) => void): () => void
   }
 }
 

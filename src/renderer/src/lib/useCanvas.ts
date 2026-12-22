@@ -4,11 +4,13 @@ export interface CanvasConnection {
   connected: boolean
   extensionVersion: string | null
   since: number | null
+  /** Whether the open Canvas app forwards character sheets to Gemini (app v6+). */
+  refs: boolean | null
 }
 
 /** Live connection state of the "Mesin Video Gen" Chrome extension. */
 export function useCanvasStatus(): CanvasConnection {
-  const [status, setStatus] = useState<CanvasConnection>({ connected: false, extensionVersion: null, since: null })
+  const [status, setStatus] = useState<CanvasConnection>({ connected: false, extensionVersion: null, since: null, refs: null })
   useEffect(() => {
     let alive = true
     void window.api.canvas
