@@ -61,6 +61,7 @@ const toCharacter = (r: Row): Character => ({
   name: r.name,
   description: r.description,
   sheetAssetId: r.sheet_asset_id,
+  portraitAssetId: r.portrait_asset_id ?? null,
   sort: r.sort
 })
 
@@ -373,14 +374,9 @@ export function duplicateProject(id: string): ProjectSummary {
       )
     }
     for (const c of src.characters) {
-      db.prepare('INSERT INTO characters (id, project_id, name, description, sheet_asset_id, sort) VALUES (?, ?, ?, ?, ?, ?)').run(
-        mapId(c.id),
-        newId,
-        c.name,
-        c.description,
-        mapId(c.sheetAssetId),
-        c.sort
-      )
+      db.prepare(
+        'INSERT INTO characters (id, project_id, name, description, sheet_asset_id, portrait_asset_id, sort) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      ).run(mapId(c.id), newId, c.name, c.description, mapId(c.sheetAssetId), mapId(c.portraitAssetId), c.sort)
     }
     for (const c of src.clips) {
       db.prepare(
@@ -705,6 +701,11 @@ export function patchClipText(id: string, patch: Partial<Pick<Clip, 'title' | 's
 
 export function setCharacterSheet(id: string, assetId: string): void {
   getDb().prepare('UPDATE characters SET sheet_asset_id = ? WHERE id = ?').run(assetId, id)
+}
+
+/** Stores the head-and-shoulders portrait used to lock the face in every scene. */
+export function setCharacterPortrait(id: string, assetId: string | null): void {
+  getDb().prepare('UPDATE characters SET portrait_asset_id = ? WHERE id = ?').run(assetId, id)
 }
 
 export function getAsset(id: string | null): Asset | null {

@@ -121,6 +121,8 @@ export interface Character {
   name: string
   description: string
   sheetAssetId: string | null
+  /** Head-and-shoulders portrait that locks the face in every scene; null on older projects. */
+  portraitAssetId: string | null
   sort: number
 }
 

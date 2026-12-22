@@ -213,7 +213,11 @@ const VISUAL_SCHEMA = {
               required: ['name', 'source', 'outfit']
             }
           },
-          framing: { type: 'string', description: 'English: shot size, camera angle and composition, e.g. "medium full shot, eye level, the height chart fully visible".' },
+          framing: {
+            type: 'string',
+            description:
+              'English: shot size, camera angle and composition, e.g. "medium full shot, eye level, the height chart fully visible". When a recurring character is the subject of the scene, their body must fill at least a quarter of the frame height so the face stays recognisable; save wide or group framing for scenes where no single character is the point.'
+          },
           avoid: {
             type: 'string',
             description:
@@ -365,7 +369,8 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     '4. Clothing must suit the place and action: no spacesuits or helmets inside a pressurized room, a spacesuit outside on an airless surface, period clothing for history. A recurring character keeps their default outfit (source "reference") unless the scene needs something else; then use "custom" and describe the new outfit in full. Describe the clothing of every extra too.',
     `5. Keep every recurring character visually consistent: reuse the existing characters exactly as given (same name, identity and outfit) and only add characters that are missing. The video has at most ${MAX_CHARACTERS} recurring characters in total; everyone else is an extra (figuran): describe them inside the scene's action, never name them in "characters" and NEVER add them to "wardrobe" — the Wardrobe array is only for the recurring characters.`,
     '5a. Wear the default outfit from the character card ONLY in scenes where the character does the same main activity as the story (a trail runner on a run). When a scene puts the character in another activity or role (the same runner teaching a class, at a wedding, sleeping, in the office, in the rain), the wardrobe entry MUST be source "custom" with the outfit that fits that scene, written with colours (e.g. light blue long-sleeve button-up shirt, dark trousers, black leather shoes). For an unchanged scene use source "reference" and copy the card outfit word for word.',
-    '5b. Never describe clothes in "action" or "story". Action says what the person does and where they look; the outfit belongs in "wardrobe" only, so there is exactly one place that decides clothing.', 
+    '5b. Never describe clothes in "action" or "story". Action says what the person does and where they look; the outfit belongs in "wardrobe" only, so there is exactly one place that decides clothing.',
+    '5c. Frame for the face: when one recurring character carries the scene, use a medium, medium-close or close shot so their body fills at least a quarter of the frame height — a wide group composition shrinks the face until it stops looking like anyone.', 
     '6. No READABLE text in the image: signs, posters, book covers, documents and screens may appear but their text is blurred, out of focus or cut off. Small UI shapes (chat bubbles, keyboard, app icons) are allowed as long as no letter is legible. Vary shot sizes, angles and camera moves across scenes so the video never feels repetitive.',
     'Write "world", "identity", "outfit", "setting", "action", "wardrobe", "framing", "avoid" and "motion" in English.'
   ].join('\n')

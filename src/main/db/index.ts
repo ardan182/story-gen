@@ -210,6 +210,11 @@ const MIGRATIONS: string[] = [
   // Mode cerita (Narasi/Dialog/Motion) dipilih dari sidebar Dashboard; proyek lama = narasi.
   `
   ALTER TABLE projects ADD COLUMN story_mode TEXT NOT NULL DEFAULT 'narasi';
+  `,
+  // Potret close-up untuk mengunci wajah: di lembar badan penuh wajah hanya ~60 px, terlalu kecil
+  // untuk dijadikan acuan. Proyek lama tetap jalan tanpa potret.
+  `
+  ALTER TABLE characters ADD COLUMN portrait_asset_id TEXT;
   `
 ]
 

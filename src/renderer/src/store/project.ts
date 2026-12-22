@@ -171,6 +171,7 @@ export const useProject = create<ProjectState>((set, get) => {
         name: init?.name.trim() || 'Pemeran baru',
         description: init?.description.trim() ?? '',
         sheetAssetId: null,
+        portraitAssetId: null,
         sort: get().characters.length
       }
       set({ characters: [...get().characters, c] })

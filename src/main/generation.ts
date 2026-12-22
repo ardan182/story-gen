@@ -20,6 +20,7 @@ import {
   insertAsset,
   insertJob,
   patchClip,
+  setCharacterPortrait,
   setCharacterSheet,
   touchProject,
   unfinishedJobs,
@@ -167,6 +168,19 @@ function sheetPrompt(project: Project, c: Character): string {
   ].join('\n\n')
 }
 
+/**
+ * A separate head-and-shoulders portrait. On a full-body sheet the face is only ~60 px wide, far too
+ * little for the image model to lock a likeness, so this gives it a face at ~10x that size.
+ */
+function portraitPrompt(project: Project, c: Character): string {
+  const style = getStyle(project.styleId)
+  return [
+    style.prompt,
+    `Head-and-shoulders portrait of ${c.name}: ${c.description}. The character is ${style.characterHint}.`,
+    'Close-up of the face filling most of the frame, looking at the camera, neutral pleasant expression, plain light neutral background, even lighting (this overrides any background instruction above). The face must be sharp and clearly identifiable: every feature — face shape, eyes, nose, mouth, eyebrows, hairline, skin tone — readable.'
+  ].join('\n\n')
+}
+
 // ---------- waiting for character sheets ----------
 
 async function waitForSheets(characterIds: string[], signal: AbortSignal): Promise<void> {
@@ -187,13 +201,19 @@ async function referenceSheets(chars: Character[], signal: AbortSignal): Promise
   const refs: canvas.CanvasRef[] = []
   for (const c of chars) {
     const fresh = getCharacter(c.id)
-    const sheet = getAsset(fresh.sheetAssetId)
-    if (!sheet) continue
-    const bytes = readFileSync(assetAbsPath(sheet.projectId, sheet.localPath))
-    refs.push({
-      name: fresh.name,
-      dataUrl: `data:${mimeFromPath(sheet.localPath)};base64,${bytes.toString('base64')}`
-    })
+    // The portrait goes first: it is the tight face reference and the model weights earlier images more.
+    for (const [id, label] of [
+      [fresh.portraitAssetId, `${fresh.name} (face close-up)`],
+      [fresh.sheetAssetId, `${fresh.name} (full body and outfit)`]
+    ] as const) {
+      const asset = getAsset(id)
+      if (!asset) continue
+      const bytes = readFileSync(assetAbsPath(asset.projectId, asset.localPath))
+      refs.push({
+        name: label,
+        dataUrl: `data:${mimeFromPath(asset.localPath)};base64,${bytes.toString('base64')}`
+      })
+    }
   }
   return refs
 }
@@ -268,10 +288,24 @@ export function generateCharacterSheet(characterId: string): Job {
     const prompt = sheetPrompt(project, getCharacter(characterId))
     ctx.progress(0.12, 'Menggambar lembar karakter')
     const result = await canvas.canvasImage(prompt, '16:9', [], ctx.signal)
-    ctx.progress(0.9, 'Menyimpan lembar karakter')
+    ctx.progress(0.75, 'Menyimpan lembar karakter')
     const asset = await saveCanvasImage(project.id, result, prompt, { characterId })
     setCharacterSheet(characterId, asset.id)
     emit.character({ characterId, patch: { sheetAssetId: asset.id } })
+
+    // The portrait is what actually locks the face in scenes; the sheet alone is too small. A failure
+    // here must not lose the sheet that already succeeded.
+    ctx.progress(0.85, 'Menggambar potret wajah')
+    try {
+      const pPrompt = portraitPrompt(project, getCharacter(characterId))
+      const pResult = await canvas.canvasImage(pPrompt, '1:1', [], ctx.signal)
+      const portrait = await saveCanvasImage(project.id, pResult, pPrompt, { characterId })
+      setCharacterPortrait(characterId, portrait.id)
+      emit.character({ characterId, patch: { portraitAssetId: portrait.id } })
+    } catch (e) {
+      if (ctx.signal.aborted) throw e
+      ctx.progress(0.95, 'Potret wajah gagal dibuat, lembar karakter tetap dipakai')
+    }
     touchProject(project.id)
     return asset.id
   })

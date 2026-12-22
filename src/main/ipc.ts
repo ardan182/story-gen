@@ -68,6 +68,7 @@ import {
   removeProject,
   renameFolder,
   saveSnapshot,
+  setCharacterPortrait,
   setCharacterSheet,
   setProjectFolder,
   updateAssetMeta
@@ -248,6 +249,10 @@ export function registerIpc(): void {
     setCharacterSheet(c.id, asset.id)
     emit.asset(asset)
     emit.character({ characterId: c.id, patch: { sheetAssetId: asset.id } })
+    // An uploaded picture is often a single face shot: use it as the portrait too, so the face has a
+    // close-up reference until a proper one is generated.
+    setCharacterPortrait(c.id, asset.id)
+    emit.character({ characterId: c.id, patch: { portraitAssetId: asset.id } })
     return asset
   })
 

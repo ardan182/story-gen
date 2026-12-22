@@ -19,6 +19,8 @@ export interface VisualStyle {
    * How characters look, shape only: species/build/face/limbs and the rendering of the figure.
    * NEVER mention clothing, poses or gaze here — clothes and poses come from the character card and the
    * scene, otherwise the style fights the reference sheet (a running story in jeans).
+   * De-grade TEXTURE and lighting, never the likeness: when a reference sheet is supplied the face must
+   * still be recognisable (same eyes, nose, mouth, hairline), only rendered in the style's resolution.
    */
   characterHint: string
 }
@@ -170,7 +172,7 @@ export const VISUAL_STYLES: VisualStyle[] = [
     swatch: '#7C8F5A',
     ink: '#1F1D1A',
     prompt:
-      'Screenshot from Grand Theft Auto: San Andreas on PlayStation 2 (Rockstar, 2004): PS2-era 3D graphics, 640x480 internal resolution upscaled, blurry low-resolution hand-painted textures stretched over very few polygons, no anti-aliasing, hard polygon edges and jagged silhouettes, dithered colour banding, JPEG compression artifacts, flat vertex lighting with NO dynamic shadows (only a dark blob shadow under the feet), slightly smoggy warm haze, third-person game camera slightly above eye level. Rebuild the place named in the scene in that same PS2 game-engine look (walls, furniture, doors and props stay exactly as the scene describes, only their rendering style changes). Characters are Indonesian / Southeast Asian NPCs with painted-on faces smeared from a low-res face texture, boxy torsos, chunky fused-finger hands, in whatever pose and action the scene describes. Must look exactly like an old PS2 game screenshot, not a clean modern render: no smooth shading, no depth of field, no cinematic lighting. ' +
+      'Screenshot from Grand Theft Auto: San Andreas on PlayStation 2 (Rockstar, 2004): PS2-era 3D graphics, 640x480 internal resolution upscaled, low-resolution hand-painted textures stretched over very few polygons, no anti-aliasing, hard polygon edges and jagged silhouettes, dithered colour banding, slight JPEG compression artifacts, flat vertex lighting with NO dynamic shadows (only a dark blob shadow under the feet), slightly smoggy warm haze, third-person game camera slightly above eye level. Rebuild the place named in the scene in that same PS2 game-engine look (walls, furniture, doors and props stay exactly as the scene describes, only their rendering style changes). Characters are Indonesian / Southeast Asian NPCs with boxy torsos, chunky fused-finger hands, in whatever pose and action the scene describes. IMPORTANT: the style lowers texture resolution and lighting realism, never the identity. When a reference image of the character is given, the face must stay the same person — same face shape, eyes, nose, mouth, eyebrows, hairline and skin tone as the reference, only drawn with PS2-era texture resolution. A blurry unrecognisable face is a failure. Must look exactly like an old PS2 game screenshot, not a clean modern render: no smooth shading, no depth of field, no cinematic lighting. ' +
       NO_TEXT,
     environment:
       'Outdoor flavour for open-air scenes only: smoggy orange-brown Los Santos haze, pale yellow sky, palm trees, low stucco houses, concrete sidewalks, wooden utility poles, chain-link fences, boxy 1990s parked cars.',
