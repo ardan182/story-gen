@@ -102,10 +102,11 @@ function MotionPreview({ image, clip }: { image: Asset; clip: Clip }) {
 }
 
 function ClipPanel({ clip, index, total }: { clip: Clip; index: number; total: number }) {
-  const { project, clips, characters, assets, jobs, updateClip, removeClip, moveClip, addClip, select, flush } = useProject()
+  const { project, clips, characters, assets, jobs, updateClip, removeClip, moveClip, addClip, select, flush, load } = useProject()
   const { toast } = useApp()
   const audio = useAudio()
   const [editPrompt, setEditPrompt] = useState(false)
+  const [planning, setPlanning] = useState(false)
   if (!project) return null
 
   const image = clip.imageAssetId ? assets[clip.imageAssetId] : null
@@ -130,6 +131,21 @@ function ClipPanel({ clip, index, total }: { clip: Clip; index: number; total: n
       await fn()
     } catch (e) {
       toast('error', errorText(e))
+    }
+  }
+
+  // A clip without a visual prompt cannot be drawn; plan the storyboard first.
+  const planVisuals = async (): Promise<void> => {
+    if (!project) return
+    setPlanning(true)
+    try {
+      await flush()
+      load(await window.api.story.visuals(project.id, 'missing'))
+      toast('success', 'Visual adegan sudah disusun.')
+    } catch (e) {
+      toast('error', errorText(e))
+    } finally {
+      setPlanning(false)
     }
   }
 
@@ -191,9 +207,21 @@ function ClipPanel({ clip, index, total }: { clip: Clip; index: number; total: n
           )}
           {!image && !isRunning(imageJob) && (
             <div className="absolute inset-x-0 bottom-6 flex justify-center">
-              <Button variant="accent" icon={<Sparkles className="size-4" />} onClick={() => void run(() => window.api.generate.clipImage(clip.id))}>
-                Generate gambar
-              </Button>
+              {clip.visualPrompt.trim() ? (
+                <Button variant="accent" icon={<Sparkles className="size-4" />} onClick={() => void run(() => window.api.generate.clipImage(clip.id))}>
+                  Generate gambar
+                </Button>
+              ) : (
+                <Button
+                  variant="accent"
+                  icon={<Sparkles className="size-4" />}
+                  title="Prompt visual klip ini belum ada. Susun dulu supaya gambar sesuai naskah."
+                  loading={planning}
+                  onClick={() => void planVisuals()}
+                >
+                  Buat visual dulu
+                </Button>
+              )}
             </div>
           )}
           {versions.length > 1 && (
@@ -450,10 +478,13 @@ export function StoryboardStep() {
   const stats = useMemo(() => {
     const imgs = clips.filter((c) => c.imageAssetId).length
     const voices = clips.filter((c) => c.audioAssetId).length
-    const needImg = clips.filter((c) => !c.imageAssetId && !isRunning(jobFor(jobs, 'image', { clipId: c.id }))).length
+    const pending = clips.filter((c) => !c.imageAssetId && !isRunning(jobFor(jobs, 'image', { clipId: c.id })))
+    // A clip without a visual prompt cannot be drawn yet: the picture would ignore the script.
+    const unplanned = pending.filter((c) => !c.visualPrompt.trim()).length
+    const needImg = pending.length - unplanned
     const videoRunning = clips.filter((c) => isRunning(jobFor(jobs, 'video', { clipId: c.id }))).length
     const needVideo = clips.filter((c) => !c.videoAssetId && !isRunning(jobFor(jobs, 'video', { clipId: c.id })))
-    return { imgs, voices, needImg, videoRunning, needVideo, total: clips.reduce((n, c) => n + c.durationMs, 0) }
+    return { imgs, voices, needImg, unplanned, videoRunning, needVideo, total: clips.reduce((n, c) => n + c.durationMs, 0) }
   }, [clips, jobs])
 
   if (!project) return null
@@ -557,14 +588,26 @@ export function StoryboardStep() {
                 ? `Perbarui suara narasi (${narration.stale})`
                 : 'Rekam ulang suara narasi'}
         </Button>
-        <Button
-          className="border-[1.5px] border-ink font-semibold"
-          icon={<ImageIcon className="size-[17px]" />}
-          disabled={!stats.needImg}
-          onClick={() => void bulk(() => window.api.generate.missingImages(project.id))}
-        >
-          Generate {stats.needImg} gambar
-        </Button>
+        {stats.unplanned > 0 ? (
+          <Button
+            className="border-[1.5px] border-ink font-semibold"
+            icon={<Sparkles className="size-[17px]" />}
+            loading={planning}
+            title="Gambar dibuat dari prompt visual. Susun promptnya dulu supaya sesuai naskah, karakter dan tempat."
+            onClick={() => void planVisuals()}
+          >
+            Buat visual dulu ({stats.unplanned})
+          </Button>
+        ) : (
+          <Button
+            className="border-[1.5px] border-ink font-semibold"
+            icon={<ImageIcon className="size-[17px]" />}
+            disabled={!stats.needImg}
+            onClick={() => void bulk(() => window.api.generate.missingImages(project.id))}
+          >
+            Generate {stats.needImg} gambar
+          </Button>
+        )}
         {readyForVideo && (
           <Button
             variant="primary"

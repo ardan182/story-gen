@@ -33,6 +33,12 @@ import { sleep } from './services/http'
 
 const VIDEO_UNAVAILABLE = 'Video AI belum tersedia. Sumber video berikutnya (Nexa/Muse/Flow) belum disambungkan.'
 
+/** Shown when an image is requested before the visual plan exists; the prompt would be empty. */
+function NO_VISUAL_PLAN(count?: number): string {
+  const who = count && count > 1 ? `${count} adegan` : 'Adegan ini'
+  return `${who} belum punya prompt visual. Klik "Buat visual" dulu supaya gambar sesuai naskah, karakter dan tempatnya.`
+}
+
 function extFromMime(mimeType: string, fallback: string): string {
   if (/png/i.test(mimeType)) return '.png'
   if (/jpe?g/i.test(mimeType)) return '.jpg'
@@ -230,6 +236,8 @@ export function generateClipImage(clipId: string): Job {
   return runJob(job, 'canvas', async (ctx) => {
     ctx.progress(0.04, 'Menyiapkan prompt')
     const fresh = getClip(clipId)
+    // A picture drawn from an empty prompt is a random picture: the prompt comes from the visual plan.
+    if (!fresh.visualPrompt.trim()) throw new Error(NO_VISUAL_PLAN())
     const project = getProject(fresh.projectId)
     const chars = charactersOf(project.id).filter((c) => fresh.characterIds.includes(c.id))
     const refs = await referenceSheets(chars, ctx.signal)
@@ -329,6 +337,10 @@ export function generateClipTts(clipId: string): Job {
 export function generateMissingImages(projectId: string): Job[] {
   const jobs: Job[] = []
   const clips = clipsOf(projectId)
+  // Refuse the whole batch instead of drawing placeholder pictures: without a visual plan the prompt is
+  // empty and the image would ignore the story, the cast and the place.
+  const unplanned = clips.filter((c) => !c.visualPrompt.trim()).length
+  if (unplanned) throw new Error(NO_VISUAL_PLAN(unplanned))
   const needed = new Set(clips.filter((c) => !c.imageAssetId).flatMap((c) => c.characterIds))
   for (const c of charactersOf(projectId)) {
     if (needed.has(c.id) && !c.sheetAssetId) jobs.push(generateCharacterSheet(c.id))
