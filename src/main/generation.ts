@@ -57,10 +57,6 @@ function saveFile(projectId: string, folder: string, ext: string, bytes: Buffer)
 
 // ---------- prompts ----------
 
-function characterLine(c: Character): string {
-  return `${c.name}: ${c.description}`
-}
-
 /** Splits the storyboard's "Avoid:" line off the scene, so it can be phrased as a clear instruction. */
 function splitAvoid(visual: string): { scene: string; avoid: string } {
   const lines = visual.split('\n')
@@ -89,22 +85,58 @@ function isOutdoor(scene: string): boolean {
  * characters are, then the art style. Clothing follows the scene's Wardrobe line when it has one, so a
  * character can change out of the outfit on their reference sheet (no spacesuit indoors).
  */
+const CUSTOM_RE = /^\s*(.+?)\s*-\s*custom outfit[^:]*:\s*(.+?)\s*$/i
+
+/** Character description without the "Default outfit:" sentence — identity only. */
+function cardIdentity(description: string): string {
+  return (description ?? '').replace(/\s*Default outfit:[\s\S]*$/i, '').replace(/\s+/g, ' ').trim().replace(/\.$/, '')
+}
+
+/** The "Default outfit: ..." text of a character card. */
+function cardOutfit(description: string): string {
+  const m = /Default outfit:\s*([\s\S]+)$/i.exec(description ?? '')
+  return (m?.[1] ?? '').trim()
+}
+
+function trimDot(s: string): string {
+  return s.trim().replace(/[.;,]+$/, '')
+}
+
+/** Clothing the scene overrides for one character, read from the Wardrobe line. Empty = default outfit. */
+function customOutfits(visual: string): Map<string, string> {
+  const out = new Map<string, string>()
+  // The Wardrobe line is one line; other lines (Framing, Avoid) follow it, so stop at the line end.
+  const m = /^[ \t]*wardrobe[ \t]*:[ \t]*(.+)$/im.exec(visual)
+  if (!m) return out
+  for (const part of m[1].split(/;\s*/)) {
+    const c = CUSTOM_RE.exec(part.trim())
+    if (c) out.set(c[1].trim().toLowerCase(), c[2].trim())
+  }
+  return out
+}
+
 function clipPrompt(project: Project, clip: Clip, chars: Character[], refNames: string[], limit: number): string {
   const style = getStyle(project.styleId)
   const { scene, avoid } = splitAvoid(clip.visualPrompt)
-  const wardrobe = /^\s*wardrobe\s*:/im.test(scene)
+  const custom = customOutfits(clip.visualPrompt)
   const parts = [`Scene:\n${scene}`]
-  if (chars.length)
+  // The lock is identity only. Clothes are decided here, per character, and stated as ONE order —
+  // a "if the Wardrobe says so" conditional is not something an image model executes reliably.
+  const castLines = chars.map((c) => {
+    const wear = custom.get(c.name.trim().toLowerCase())
+    const identity = cardIdentity(c.description)
+    const who = identity ? `${c.name} (${identity})` : `${c.name} (body, face, hair and skin exactly as described${refNames.length ? ' and as on their reference sheet' : ''})`
+    return wear
+      ? `${who}: DO NOT copy the clothes from their reference sheet or card. In this scene ${c.name} wears ${trimDot(wear)}.`
+      : `${who}: wears the outfit from their reference sheet or card — ${trimDot(cardOutfit(c.description)) || 'the same clothes as in their reference sheet'}. Same colours, same garments, no prints, no logos, no extra accessories.`
+  })
+  if (castLines.length)
     parts.push(
-      `Recurring characters in this scene. Keep each one's body, face, hair, skin AND clothing exactly as described${refNames.length ? ' and as on their reference sheet' : ''}: same colours, same garment shapes, no prints, no logos, no extra accessories. The same outfit in every scene of this video.` +
-        (wardrobe
-          ? ' Exception: only a character whose Wardrobe line says "custom outfit" changes clothes for this scene, and then exactly as that line says.'
-          : ' None of them changes clothes in this scene.') +
-        `\n${chars.map(characterLine).join('\n')}`
+      `Recurring characters in this scene. Their body, face, hair and skin never change; clothing follows each character's instruction below.\n${castLines.join('\n')}`
     )
   if (refNames.length)
     parts.push(
-      `Reference images are character sheets, in this order: ${refNames.join(', ')}. They are the authority on identity, proportions, colours AND clothes: copy each character's outfit from their sheet. ` +
+      `Reference images are character sheets, in this order: ${refNames.join(', ')}. They are the authority for face, body, hair and skin${custom.size ? ' ONLY — the clothes in this scene are the ones named above, not the ones on the sheets' : ' AND clothes (copy each outfit from its sheet)'}. ` +
         'Do not copy the sheet layout, poses, neutral stance or plain background.'
     )
   parts.push(`Art style: ${style.prompt}`)
@@ -117,7 +149,7 @@ function clipPrompt(project: Project, clip: Clip, chars: Character[], refNames: 
   const full = parts.join('\n\n')
   if (full.length <= limit) return full
   // Keep the scene first, so trimming only loses style detail.
-  return [scene, chars.map(characterLine).join('; '), avoid && `Must not appear: ${avoid}.`, style.prompt].filter(Boolean).join('\n\n')
+  return [scene, castLines.join('; '), avoid && `Must not appear: ${avoid}.`, style.prompt].filter(Boolean).join('\n\n')
 }
 
 function sheetPrompt(project: Project, c: Character): string {
