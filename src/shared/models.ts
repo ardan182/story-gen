@@ -125,15 +125,39 @@ export const LANGUAGES: { code: string; label: string; english: string }[] = [
   { code: 'ar', label: 'العربية', english: 'Arabic' }
 ]
 
-export const DURATIONS: { sec: number; label: string }[] = [
+export interface DurationOption {
+  sec: number
+  label: string
+  /** Listed but not pickable yet (shown muted in the Dashboard dropdown). */
+  soon?: boolean
+}
+
+export const DURATIONS: DurationOption[] = [
   { sec: 30, label: '30 detik' },
   { sec: 60, label: '1 menit' },
+  { sec: 90, label: '1.5 menit' },
+  { sec: 120, label: '2 menit' },
   { sec: 180, label: '3 menit' },
   { sec: 300, label: '5 menit' },
-  { sec: 600, label: '10 menit' }
+  { sec: 420, label: '7 menit' },
+  { sec: 600, label: '10 menit' },
+  { sec: 1200, label: '20 menit', soon: true }
 ]
 
-/** Roughly one clip every ~5.5 seconds of narration. */
+/** How many recurring characters a video may have; everyone else is an extra. */
+export const MAX_CHARACTERS = 5
+
+/**
+ * Target seconds per scene. Scenes are 5 to 10 seconds long (12 to 20 spoken words); 7 is the middle the
+ * script and the storyboard both aim at, so one image covers one scene without wasting frames.
+ */
+export const SCENE_SECONDS = 7
+
+/** Bounds the script writer is held to, in milliseconds of estimated narration. */
+export const SCENE_MIN_MS = 5000
+export const SCENE_MAX_MS = 10000
+
+/** Roughly one clip every SCENE_SECONDS of narration (at least 3 clips, at most 120). */
 export function clipCountFor(durationSec: number): number {
-  return Math.max(3, Math.min(120, Math.round(durationSec / 5.5)))
+  return Math.max(3, Math.min(120, Math.round(durationSec / SCENE_SECONDS)))
 }

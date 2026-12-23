@@ -18,6 +18,7 @@ import type {
   ProjectSnapshot,
   ProjectSummary
 } from '@shared/types'
+import { MAX_CHARACTERS } from '@shared/models'
 import { visualSourceOf } from '@shared/script'
 import { getDb } from './db'
 import { assetUrl, projectDir, projectsRoot } from './paths'
@@ -553,8 +554,8 @@ export interface SceneVisual {
  * Stores a visual plan for some scenes. Characters are matched by name: known ones keep their look and
  * sheet, new ones are added. Each updated scene remembers the story it was planned from.
  */
-/** How many recurring characters a video may have; everyone else is an extra. */
-export const MAX_CHARACTERS = 3
+/** How many recurring characters a video may have; everyone else is an extra (set in shared/models). */
+export { MAX_CHARACTERS }
 
 /**
  * Stores the cast the script names, before any visual plan exists. Names already in the project are

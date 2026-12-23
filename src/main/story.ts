@@ -1,5 +1,5 @@
 import { CAMERA_PRESETS, MOTION_STRENGTHS, TRANSITIONS } from '@shared/motion'
-import { LANGUAGES, clipCountFor } from '@shared/models'
+import { LANGUAGES, SCENE_MAX_MS, SCENE_SECONDS, clipCountFor } from '@shared/models'
 import { estimateNarrationMs, needsVisual } from '@shared/script'
 import { getStyle } from '@shared/styles'
 import type { CameraPresetId, Clip, MotionStrength, MusicPrompt, ProjectBundle, TransitionId } from '@shared/types'
@@ -36,8 +36,7 @@ const SCRIPT_SCHEMA = {
     title: { type: 'string', description: 'Short catchy video title in the target language, max 60 characters.' },
     characters: {
       type: 'array',
-      description:
-        'The recurring cast of the whole video, main character first, at most three. Everyone else is an extra and must not be listed here. Empty for a video with no people.',
+      description: `The recurring cast of the whole video, main character first, at most ${MAX_CHARACTERS}. Only the people the story really needs. Everyone else is an extra and must not be listed here. Empty for a video with no people.`,
       items: {
         type: 'object',
         additionalProperties: false,
@@ -70,8 +69,7 @@ const SCRIPT_SCHEMA = {
           },
           narration: {
             type: 'string',
-            description:
-              'Voice-over for this scene in the target language, 10 to 18 spoken words, natural spoken rhythm. May contain one or two English vocal tags in angle brackets.'
+            description: `Voice-over for this scene in the target language, 12 to 20 spoken words (about 5 to 8 seconds spoken aloud), natural spoken rhythm. Never more than 24 words, that is 10 seconds. May contain one or two English vocal tags in angle brackets.`
           }
         },
         required: ['title', 'story', 'narration']
@@ -98,6 +96,7 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
     'You are a scriptwriter for faceless YouTube storytelling and explainer videos.',
     'You turn an idea into a sequence of short scenes. Each scene has one line of voice-over.',
     'The first scene is a strong hook. The story has a clear beginning, rising tension and a satisfying ending. The last scene can invite viewers to subscribe.',
+    `Every scene is one short line, 12 to 20 spoken words (about ${SCENE_SECONDS} seconds of speech, never over 24 words = 10 seconds). Write more scenes instead of a longer line: one image is drawn for each scene, so a scene that runs long wastes a picture.`,
     'Keep facts accurate for history and science topics, and always call each character by the same name.',
     `The cast is small: at most ${MAX_CHARACTERS} people carry the story, and only they go in "characters" (main character first). Everyone else is an extra: someone the story mentions in passing, never named, never listed as a character.`,
     'Give every character an outfit that matches what they actually do in the story: sportswear with colours for a running story, office clothes for an office story. Always name garment types and colours, never bare words like casual, shirt or shorts.', 
@@ -109,7 +108,7 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
   const prompt = [
     `Idea / synopsis:\n${project.synopsis}`,
     `Target video length: about ${project.durationSec} seconds.`,
-    `Write exactly ${count} scenes.`,
+    `Write exactly ${count} scenes, about ${Math.round(project.durationSec / count)} seconds of speech each (12 to 20 words).`,
     known.length
       ? `Characters that already exist in this project — keep them, same name and same identity:\n${known
           .map((c) => `- ${c.name}: ${c.description}`)
@@ -123,6 +122,30 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
   const plan = await generateJson<ScriptPlan>({ system, prompt, schema: SCRIPT_SCHEMA, name: 'script' })
   const scenes = (plan.scenes ?? []).filter((c) => str(c.narration) || str(c.story))
   if (!scenes.length) throw new Error('Model tidak menghasilkan adegan. Coba lagi atau pilih model lain di Pengaturan.')
+
+  // One scene is one image, so a scene that runs past SCENE_MAX_MS wastes a picture and makes the video
+  // uneven. Shorten only the lines that overshoot, once, then keep whatever comes back.
+  const long = scenes
+    .map((c, i) => ({ i, ms: estimateNarrationMs(str(c.narration)) }))
+    .filter((s) => s.ms > SCENE_MAX_MS)
+  if (long.length) {
+    const fix = [
+      prompt,
+      'CORRECTIONS. These scenes are too long to speak in 10 seconds. Rewrite ONLY these scenes with the same plot, each narration 12 to 20 spoken words (never over 24), then return the FULL script again (all scenes, same order, unchanged elsewhere):',
+      ...long.map((s) => `- Scene ${s.i + 1} (about ${Math.round(s.ms / 1000)} s): ${str(scenes[s.i].narration).slice(0, 200)}`)
+    ].join('\n\n')
+    const second = await generateJson<ScriptPlan>({ system, prompt: fix, schema: SCRIPT_SCHEMA, name: 'script' }).catch(() => null)
+    const fresh = (second?.scenes ?? []).filter((c) => str(c.narration) || str(c.story))
+    if (fresh.length === scenes.length) {
+      for (const s of long) {
+        const next = fresh[s.i]
+        if (!next) continue
+        if (str(next.title)) scenes[s.i].title = next.title
+        if (str(next.story)) scenes[s.i].story = next.story
+        if (str(next.narration)) scenes[s.i].narration = next.narration
+      }
+    }
+  }
 
   const cast = (plan.characters ?? [])
     .filter((c) => str(c.name))

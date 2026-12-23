@@ -240,7 +240,12 @@ export function Home() {
                 label="Durasi"
                 value={durationSec}
                 onChange={setDurationSec}
-                options={DURATIONS.map((d) => ({ value: d.sec, label: d.label }))}
+                options={DURATIONS.map((d) => ({
+                  value: d.sec,
+                  label: d.label,
+                  disabled: d.soon,
+                  note: d.soon ? 'segera hadir' : undefined
+                }))}
               />
               <Select
                 variant="pill"

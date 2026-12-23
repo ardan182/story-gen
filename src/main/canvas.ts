@@ -98,6 +98,9 @@ export function startCanvasBridge(): void {
   server = new WebSocketServer({
     host: '127.0.0.1',
     port: BRIDGE_PORT,
+    // Reference images travel through the bridge as base64. Up to five characters send a portrait and a
+    // sheet each, so the 16 MB default was not enough (references are downscaled in generation.ts too).
+    maxPayload: 64 * 1024 * 1024,
     verifyClient: (info, done) => {
       if (!originAllowed(info.origin)) {
         done(false, 403, 'Origin bukan ekstensi Chrome')

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { nativeImage } from 'electron'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, extname } from 'node:path'
 import { estimateWordTimings } from '@shared/captions'
@@ -33,6 +34,9 @@ import * as gemini from './services/gemini'
 import { sleep } from './services/http'
 
 const VIDEO_UNAVAILABLE = 'Video AI belum tersedia. Sumber video berikutnya (Nexa/Muse/Flow) belum disambungkan.'
+
+/** Longest side of a reference sent to Canvas; keeps ten references well inside the bridge limit. */
+const REF_MAX_PX = 1024
 
 /** Shown when an image is requested before the visual plan exists; the prompt would be empty. */
 function NO_VISUAL_PLAN(count?: number): string {
@@ -164,7 +168,7 @@ function sheetPrompt(project: Project, c: Character): string {
   return [
     style.prompt,
     `Character reference sheet for "${c.name}": ${c.description}. The character is ${style.characterHint}.`,
-    'Show the SAME character three times side by side: front view, three-quarter view and side view, full body, neutral standing pose, evenly spaced, on a plain light neutral background (this overrides any background instruction above). Consistent proportions, costume and colors in all three views.'
+    'Show the SAME character SIX times in one image, arranged as two rows of three evenly spaced figures: top row front view, front three-quarter view, side view (all full body); bottom row back three-quarter view, back view (full body), and a closer waist-up three-quarter view for the face. Neutral standing pose, arms relaxed, the five full-body views the same height. Plain light neutral background, no labels, no text (this overrides any background instruction above). Identical proportions, face, hairstyle, costume and colours in all six views — the same single person seen from six sides.'
   ].join('\n\n')
 }
 
@@ -192,6 +196,21 @@ async function waitForSheets(characterIds: string[], signal: AbortSignal): Promi
   }
 }
 
+/**
+ * Keeps every reference small enough that five characters (portrait + sheet each = ten images) still
+ * fit one bridge message, and so the model is not fed ten full-resolution pictures. A sheet is read by
+ * the model, not printed: 1024 px on the long side is plenty. Anything already small passes through.
+ */
+function shrinkRef(dataUrl: string, asset: Asset): string {
+  const ok = (w?: number | null, h?: number | null): boolean => !w || !h || Math.max(w, h) <= REF_MAX_PX
+  if (ok(asset.width, asset.height)) return dataUrl
+  const img = nativeImage.createFromDataURL(dataUrl)
+  if (img.isEmpty()) return dataUrl
+  const { width, height } = img.getSize()
+  const scale = REF_MAX_PX / Math.max(width, height)
+  return img.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'good' }).toDataURL()
+}
+
 /** Reads the saved character sheets as data URLs, which the extension hands to Canvas Gemini. */
 async function referenceSheets(chars: Character[], signal: AbortSignal): Promise<canvas.CanvasRef[]> {
   await waitForSheets(
@@ -211,7 +230,7 @@ async function referenceSheets(chars: Character[], signal: AbortSignal): Promise
       const bytes = readFileSync(assetAbsPath(asset.projectId, asset.localPath))
       refs.push({
         name: label,
-        dataUrl: `data:${mimeFromPath(asset.localPath)};base64,${bytes.toString('base64')}`
+        dataUrl: shrinkRef(`data:${mimeFromPath(asset.localPath)};base64,${bytes.toString('base64')}`, asset)
       })
     }
   }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowRight, ArrowUp, Bot, MoreHorizontal, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
-import { DURATIONS, llmName } from '@shared/models'
+import { DURATIONS, MAX_CHARACTERS, llmName } from '@shared/models'
 import { estimateNarrationMs, needsVisual, wordCount } from '@shared/script'
 import { VOICE_TAGS } from '@shared/speech'
 import type { Clip, LlmProvider } from '@shared/types'
@@ -258,7 +258,7 @@ export function ScriptStep() {
                   {c.name}
                 </span>
               ))}
-              <span className="text-muted">Maksimal 3 pemeran berulang — orang lain jadi figuran tanpa nama.</span>
+              <span className="text-muted">Maksimal {MAX_CHARACTERS} pemeran berulang — orang lain jadi figuran tanpa nama.</span>
             </div>
           )}
 

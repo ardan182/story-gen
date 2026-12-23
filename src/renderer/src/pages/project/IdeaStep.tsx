@@ -194,8 +194,16 @@ export function IdeaStep() {
               <span className="text-sm font-semibold">Durasi video</span>
               <div className="flex flex-wrap gap-2">
                 {DURATIONS.map((d) => (
-                  <Chip key={d.sec} on={project.durationSec === d.sec} onClick={() => updateProject({ durationSec: d.sec })} className="h-10 px-4">
+                  <Chip
+                    key={d.sec}
+                    on={project.durationSec === d.sec}
+                    disabled={d.soon}
+                    title={d.soon ? 'Segera hadir' : undefined}
+                    onClick={() => !d.soon && updateProject({ durationSec: d.sec })}
+                    className="h-10 px-4 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
                     {d.label}
+                    {d.soon && <span className="ml-1 text-[11px] font-normal opacity-80">(segera hadir)</span>}
                   </Chip>
                 ))}
               </div>
