@@ -1,10 +1,30 @@
 import { useState, type ReactNode } from 'react'
 import { AlertCircle, ArrowLeft, Check, CheckCircle2, Loader2, Pencil, Save, SlidersHorizontal } from 'lucide-react'
 import type { Step } from '@shared/types'
-import { Button, IconButton, Kbd, cx } from '../../components/ui'
+import { Badge, Button, IconButton, Kbd, cx } from '../../components/ui'
 import { relativeTime } from '../../lib/format'
+import { useCanvasStatus } from '../../lib/useCanvas'
 import { useApp } from '../../store/app'
 import { useProject } from '../../store/project'
+
+function CanvasBadge() {
+  const canvas = useCanvasStatus()
+  const hint = canvas.connected
+    ? `Ekstensi v${canvas.extensionVersion ?? '?'}: Canvas Gemini tersambung`
+    : 'Ekstensi Mesin Video Gen belum tersambung ke tab Canvas Gemini. Buka Pengaturan untuk petunjuk.'
+  return (
+    <span title={hint}>
+      {canvas.connected ? (
+        <Badge tone="ok">
+          <Check className="size-3" strokeWidth={3} />
+          Connected
+        </Badge>
+      ) : (
+        <Badge tone="bad">Not connected</Badge>
+      )}
+    </span>
+  )
+}
 
 const STEPS: { n: Step; label: string }[] = [
   { n: 1, label: 'Ide cerita' },
@@ -137,6 +157,7 @@ export function ProjectHeader({ doneSteps, right }: { doneSteps: Step[]; right?:
       </nav>
 
       <div className="flex items-center justify-end gap-2.5">
+        <CanvasBadge />
         <Button icon={<Save className="size-[17px]" />} onClick={() => void save()}>
           Simpan
           <Kbd>Ctrl S</Kbd>

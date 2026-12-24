@@ -1,17 +1,51 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bot, Play, Sparkles, Square } from 'lucide-react'
+import { ArrowRight, Bot, Check, Play, Sparkles, Square } from 'lucide-react'
 import { DURATIONS, LANGUAGES, clipCountFor, llmName } from '@shared/models'
 import { getStyle } from '@shared/styles'
-import type { KeyStatus, LlmProvider, TtsProvider, VoiceOption } from '@shared/types'
+import { wordCount } from '@shared/script'
+import type { Clip, KeyStatus, LlmProvider, TtsProvider, VoiceOption } from '@shared/types'
 import { Select } from '../../components/Select'
 import { StylePicker } from '../../components/StylePicker'
-import { Button, Chip, Field, Segmented, confirmDialog, cx } from '../../components/ui'
-import { errorText } from '../../lib/format'
+import { Badge, Button, Chip, Field, Segmented, confirmDialog, cx } from '../../components/ui'
+import { errorText, mmss } from '../../lib/format'
 import { geminiPreview } from '../../lib/voicePreviews'
 import { TTS_NAMES, ttsReadiness, usableTts } from '../../lib/keys'
 import { useApp } from '../../store/app'
 import { useProject } from '../../store/project'
-import { ModelSection } from './ModelSection'
+
+/** Read-only look at the narration that was just written; edits belong to the Naskah step. */
+function ScriptPreview({ clips, onOpen }: { clips: Clip[]; onOpen: () => void }) {
+  const words = clips.reduce((n, c) => n + wordCount(c.narration), 0)
+  const total = clips.reduce((n, c) => n + c.durationMs, 0)
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-line-2 bg-surface p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-semibold">Naskah siap</span>
+        <Badge tone="ok">
+          <Check className="size-3" strokeWidth={3} />
+          {clips.length} adegan
+        </Badge>
+        <span className="text-[13px] text-muted">
+          {words} kata · ± {mmss(total)}
+        </span>
+        <div className="flex-1" />
+        <Button size="sm" variant="secondary" icon={<ArrowRight className="size-4" />} onClick={onOpen}>
+          Rapikan
+        </Button>
+      </div>
+      <ol className="scroll-thin flex max-h-[260px] flex-col gap-1.5 overflow-y-auto pr-1">
+        {clips.map((c, i) => (
+          <li key={c.id} className="flex gap-2.5 text-[13px] leading-relaxed">
+            <span className="w-5 shrink-0 text-right font-mono text-[12px] text-muted">{i + 1}</span>
+            <span className="min-w-0 flex-1 text-ink-2">{c.narration.trim() || c.title}</span>
+            <span className="shrink-0 font-mono text-[11.5px] text-muted">{mmss(c.durationMs)}</span>
+          </li>
+        ))}
+      </ol>
+      <span className="text-[12.5px] text-muted">Isi adegan diubah di langkah Naskah.</span>
+    </div>
+  )
+}
 
 /** One sample plays at a time, from the list rows or the button beside the picker. */
 function usePreviewPlayer(): { playing: string | null; toggle: (id: string, url: string) => void } {
@@ -284,7 +318,7 @@ export function IdeaStep() {
               )}
             </div>
 
-            <ModelSection clipCount={clipCount} />
+            {clips.length > 0 && <ScriptPreview clips={clips} onOpen={() => updateProject({ step: 2 })} />}
           </div>
 
           <aside className="flex flex-col gap-3.5 self-start rounded-[18px] border border-line bg-surface p-5">
