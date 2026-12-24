@@ -33,12 +33,24 @@ function ScriptPreview({ clips, onOpen }: { clips: Clip[]; onOpen: () => void })
           Rapikan
         </Button>
       </div>
-      <ol className="scroll-thin flex max-h-[260px] flex-col gap-1.5 overflow-y-auto pr-1">
+      <ol className="scroll-thin flex max-h-[340px] flex-col gap-2.5 overflow-y-auto pr-1">
         {clips.map((c, i) => (
-          <li key={c.id} className="flex gap-2.5 text-[13px] leading-relaxed">
-            <span className="w-5 shrink-0 text-right font-mono text-[12px] text-muted">{i + 1}</span>
-            <span className="min-w-0 flex-1 text-ink-2">{c.narration.trim() || c.title}</span>
-            <span className="shrink-0 font-mono text-[11.5px] text-muted">{mmss(c.durationMs)}</span>
+          <li key={c.id} className="flex flex-col gap-0.5 border-b border-dashed border-line pb-2.5 last:border-0 last:pb-0">
+            <div className="flex items-baseline gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">Adegan</span>
+              <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-ink">{c.title.trim() || `Adegan ${i + 1}`}</span>
+              <span className="shrink-0 font-mono text-[11.5px] text-muted">{mmss(c.durationMs)}</span>
+            </div>
+            {c.story.trim() && (
+              <div className="flex gap-2 text-[12.5px] leading-relaxed">
+                <span className="w-[54px] shrink-0 pt-px text-[11px] font-semibold uppercase tracking-wide text-muted">Alur</span>
+                <span className="min-w-0 flex-1 text-ink-2">{c.story.trim()}</span>
+              </div>
+            )}
+            <div className="flex gap-2 text-[12.5px] leading-relaxed">
+              <span className="w-[54px] shrink-0 pt-px text-[11px] font-semibold uppercase tracking-wide text-muted">Narasi</span>
+              <span className="min-w-0 flex-1 text-ink">{c.narration.trim() || '—'}</span>
+            </div>
           </li>
         ))}
       </ol>
