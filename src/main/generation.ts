@@ -462,6 +462,25 @@ export function generateCharacterSheet(characterId: string): Job {
   })
 }
 
+/**
+ * Every character's sheet in one go. "missing" only draws the ones without a sheet; "all" redraws
+ * everything except sheets the user uploaded themselves (meta.imported), so a redrawn sheet never
+ * replaces a picture they brought.
+ */
+export function generateCharacterSheets(projectId: string, mode: 'missing' | 'all'): Job[] {
+  const jobs: Job[] = []
+  for (const c of charactersOf(projectId)) {
+    if (mode === 'missing') {
+      if (!c.sheetAssetId) jobs.push(generateCharacterSheet(c.id))
+      continue
+    }
+    const sheet = getAsset(c.sheetAssetId)
+    if (sheet?.meta.imported === true) continue
+    jobs.push(generateCharacterSheet(c.id))
+  }
+  return jobs
+}
+
 export function generateClipVideo(_clipId: string): Job {
   throw new Error(VIDEO_UNAVAILABLE)
 }

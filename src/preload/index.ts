@@ -42,6 +42,7 @@ const api: StudioApi = {
     thumbnail: call('generate:thumbnail'),
     clipTts: call('generate:clipTts'),
     characterSheet: call('generate:characterSheet'),
+    characterSheets: call('generate:characterSheets'),
     missingImages: call('generate:missingImages'),
     missingVideos: call('generate:missingVideos'),
     missingTts: call('generate:missingTts'),

@@ -19,6 +19,7 @@ import type {
 import { startExport } from './exporter'
 import {
   generateCharacterSheet,
+  generateCharacterSheets,
   generateThumbnail,
   generateClipImage,
   generateClipTts,
@@ -134,6 +135,7 @@ export function registerIpc(): void {
   handle('generate:clipVideo', (clipId: string) => generateClipVideo(clipId))
   handle('generate:clipTts', (clipId: string) => generateClipTts(clipId))
   handle('generate:characterSheet', (characterId: string) => generateCharacterSheet(characterId))
+  handle('generate:characterSheets', (projectId: string, mode: 'missing' | 'all') => generateCharacterSheets(projectId, mode === 'all' ? 'all' : 'missing'))
   handle('generate:thumbnail', (projectId: string) => generateThumbnail(projectId))
   handle('generate:missingImages', (projectId: string) => generateMissingImages(projectId))
   handle('generate:missingVideos', (projectId: string) => generateMissingVideos(projectId))
@@ -250,7 +252,9 @@ export function registerIpc(): void {
       prompt: basename(src),
       localPath: rel,
       width: size.width,
-      height: size.height
+      height: size.height,
+      // Tandai unggahan sendiri: "Buat ulang semua" tidak boleh menimpa gambar milik user.
+      meta: { imported: true }
     })
     setCharacterSheet(c.id, asset.id)
     emit.asset(asset)

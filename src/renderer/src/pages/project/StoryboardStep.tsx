@@ -749,8 +749,10 @@ export function StoryboardStep() {
     const needImg = pending.length - unplanned
     const videoRunning = clips.filter((c) => isRunning(jobFor(jobs, 'video', { clipId: c.id }))).length
     const needVideo = clips.filter((c) => !c.videoAssetId && !isRunning(jobFor(jobs, 'video', { clipId: c.id })))
-    return { imgs, voices, needImg, unplanned, videoRunning, needVideo, total: clips.reduce((n, c) => n + c.durationMs, 0) }
-  }, [clips, jobs])
+    const sheetsRunning = characters.filter((c) => isRunning(jobFor(jobs, 'sheet', { characterId: c.id }))).length
+    const withoutSheet = characters.filter((c) => !c.sheetAssetId).length
+    return { imgs, voices, needImg, unplanned, videoRunning, needVideo, sheetsRunning, withoutSheet, total: clips.reduce((n, c) => n + c.durationMs, 0) }
+  }, [clips, jobs, characters])
 
   if (!project) return null
   const selIndex = Math.max(0, clips.findIndex((c) => c.id === selectedClipId))
@@ -776,6 +778,10 @@ export function StoryboardStep() {
   const makeVideos = async (): Promise<void> => {
     // The source is not connected yet, so surface its message right away instead of a pointless confirm.
     await bulk(() => window.api.generate.missingVideos(project!.id))
+  }
+
+  const generateSheets = async (mode: 'missing' | 'all' = 'missing'): Promise<void> => {
+    await bulk(() => window.api.generate.characterSheets(project!.id, mode))
   }
 
   // Scenes added or rewritten in the script since the last visual plan.
@@ -811,6 +817,44 @@ export function StoryboardStep() {
     <div className="grid h-full grid-rows-[64px_minmax(0,1fr)_80px]">
       <div className="flex items-center gap-2 border-b border-line bg-paper px-6">
         <span className="mr-1 text-[13px] font-semibold text-ink-2">Pemeran</span>
+        {characters.length > 0 && (
+          <>
+            {stats.withoutSheet > 0 && (
+              <Button
+                variant="accent"
+                size="sm"
+                icon={<Sparkles className="size-[17px]" />}
+                loading={stats.sheetsRunning > 0}
+                disabled={stats.sheetsRunning > 0}
+                title={stats.sheetsRunning > 0 ? `Membuat ${stats.sheetsRunning} lembar karakter…` : `Generate semua lembar karakter (${stats.withoutSheet} belum ada lembar)`}
+                onClick={() => void generateSheets()}
+              >
+                Generate semua lembar ({stats.withoutSheet})
+              </Button>
+            )}
+            {stats.withoutSheet === 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<RefreshCw className="size-[17px]" />}
+                loading={stats.sheetsRunning > 0}
+                disabled={stats.sheetsRunning > 0}
+                title="Buat ulang semua lembar karakter"
+                onClick={async () => {
+                  const ok = await confirmDialog({
+                    title: 'Buat ulang semua lembar karakter?',
+                    body: 'Semua lembar karakter akan digambar ulang di Canvas. Yang Anda unggah sendiri tidak akan diubah.',
+                    confirm: 'Buat ulang semua'
+                  })
+                  if (!ok) return
+                  await generateSheets('all')
+                }}
+              >
+                Buat ulang semua
+              </Button>
+            )}
+          </>
+        )}
         <div className="scroll-thin flex min-w-0 gap-2 overflow-x-auto py-1">
           {characters.map((c) => {
             const sheet = c.sheetAssetId ? assets[c.sheetAssetId] : null

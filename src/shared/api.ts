@@ -68,6 +68,8 @@ export interface StudioApi {
     clipVideo(clipId: string): Promise<Job>
     clipTts(clipId: string): Promise<Job>
     characterSheet(characterId: string): Promise<Job>
+    /** Sheets for every character: "missing" only the ones without one, "all" also redraws (uploaded sheets are kept). */
+    characterSheets(projectId: string, mode: 'missing' | 'all'): Promise<Job[]>
     missingImages(projectId: string): Promise<Job[]>
     /** An AI video for every clip that has an image but no video yet. */
     missingVideos(projectId: string): Promise<Job[]>
