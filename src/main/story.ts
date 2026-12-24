@@ -2,7 +2,7 @@ import { CAMERA_PRESETS, MOTION_STRENGTHS, TRANSITIONS } from '@shared/motion'
 import { LANGUAGES, SCENE_MAX_MS, SCENE_SECONDS, clipCountFor } from '@shared/models'
 import { estimateNarrationMs, needsVisual } from '@shared/script'
 import { getStyle } from '@shared/styles'
-import type { CameraPresetId, Clip, MotionStrength, MusicPrompt, ProjectBundle, TransitionId } from '@shared/types'
+import type { CameraPresetId, Clip, MotionStrength, MusicPrompt, ProjectBundle, ThumbnailIdea, ThumbnailKind, TransitionId } from '@shared/types'
 import {
   MAX_CHARACTERS,
   applyScriptCharacters,
@@ -561,4 +561,47 @@ export async function generateMusicPrompt(projectId: string): Promise<MusicPromp
   }
   if (!out.style && !out.description) throw new Error('Model tidak menghasilkan prompt musik. Coba lagi.')
   return out
+}
+
+/** The headline options for a cover, suggested from the video script. */
+export async function generateThumbnailIdea(projectId: string, kind: ThumbnailKind): Promise<ThumbnailIdea> {
+  const b = getBundle(projectId)
+  const p = b.project
+  const k = (kind && ['tokoh','adegan','wajah','banding','misteri','lingkar','angka','poster'].includes(kind) ? kind : p.thumbnail.kind) as ThumbnailKind
+  const storyText = (p.synopsis.trim() || b.clips.map((c) => c.story || c.narration).join(' '))
+  if (!storyText.trim()) throw new Error('Tulis ide cerita atau susun naskahnya dulu.')
+
+  const sideRule = p.aspectRatio === '9:16' ? 'In 9:16, "side" "left" puts the words in the top part and "right" in the bottom part.' : ''
+  const kindWord: Record<string, string> = {
+    tokoh: 'a single character, large, on a plain white background',
+    adegan: 'the most dramatic moment of the story as one full scene',
+    wajah: 'an extreme close-up of a shocked or frightened face',
+    banding: 'two panels (before / after, then / now) side by side',
+    misteri: 'a dark, mysterious scene with a figure in silhouette',
+    lingkar: 'one full scene with one detail circled by a thick red circle',
+    angka: 'one huge number from the story, with the person or thing it is about',
+    poster: 'a cinematic movie poster of the story'
+  }
+  const printed = p.thumbnail.text.split('\n').map((s) => s.trim()).filter(Boolean)
+  const printedLine = printed.length ? 'The words in the image must be: ' + printed.map((w) => '"' + w.replace(/[\\u0000-\\u001F]/g, '') + '"').join(', ') : ''
+  const system2 = [
+    'You design YouTube cover pictures for faceless storytelling channels that make people curious.',
+    `This cover is ${kindWord[k]}.${sideRule}`,
+    `The video is a ${storyText.slice(0, 400)}`,
+    'Write the suggested headlines in the target language, uppercase, 2 to 4 words each, one short line or two short lines with a line break. Write the subject in English, because it is used as a picture prompt.'
+  ].join('\n')
+  const prompt2 = [
+    `Video title: ${p.title || '(untitled)'}`,
+    `Idea: ${storyText.slice(0, 1200)}`,
+    b.characters.length ? `Recurring characters: ${b.characters.map((c) => c.name).join(', ')}` : '',
+    `Scenes:\n${b.clips.map((c, i) => `${i + 1}. ${(c.story || c.narration).replace(/\s+/g, ' ')}`.slice(0, 200)).join('\n').slice(0, 9000)}`,
+    printedLine
+  ].filter(Boolean).join('\n\n')
+  const idea = await generateJson<{ texts: string[]; subject?: string; side?: string }>({ system: system2, prompt: prompt2, schema: { type: 'object', additionalProperties: false, properties: { texts: { type: 'array', items: { type: 'string' } }, subject: { type: 'string' }, side: { type: 'string', enum: ['left','right'] } }, required: ['texts','subject','side'] }, name: 'thumbnail' })
+  if (!idea?.texts?.length) throw new Error('Model tidak menghasilkan ide thumbnail. Coba lagi.')
+  return {
+    options: [...new Set(idea.texts.map((x) => x.trim().toUpperCase()).filter(Boolean))].slice(0, 3),
+    subject: (idea.subject || storyText.slice(0, 400)).trim(),
+    side: idea.side === 'right' ? 'right' : 'left'
+  }
 }

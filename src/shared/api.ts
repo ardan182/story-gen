@@ -5,6 +5,8 @@ import type {
   CharacterPatchEvent,
   ClipPatchEvent,
   ProjectPatchEvent,
+  ThumbnailIdea,
+  ThumbnailKind,
   WhisperStatus,
   WordTiming,
   ContentAccount,
@@ -56,6 +58,8 @@ export interface StudioApi {
     visuals(projectId: string, mode: 'missing' | 'all'): Promise<ProjectBundle>
     /** A background-music prompt that fits the finished script, for use in Suno or another music AI. */
     musicPrompt(projectId: string): Promise<MusicPrompt>
+    /** Headline options for the cover of this kind, suggested from the story. */
+    thumbnailIdea(projectId: string, kind: ThumbnailKind): Promise<ThumbnailIdea>
   }
   generate: {
     clipImage(clipId: string): Promise<Job>

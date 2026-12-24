@@ -109,6 +109,13 @@ export interface Thumbnail {
 
 export const DEFAULT_THUMBNAIL: Thumbnail = { kind: 'adegan', text: '', subject: '', side: 'left' }
 
+/** Up to three headline options the model suggests for a cover, plus the picture it describes. */
+export interface ThumbnailIdea {
+  options: string[]
+  subject: string
+  side: 'left' | 'right'
+}
+
 export interface Project {
   id: string
   title: string

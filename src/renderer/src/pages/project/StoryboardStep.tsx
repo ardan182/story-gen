@@ -117,6 +117,8 @@ const THUMB_KINDS: { id: ThumbnailKind; label: string }[] = [
 function ThumbPanel() {
   const { project, clips, assets, jobs, updateProject, flush } = useProject()
   const { toast } = useApp()
+  const [ideas, setIdeas] = useState<string[] | null>(null)
+  const [ideaBusy, setIdeaBusy] = useState(false)
   if (!project) return null
   const t = project.thumbnail
   const image = project.thumbnailAssetId ? assets[project.thumbnailAssetId] : null
@@ -129,6 +131,20 @@ function ThumbPanel() {
   const set = (patch: Partial<Thumbnail>): void => updateProject({ thumbnail: { ...t, ...patch } })
   const needText = t.kind !== 'tokoh' && !t.text.trim()
   const clipPics = clips.filter((c) => c.imageAssetId)
+
+  const aiIdea = async (): Promise<void> => {
+    setIdeaBusy(true)
+    try {
+      await flush()
+      const r = await window.api.story.thumbnailIdea(project.id, t.kind)
+      setIdeas(r.options)
+      if (r.subject.trim()) set({ subject: r.subject })
+    } catch (e) {
+      toast('error', errorText(e))
+    } finally {
+      setIdeaBusy(false)
+    }
+  }
 
   const run = async (fn: () => Promise<unknown>): Promise<void> => {
     try {
@@ -220,7 +236,35 @@ function ThumbPanel() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">Teks headline</span>
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold">Teks headline</span>
+            <div className="flex-1" />
+            {t.kind !== 'tokoh' && (
+              <Button size="sm" variant="secondary" icon={<Sparkles className="size-3.5" />} loading={ideaBusy} onClick={() => void aiIdea()}>
+                Ide dari AI
+              </Button>
+            )}
+          </div>
+          {ideas && ideas.length > 0 && (
+            <div className="flex flex-col gap-1 rounded-xl border border-line-2 bg-paper p-1.5">
+              {ideas.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => {
+                    set({ text: s })
+                    setIdeas(null)
+                  }}
+                  className="rounded-lg px-2.5 py-1.5 text-left text-[12.5px] font-semibold uppercase leading-snug hover:bg-surface"
+                >
+                  {s.replace(/\n/g, ' / ')}
+                </button>
+              ))}
+              <button type="button" onClick={() => setIdeas(null)} className="px-2.5 py-1 text-left text-[11.5px] text-muted hover:text-ink">
+                Tutup
+              </button>
+            </div>
+          )}
           <AutoTextarea
             minRows={2}
             value={t.text}

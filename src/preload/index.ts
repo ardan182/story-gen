@@ -33,7 +33,8 @@ const api: StudioApi = {
   story: {
     script: call('story:script'),
     visuals: call('story:visuals'),
-    musicPrompt: call('story:musicPrompt')
+    musicPrompt: call('story:musicPrompt'),
+    thumbnailIdea: call('story:thumbnailIdea')
   },
   generate: {
     clipImage: call('generate:clipImage'),

@@ -11,6 +11,7 @@ import type {
   ModelSource,
   NewProjectInput,
   ProjectSnapshot,
+  ThumbnailKind,
   TtsProvider,
   VoiceOption,
   WordTiming
@@ -82,7 +83,7 @@ import { probeDurationMs, probeSize } from './services/audio'
 import * as eleven from './services/elevenlabs'
 import * as gemini from './services/gemini'
 import * as llm from './services/llm'
-import { generateScript, generateVisuals, generateMusicPrompt } from './story'
+import { generateScript, generateVisuals, generateMusicPrompt, generateThumbnailIdea } from './story'
 
 /** Batas ukuran gambar lembar karakter yang diunggah (dikirim ke Canvas sebagai data URL). */
 const MAX_SHEET_BYTES = 6 * 1024 * 1024
@@ -126,6 +127,7 @@ export function registerIpc(): void {
 
   handle('story:script', (projectId: string) => generateScript(projectId))
   handle('story:musicPrompt', (projectId: string) => generateMusicPrompt(projectId))
+  handle('story:thumbnailIdea', (projectId: string, kind: ThumbnailKind) => generateThumbnailIdea(projectId, kind))
   handle('story:visuals', (projectId: string, mode: 'missing' | 'all') => generateVisuals(projectId, mode === 'all' ? 'all' : 'missing'))
 
   handle('generate:clipImage', (clipId: string) => generateClipImage(clipId))
