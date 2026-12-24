@@ -13,7 +13,7 @@ export function StylePicker({ value, onChange }: { value: string; onChange: (id:
   return (
     <div className="flex flex-col gap-3">
       <Segmented value={cat} onChange={setCat} options={STYLE_CATEGORIES.map((c) => ({ id: c.id, label: c.label }))} size="sm" className="self-start" />
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-4 gap-2.5">
         {list.map((s) => {
           const on = s.id === value
           return (
@@ -27,24 +27,24 @@ export function StylePicker({ value, onChange }: { value: string; onChange: (id:
                 on ? 'border-2 border-accent shadow-ink-md' : 'border border-line hover:border-line-3'
               )}
             >
-              <span className="relative block aspect-video w-full overflow-hidden border-b border-line bg-sand">
+              <span className="relative block aspect-[4/3] w-full overflow-hidden border-b border-line bg-sand">
                 <StyleSwatch
                   styleId={s.id}
                   className="size-full transition-transform duration-500 ease-out group-hover:scale-[1.06]"
-                  iconSize={30}
+                  iconSize={24}
                 />
-                <span className="absolute left-2 top-2 rounded-full bg-ink/75 px-2 py-0.5 text-[11px] font-semibold text-paper">
+                <span className="absolute left-1.5 top-1.5 rounded-full bg-ink/75 px-1.5 py-0.5 text-[10px] font-semibold text-paper">
                   {CATEGORY_LABEL[s.category]}
                 </span>
                 {on && (
-                  <span className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full border-[1.5px] border-ink bg-accent text-white">
-                    <Check className="size-3.5" strokeWidth={3} />
+                  <span className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full border-[1.5px] border-ink bg-accent text-white">
+                    <Check className="size-3" strokeWidth={3} />
                   </span>
                 )}
               </span>
-              <span className="flex flex-col gap-0.5 px-3 pb-2.5 pt-2">
-                <span className="text-sm font-semibold leading-tight">{s.name}</span>
-                <span className="text-xs leading-snug text-ink-2">{s.niche}</span>
+              <span className="flex flex-col gap-0.5 px-2 pb-2 pt-1.5">
+                <span className="line-clamp-2 text-[13px] font-semibold leading-tight">{s.name}</span>
+                <span className="line-clamp-2 text-[11px] leading-snug text-ink-2">{s.niche}</span>
               </span>
             </button>
           )

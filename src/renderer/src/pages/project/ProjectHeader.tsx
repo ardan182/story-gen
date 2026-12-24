@@ -2,26 +2,67 @@ import { useState, type ReactNode } from 'react'
 import { AlertCircle, ArrowLeft, Check, CheckCircle2, Loader2, Pencil, Save, SlidersHorizontal } from 'lucide-react'
 import type { Step } from '@shared/types'
 import { Badge, Button, IconButton, Kbd, cx } from '../../components/ui'
-import { relativeTime } from '../../lib/format'
+import { errorText, relativeTime } from '../../lib/format'
 import { useCanvasStatus } from '../../lib/useCanvas'
 import { useApp } from '../../store/app'
 import { useProject } from '../../store/project'
 
 function CanvasBadge() {
   const canvas = useCanvasStatus()
+  const { toast } = useApp()
+  const [busy, setBusy] = useState(false)
+
+  // Not connected: clicking asks the extension to open (or focus) the Canvas tab in Chrome.
+  const openCanvas = async (): Promise<void> => {
+    if (canvas.connected || busy) return
+    setBusy(true)
+    try {
+      await window.api.canvas.focusTab()
+      toast('success', 'Membuka tab Canvas Gemini di Chrome.')
+    } catch (e) {
+      toast('error', `${errorText(e)} Buka Pengaturan untuk cara menyambungkan ekstensi.`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const hint = canvas.connected
-    ? `Ekstensi v${canvas.extensionVersion ?? '?'}: Canvas Gemini tersambung`
-    : 'Ekstensi Mesin Video Gen belum tersambung ke tab Canvas Gemini. Buka Pengaturan untuk petunjuk.'
+    ? `Ekstensi v${canvas.extensionVersion ?? '?'} · Canvas Gemini tersambung. Gambar dibuat di tab Chrome kamu.`
+    : 'Ekstensi Mesin Video Gen belum tersambung. Klik untuk membuka tab Canvas Gemini di Chrome.'
+
   return (
-    <span title={hint}>
-      {canvas.connected ? (
-        <Badge tone="ok">
-          <Check className="size-3" strokeWidth={3} />
-          Connected
-        </Badge>
-      ) : (
-        <Badge tone="bad">Not connected</Badge>
-      )}
+    <span className="group relative inline-flex">
+      <span
+        role={canvas.connected ? undefined : 'button'}
+        tabIndex={canvas.connected ? undefined : 0}
+        onClick={() => void openCanvas()}
+        onKeyDown={(e) => {
+          if (!canvas.connected && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault()
+            void openCanvas()
+          }
+        }}
+        className={cx('inline-flex', !canvas.connected && 'cursor-pointer')}
+      >
+        {canvas.connected ? (
+          <Badge tone="ok">
+            <Check className="size-3" strokeWidth={3} />
+            Connected
+          </Badge>
+        ) : (
+          <Badge tone="bad">{busy ? 'Membuka…' : 'Not connected'}</Badge>
+        )}
+      </span>
+      {/* Hover card: the native title is slow and cannot be styled, so this shows the same hint. */}
+      <span
+        role="tooltip"
+        className={cx(
+          'pointer-events-none absolute right-0 top-full z-50 mt-2 w-[300px] rounded-xl border border-line-2 bg-ink px-3 py-2 text-[12px] leading-snug text-paper opacity-0 shadow-lg transition-opacity duration-150',
+          'group-hover:opacity-100'
+        )}
+      >
+        {hint}
+      </span>
     </span>
   )
 }
