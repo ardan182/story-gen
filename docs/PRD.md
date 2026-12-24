@@ -4,9 +4,14 @@ Dokumen ini adalah **sumber kebenaran tunggal** untuk status produk: apa yang su
 sedang dikerjakan, apa yang belum, dan keputusan yang mengikat. Dibaca oleh manusia dan AI agent
 (Dadang/Hermes, opencode, Claude Code) sebelum menyentuh kode, supaya konteks tidak hilang antar sesi.
 
-- Versi dokumen: 1.1 · 18 Desember 2026
+- Versi dokumen: 1.2 · 25 Desember 2026
 - Versi aplikasi saat ini: 1.0.0 (belum naik setelah rename)
-- App Canvas Gemini: v4.0.0 (`https://share.gemini.google/BVwtQWKD7CDc`)
+- App Canvas Gemini: **v6.0.0** (`https://share.gemini.google/L6RntsdmOCGH`) — mengirim lembar karakter sebagai
+  `inlineData`; file sumber `C:\Users\ardan\Downloads\bq-canvas-v6.html` (`version: '6.0.0'`, `refs: true`).
+  Link lama `BVwtQWKD7CDc` (v4.0.0) **jangan dipakai**.
+- Extension "Mesin Video Gen": **v0.7.1**, `SHARE_URL = https://share.gemini.google/L6RntsdmOCGH`
+- Skema DB: `user_version` **14** (proyek uji 20 buah)
+- Commit terakhir: `53ecbfa` (25 Des 2026 00:58)
 - Nama produk: **PABRIK CERITA** (`Pabrik Cerita`)
 - Repo: `https://github.com/ardan182/story-gen.git` (branch `main`)
 - Folder kerja: `D:\_ARDAN\_project\story generate`
@@ -59,23 +64,30 @@ dengan satu proyek tersimpan, satu timeline, dan hasil ekspor yang konsisten den
 |---|---|---|
 | Naskah (Ide → Naskah) | ✅ jalan | default lewat Canvas Gemini (`canvasStory`), cadangan LLM Gemini/OpenRouter/Groq/endpoint custom |
 | Rencana visual + storyboard | ✅ jalan | prompt gambar/video per adegan, karakter, wardrobe |
-| Gambar (klip + lembar karakter) | ✅ jalan | Canvas Gemini lewat Chrome; tanpa kunci API, antrean satu per satu; skema JSON dikirim di prompt |
-| Tampilan Ide & Storyboard | ✅ selesai | dua kartu besar sumber gambar (Canvas Gemini + status Connected di kiri bawah), tanpa pilih model dan tanpa angka kredit |
+| Gambar (klip + lembar karakter) | ✅ jalan | Canvas Gemini lewat Chrome; tanpa kunci API, antrean satu per satu; skema JSON dikirim di prompt; **lembar karakter terkirim sebagai referensi `inlineData` (app Canvas v6)** |
+| Tampilan Ide & Storyboard | ✅ selesai | kartu Canvas/Video AI di tab Ide **dibuang** (24 Des); diganti kartu **Naskah read-only** (ADEGAN/ALUR/NARASI per adegan); status Canvas jadi **badge Connected/Not connected di header** sebelum Simpan |
 | Lembar karakter dari file sendiri | ✅ selesai | tiap pemeran (1, 2, dst.) bisa **generate** lewat Canvas atau **unggah** PNG/JPG/WebP maks 6 MB; hasilnya `provider: local`, `kind: image`, mengisi `sheet_asset_id` |
 | Pemeran lahir dari naskah | ✅ selesai | `SCRIPT_SCHEMA.characters` (nama, identity, outfit); pemeran disimpan sebelum storyboard, muncul di langkah Naskah |
-| Batas 3 pemeran berulang | ✅ selesai | `MAX_CHARACTERS = 3` di `repo.ts`; sisanya **figuran** (disebut dalam aksi adegan, tanpa nama, tanpa lembar) |
+| Lembar karakter 6 tampak + potret | ✅ selesai | `sheetPrompt` 2 baris × 3 tampak; `portraitPrompt` 1:1 close-up (`characters.portrait_asset_id`); referensi dikirim berurutan potret lalu lembar |
+| Pakaian ikut adegan | ✅ selesai | identitas (wajah/rambut/kulit) dikunci lembar; baju dari baris `Wardrobe` adegan (`custom outfit` menang); gaya tanpa baju/pose |
+| Durasi & panjang adegan | ✅ selesai | `DURATIONS` 30d·1·1.5·2·3·5·7·10 mnt + 20 mnt `soon`; `SCENE_SECONDS = 7` (12–20 kata), koreksi sekali >10 dtk, `clipCountFor` cap 120 |
+| Gaya visual | 17 gaya | grid 4 kolom di tab Ide; NPC Game punya gambar contoh `assets/styles/npcgame.webp` (640×358) |
+| Thumbnail (sampul YouTube) | ✅ selesai | kartu THUMB pertama di grid + panel kanan; `thumbnail_json` + `thumbnail_asset_id`; 8 jenis; headline dicetak di gambar; tombol **Ide dari AI**; Unggah / Pakai gambar klip |
+| Tombol generate semua lembar | ✅ selesai | `generate:characterSheets(projectId, 'missing' \| 'all')`; unggahan sendiri (`meta.imported`) tidak ditimpa |
+| Grid storyboard | ✅ selesai | 9:16 → 8 kolom (`gap-2.5`), 16:9 → 4 kolom (`gap-3`), panel kanan 540 px |
+| Batas 5 pemeran berulang | ✅ selesai | `MAX_CHARACTERS = 5` di `shared/models.ts`; sisanya **figuran** (disebut dalam aksi adegan, tanpa nama, tanpa lembar) |
 | Pemeran yatim dibersihkan | ✅ selesai | saat naskah disusun ulang: pemeran tanpa lembar yang tidak disebut naskah baru dihapus; yang punya lembar dipertahankan |
 | Kotak "Cari proyek" di beranda | ␡ dihapus 19 Des 2026 | atas keputusan Ardan; filter chip status (`Semua/Draf/Dalam proses/Diekspor`) tetap. Kembalikan bila proyek banyak (cuma di `Home.tsx`) |
 | Tagline logo | ✅ selesai | "by Bang Tutorial" → **"pabrik video AI"** (19 Des 2026) |
 | Video AI | ⛔ belum tersedia | tombol tetap ada, pesan "belum tersedia"; Nexa/Muse/Flow belum disambungkan (Fase C) |
-| Narasi (TTS) | ✅ jalan | Gemini TTS (`gemini-3.8-flash-tts`) terbukti; ElevenLabs atau file unggahan sebagai opsi |
+| Narasi (TTS) | ⚠️ jalan, **ada PR terbuka** | Gemini TTS (`gemini-3.8-flash-tts`) terbukti; ElevenLabs atau file unggahan sebagai opsi. 25 Des: Ardan bilang "belum beres sih narasi juga" — **detail belum disebut** (lihat §3.18) |
 | Caption (Whisper) | ✅ jalan | whisper.cpp lokal (`timedBy: whisper-dtw`), 44/44 klip ber-audio di dua proyek uji |
 | Editor + timeline | ✅ jalan | split, transisi, gerak kamera, overlay, musik |
 | Ekspor MP4 | ✅ terbukti | `kenapa-hujan-itu-air.mp4` 58,37 dtk, h264 1080x1920 + AAC 48 kHz, 59,7 MB |
 | Tema terang/gelap | ✅ selesai | Pengaturan > Umum > Tampilan, tersimpan di localStorage |
 | Nama produk Pabrik Cerita | ✅ selesai | rename menyeluruh, migrasi folder data |
 | Extension "Mesin Video Gen" | ✅ tersambung | WS 47700 + `chrome.alarms` 0,5 menit + ping 20 dtk (pola sama dengan referensi), status di Pengaturan |
-| Canvas Gemini sebagai backend | ✅ jalan | app Canvas v4.0.0 (log panggilan + status bar); `src/main/canvas.ts` |
+| Canvas Gemini sebagai backend | ✅ jalan | app Canvas **v6.0.0** (`L6RntsdmOCGH`), extension **0.7.1**; lembar karakter dikirim sebagai `inlineData`; WS `maxPayload` 64 MB |
 | Naskah dan visual lewat Canvas | ✅ selesai | switch `canvasStory` (default nyala) di Pengaturan > Gambar dan video |
 | ffmpeg-static | ✅ diperbaiki | biner rusak menyebabkan `spawn EFTYPE` di semua job narasi; unduh ulang lewat `node install.js` |
 | Jalur video tanpa API | ⛔ belum | Nexa/Muse/Flow belum diimplementasikan (satu-satunya fitur inti yang tersisa) |
@@ -135,9 +147,13 @@ App desktop ←→ (nanti) WebSocket lokal ←→ Extension Chrome MV3 ←→ fr
 Fakta teknis yang sudah terverifikasi (jangan diubah tanpa alasan kuat):
 
 - App Canvas di-host di Gemini, dibagikan sebagai link publik:
-  `https://share.gemini.google/BVwtQWKD7CDc` (mengarah ke `gemini.google.com/share/...`) — **app Canvas v4.0.0**,
-  menampilkan status bar + riwayat panggilan supaya permintaan dari ekstensi terlihat di tab Canvas.
-  Link lama `OUaPo8VACIyG` rusak (script tidak parse) — jangan dipakai.
+  **`https://share.gemini.google/L6RntsdmOCGH` — app Canvas v6.0.0**, menampilkan status bar + riwayat panggilan
+  supaya permintaan dari ekstensi terlihat di tab Canvas. File sumber (yang di-paste ke Canvas):
+  `C:\Users\ardan\Downloads\bq-canvas-v6.html`; penanda `version: '6.0.0'` dan `refs: true`.
+- Link lama `BVwtQWKD7CDc` (v4.0.0, membuang `refs`) **jangan dipakai**; `OUaPo8VACIyG` rusak (script tidak parse).
+- **v6 mengirim lembar karakter ke Gemini sebagai `inlineData`** (bagian `parts` = gambar referensi + teks
+  "Gambar referensi di atas adalah lembar karakter (…)"), jadi wajah tokoh mengikuti lembar. Extension 0.7.x
+  menolak panggilan yang membawa refs bila app yang terbuka bukan v6 (cek `refs === true` **atau** major ≥ 6).
 - Global yang diekspos app: **`window.bqCanvas`** dengan `image({prompt, aspect, refs})` dan
   `text({system, prompt, schema, maxTokens, model})`.
 - Kunci API **disuntikkan Canvas** ke baris literal `const apiKey = "";` yang harus jadi statement pertama
@@ -202,7 +218,7 @@ setelah tab Canvas terbuka.
 - **Pemeran sekarang dibuat di langkah Naskah**, bukan menunggu storyboard: `SCRIPT_SCHEMA` menambah
   `characters[]` (`name`, `identity`, `outfit`, wajib), `generateScript()` memanggil
   `applyScriptCharacters()` setelah `replaceScript()`. Langkah Naskah menampilkan baris "Pemeran (n)".
-- **Batas 3 pemeran berulang** (`MAX_CHARACTERS` di `src/main/repo.ts`, dipakai `story.ts`): prompt naskah
+- **Batas 5 pemeran berulang** (`MAX_CHARACTERS = 5` di `src/shared/models.ts`, di-re-export `repo.ts`): prompt naskah
   dan prompt visual sama-sama menyebut batas ini; hasil model dipotong di kode — untuk visual, nama baru
   diurutkan menurut berapa adegan yang memakainya, lalu dipotong sesuai sisa slot. Sisanya **figuran**.
 - **Pemeran yatim**: `replaceScript()` menerima `keepCharacterNames` dan menghapus pemeran yang tidak
@@ -328,6 +344,7 @@ Menu bar bersama menambah **Konten** (`CalendarClock`) di antara Proyek dan Peng
 - `LibraryVideo` dan `Library` (`types.ts`): tambahan `uploadedAt` (tanggal ditandai / dipublish, untuk label "Diupload 20 Des").
 - UI `Content.tsx`: pustaka dikemas sebagai grid dua bentuk (9:16 + 16:9) dengan tabel `marks` (`content_marks`) menyimpan tanda manual. Cover video dihasilkan ffmpeg ke `content-covers/` dan disajikan lewat `studio://content/*`; pemutaran lewat `studio://video/<base64 path>` dengan Range supaya bisa seek.
 - Point 1–6 selesai: (1) cari judul, (2) urutkan (terbaru/terlama/terbesar/durasi terlama), (3) ringkasan atas halaman (jumlah video / belum diupload / terjadwal), (4) chip "Cocok Shorts" / "Terlalu panjang untuk Shorts" / "Cocok video biasa", (5) label "Diupload {tanggal}", (6) hover preview video tanpa suara.
+- 20 Des: menu **Konten** diganti namanya jadi **Publish** dan tab pertamanya jadi **Video** (`a8dfb4e`); route tetap `content`. Badge **Belum diupload** ditambahkan sebagai pasangan badge hijau `Diupload` (`a8752af`).
 ### 3.14 Task tertunda tab Konten (belum dikerjakan, tunggu app siap)
 
 Dari brainstorming UX 20 Des 2026, point 7–14 sengaja ditunda:
@@ -365,7 +382,36 @@ dalam proyek tetap fullscreen tanpa sidebar; Pengaturan tetap memakai sidebar in
 - Catatan referensi: PLANET STORY punya 18 `STORY_CATEGORIES` dalam 3 grup (`Narasi` 6, `Dialog` 3,
   `Animasi` 9; satu — Drama Pendek — disembunyikan); di sana tema dipilih di modal buat proyek, bukan menu.
 
-## 4. Backlog berurutan (status per 18 Des 2026 malam)
+### 3.16 Tampilan storyboard & gaya visual (24 Des 2026)
+
+- **Grid storyboard** dirapikan: `9:16 → 8 kolom` (`gap-2.5`), `16:9 → 4 kolom` (`gap-3`). Panel kanan tetap `540 px`. Teks kartu diperkecil agar tidak pecah di 8 kolom (nomor/durasi `text-[11px]`, judul `text-[12.5px]`, badge `text-[10.5px]`, baris suara `text-[10.5px]`).
+- **Kartu THUMB** (sampul YouTube) muncul **pertama di grid**, sebelum klip 01 — tidak ada halaman terpisah, tidak ada modal. Badge `THUMB` kiri atas (klip pakai nomor), judul "Thumbnail", rasio sama dengan klip, badge status `Draf / Proses / Gagal / Siap`, progres overlay, placeholder "Belum ada gambar". Klik card → panel kanan berjadi `<ThumbnailPanel />`, klik klip → kembali ke `<ClipPanel />` (`!showThumb && c.id === sel?.id`).
+- **Panel Thumbnail** — jenis (8: adegan dramatis, wajah kaget, tanpa teks/satu tokoh, dulu vs sekarang, siluet misteri, lingkaran merah, angka besar, poster film), teks headline (satu baris = satu baris huruf; `kiri | kanan` untuk banding; disabled pada `tokoh`), "Yang ditampilkan" (kosong = sinopsis), sisi teks (Atas/Bawah pada 9:16, Kiri/Kanan pada 16:9), dan tiga aksi: **Buat thumbnail** (Canvas), **Unggah gambar**, **Pakai gambar klip** (menu daftar klip yang sudah punya gambar).
+- **"Ide dari AI" untuk thumbnail** (`story:thumbnailIdea` → `generateThumbnailIdea(projectId, kind)` di `story.ts`): `generateJson` dengan skema ketat `{texts: string[], subject, side}` mengembalikan maksimal 3 opsi headline uppercase dalam bahasa proyek + `subject` dalam Bahasa Inggris; panel menampilkan daftar opsi yang diklik → isi teks headline & subject, lalu tutup. Perlu sinopsis atau skrip, jika tidak ada: "Tulis ide cerita atau susun naskahnya dulu."
+- **`thumbnailPrompt`** di `generation.ts`: ganti klausa `NO_TEXT` gaya dengan "No other readable text, no watermark, no logo"; teks dieja huruf per huruf ("spelled exactly letter for letter"), baris terakhir kuning, teks besar tebal putih outline hitam di area yang dikosongkan komposisi.
+- DB: `projects.thumbnail_json` (`kind/text/subject/side`, dimiliki renderer) + `projects.thumbnail_asset_id` (dimiliki main, seperti `cover_asset_id`). Tidak ada `AssetKind` baru — gambar sampul adalah aset `kind:'image'` biasa dengan `clipId/characterId` null.
+
+### 3.17 Tombol generate semua lembar karakter (25 Des 2026)
+
+- Baris **Pemeran** di Storyboard mendapat tombol sebelum chip pemeran:
+  - `Generate semua lembar (N)` (accent) kalau ada `N` pemeran tanpa `sheetAssetId`;
+  - `Buat ulang semua` (secondary, `confirmDialog`) kalau semua sudah punya — dialog bilas: unggahan sendiri tidak ditimpa.
+  - Disabled + loading ("Membuat N lembar karakter…") saat ada job `sheet` yang berjalan. Sembunyikan kalau tidak ada pemeran.
+- Backend: `generateCharacterSheets(projectId, 'missing' | 'all')` di `generation.ts` memanggil `generateCharacterSheet` per pemeran (sudah dedupe via `activeJobFor`). Mode `all` melewati aset lembar yang `meta.imported === true`. Unggahan (`characters:setSheetFromFile`) menyimpan `meta: { imported: true }` agar redraw tidak menimpa milik Ardan.
+- Wiring: IPC `generate:characterSheets` + preload + `api.generate.characterSheets`.
+- **Peringatan**: setelah build yang menambah entri preload/IPC, **app harus ditutup total lalu dibuka lagi** — reload renderer masih melaporkan `window.api.generate.characterSheets is not a function`.
+
+### 3.18 Narasi (buka) — detail belum disebut
+
+25 Des: Ardan bilang *"belum beres sih narasi juga"*. Masih belum diketahui bagian mana (TTS / rekap ulang / durasi / Whisper). Diperlakukan sebagai open thread — **jangan diperbaiki sebelum detailnya disebut**. Jangan asumsi ini sama dengan masalah `spawn EFTYPE` lama.
+
+### 3.19 Catatan kecil (25 Des 2026)
+
+- `assets/styles/npcgame.webp` berasal dari screenshot GTA San Andreas yang Ardan kirim lewat chat, di-crop
+  dan di-resize ke 640×358 lalu disimpan sebagai webp. Isinya scene penuh (CJ + jalanan Los Santos), bukan
+  satu tokoh di latar polos seperti 16 preview lain — Ardan menerima itu.
+
+## 4. Backlog berurutan (status per 25 Des 2026)
 
 ### Fase A — Sambungkan extension ke aplikasi — ✅ SELESAI
 
@@ -384,7 +430,7 @@ Terbukti: app meminta gambar/naskah lewat extension tanpa membuka popup, hasil t
 - **Tambahan sesi ini:** naskah, rencana visual, dan prompt musik juga lewat Canvas (`canvasStory`, default nyala);
   JSON Schema dikirim di prompt + validasi `required` + retry sekali (`src/main/services/llm.ts`).
 
-### Fase C — Jalur video tanpa API (SATU-SATUNYA FITUR INTI YANG TERSISA)
+### Fase C — Jalur video tanpa API (fitur inti yang tersisa; Fase A/B sudah selesai)
 
 1. Pilih **Nexa (nexabot.id)** dulu — menutup video **dan** narasi alternatif; lebih sederhana dari Flow.
 2. Adapter form: mode (image-to-video / text-to-video), orientasi, resolusi, durasi, unggah gambar klip,
@@ -415,6 +461,7 @@ Terbukti: app meminta gambar/naskah lewat extension tanpa membuka popup, hasil t
 | Sebelumnya pakai API berbayar | Kualitas/kecepatan beda | Ukur dulu sebelum menghapus jalur lama (sudah: Canvas dulu) |
 | App Canvas hasil publish bisa rusak (script tidak parse) | `bqCanvas` tidak pernah terdaftar → ekstensi lapor "bqCanvas belum ada" | Ambil HTML dari link share + `node --check` script-nya sebelum dipakai (lihat skill `gemini-canvas-bridge`) |
 | `ffmpeg-static` rusak setelah clone/install | Semua narasi & ekspor gagal (`spawn EFTYPE`) | `node install.js` di `node_modules/ffmpeg-static`, lalu tes `-version` dari Node |
+| App Canvas lama (v4) masih terbuka di tab lain | `refs` dibuang diam-diam → wajah tokoh tidak cocok, tapi gambar "berhasil" | Extension 0.7.x menolak panggilan yang membawa refs ke app yang bukan v6 (`refs === true` atau major ≥ 6); `scoreTab()` memberi bobot 8 ke `SHARE_URL`; badge status merah di Pengaturan |
 | Skema JSON lewat prompt Canvas | Model bisa menjawab bentuk lain | Validasi `required` + retry sekali + pesan berisi potongan balasan |
 
 ---
@@ -426,7 +473,7 @@ Terbukti: app meminta gambar/naskah lewat extension tanpa membuka popup, hasil t
 | A | app meminta gambar lewat extension tanpa membuka popup, hasil tersimpan sebagai `asset` | ✅ 11–12 gambar tersimpan di 2 proyek |
 | B | 0 referensi `higgsfield` di `src/`, `typecheck` & `build` bersih, gambar klip tetap bisa dibuat | ✅ |
 | B+ | naskah & rencana visual lewat Canvas, tanpa kunci API | ✅ `canvasStory` (default nyala) |
-| Narasi | TTS + caption Whisper untuk semua klip | ✅ 44/44 klip ber-audio, `timedBy: whisper-dtw` |
+| Narasi | TTS + caption Whisper untuk semua klip | ⚠️ 44/44 klip ber-audio, `timedBy: whisper-dtw`; **25 Des: Ardan bilang narasi belum beres** (detail belum disebut) |
 | Ekspor | satu MP4 utuh dari proyek nyata | ✅ `kenapa-hujan-itu-air.mp4` 58,37 dtk, 1080x1920 h264 + AAC |
 | C | satu klip video dihasilkan dari gambar klip lewat Nexa, dari dalam app | ⛔ belum |
 | D | `npm run dist` menghasilkan installer yang bisa dipasang dan dijalankan | ⛔ belum dites |
