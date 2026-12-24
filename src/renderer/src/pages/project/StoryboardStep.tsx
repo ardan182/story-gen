@@ -7,6 +7,7 @@ import {
   Clapperboard,
   Film,
   Image as ImageIcon,
+  ImagePlus,
   MoreHorizontal,
   Move,
   Pause,
@@ -21,7 +22,7 @@ import {
 import { CAMERA_PRESETS, MOTION_STRENGTHS, cameraAt, cameraCss } from '@shared/motion'
 import { needsVisual } from '@shared/script'
 import { geminiVoiceName, geminiVoiceTone } from '@shared/models'
-import type { Asset, Clip } from '@shared/types'
+import type { Asset, Clip, Thumbnail, ThumbnailKind } from '@shared/types'
 import { AutoTextarea } from '../../components/AutoTextarea'
 import { CharacterAvatar } from '../../components/CharacterAvatar'
 import { ClipVisual } from '../../components/ClipVisual'
@@ -98,6 +99,172 @@ function MotionPreview({ image, clip }: { image: Asset; clip: Clip }) {
         {playing ? 'Jeda pratinjau' : 'Putar pratinjau'}
       </button>
     </>
+  )
+}
+
+const THUMB_KINDS: { id: ThumbnailKind; label: string }[] = [
+  { id: 'adegan', label: 'Adegan dramatis' },
+  { id: 'wajah', label: 'Wajah kaget' },
+  { id: 'tokoh', label: 'Tanpa teks (satu tokoh)' },
+  { id: 'banding', label: 'Dulu vs sekarang' },
+  { id: 'misteri', label: 'Siluet misteri' },
+  { id: 'lingkar', label: 'Lingkaran merah' },
+  { id: 'angka', label: 'Angka besar' },
+  { id: 'poster', label: 'Poster film' }
+]
+
+/** The cover (YouTube thumbnail): editable fields on the right, the picture is burned in by Canvas. */
+function ThumbPanel() {
+  const { project, clips, assets, jobs, updateProject, flush } = useProject()
+  const { toast } = useApp()
+  if (!project) return null
+  const t = project.thumbnail
+  const image = project.thumbnailAssetId ? assets[project.thumbnailAssetId] : null
+  const job = jobFor(jobs, 'thumbnail', {})
+  const running = isRunning(job)
+  const failed = job?.status === 'failed' && !image
+  const status = image ? { label: 'Siap', tone: 'ok' as const } : running ? { label: 'Proses', tone: 'warn' as const } : failed ? { label: 'Gagal', tone: 'bad' as const } : { label: 'Draf', tone: 'draft' as const }
+  const portrait = project.aspectRatio === '9:16'
+  const aspect = portrait ? 'aspect-[9/16] h-[min(300px,40vh)] mx-auto' : 'aspect-video h-[min(282px,36vh)] max-w-full mx-auto'
+  const set = (patch: Partial<Thumbnail>): void => updateProject({ thumbnail: { ...t, ...patch } })
+  const needText = t.kind !== 'tokoh' && !t.text.trim()
+  const clipPics = clips.filter((c) => c.imageAssetId)
+
+  const run = async (fn: () => Promise<unknown>): Promise<void> => {
+    try {
+      await flush()
+      await fn()
+    } catch (e) {
+      toast('error', errorText(e))
+    }
+  }
+
+  return (
+    <aside className="flex min-h-0 flex-col border-l border-line bg-surface">
+      <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-line pl-5 pr-4">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="font-mono text-xs text-muted">Sampul · Cover {project.aspectRatio}</span>
+          <span className="truncate font-display text-[19px] font-bold">Thumbnail</span>
+        </div>
+        <Badge tone={status.tone}>{status.label}</Badge>
+      </div>
+
+      <div className="shrink-0 border-b border-line px-5 pb-3.5 pt-4">
+        <div className={cx('relative overflow-hidden rounded-xl border-[1.5px] border-ink bg-paper', aspect)}>
+          {image ? (
+            <img src={image.url} alt="" className="size-full object-cover" draggable={false} />
+          ) : (
+            <div className="absolute inset-2 flex flex-col items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-dashed border-line-3 text-muted">
+              <ImageIcon className="size-7" strokeWidth={1.6} />
+              <span className="text-sm">Belum ada gambar</span>
+            </div>
+          )}
+          {running && (
+            <div className={cx('absolute inset-0 flex flex-col items-center justify-center gap-2', image ? 'bg-paper/80 backdrop-blur-[3px]' : 'bg-paper')}>
+              <span className="text-[13px] font-semibold text-sun-ink">
+                {job!.status === 'queued' ? 'Menunggu antrean…' : `${job!.message ?? 'Memproses'}… ${Math.round(job!.progress * 100)}%`}
+              </span>
+              <Progress value={job!.progress} className="w-3/5" />
+            </div>
+          )}
+        </div>
+        {failed && job?.error && (
+          <p className="mt-2 rounded-lg bg-bad-soft px-2.5 py-2 text-[12.5px] leading-snug text-bad-ink">{job.error}</p>
+        )}
+      </div>
+
+      <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="accent"
+            size="sm"
+            icon={<Sparkles className="size-4" />}
+            loading={running}
+            disabled={needText}
+            title={needText ? 'Isi teks headline dulu di bawah.' : 'Gambar dibuat di Canvas Gemini; teks headline ikut dicetak di gambar.'}
+            onClick={() => void run(() => window.api.generate.thumbnail(project.id))}
+          >
+            {image ? 'Buat ulang' : 'Buat thumbnail'}
+          </Button>
+          <Button size="sm" icon={<ImagePlus className="size-4" />} onClick={() => void run(() => window.api.thumbnails.setFromFile(project.id))}>
+            Unggah gambar
+          </Button>
+          {clipPics.length > 0 && (
+            <Menu
+              trigger={(open) => (
+                <Button size="sm" icon={<Film className="size-4" />} onClick={open}>
+                  Pakai gambar klip
+                </Button>
+              )}
+              items={clipPics.slice(0, 20).map((c, i) => ({
+                label: `${clipNumber(clips.indexOf(c))} · ${c.title || `Adegan ${i + 1}`}`,
+                run: () => void run(() => window.api.thumbnails.useClip(project.id, c.id))
+              }))}
+            />
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold">Jenis thumbnail</span>
+          <select
+            value={t.kind}
+            onChange={(e) => set({ kind: e.target.value as ThumbnailKind })}
+            className={cx(inputCls, 'h-10 text-sm')}
+          >
+            {THUMB_KINDS.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold">Teks headline</span>
+          <AutoTextarea
+            minRows={2}
+            value={t.text}
+            disabled={t.kind === 'tokoh'}
+            onChange={(e) => set({ text: e.target.value })}
+            aria-label="Teks headline thumbnail"
+            placeholder={t.kind === 'banding' ? 'SEBELUM | SESUDAH' : 'KALIMAT PENDEK\nBARIS KEDUA'}
+            className={cx(inputCls, 'py-2.5 text-[13px] leading-relaxed uppercase')}
+          />
+          <span className="text-[12.5px] text-muted">
+            {t.kind === 'tokoh'
+              ? 'Jenis ini tanpa kata-kata di gambar.'
+              : t.kind === 'banding'
+                ? 'Tulis "kiri | kanan" dipisah garis tegak.'
+                : 'Satu baris = satu baris huruf. Baris terakhir diberi warna kuning. Teks dicetak langsung di gambar; kalau meleset, klik Buat ulang.'}
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold">Yang ditampilkan</span>
+          <AutoTextarea
+            minRows={2}
+            value={t.subject}
+            onChange={(e) => set({ subject: e.target.value })}
+            aria-label="Isi gambar thumbnail"
+            placeholder="Kosongkan untuk memakai sinopsis cerita."
+            className={cx(inputCls, 'py-2.5 text-[13px] leading-relaxed')}
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold">Posisi teks</span>
+          <Segmented
+            size="sm"
+            value={t.side}
+            options={[
+              { id: 'left', label: portrait ? 'Atas' : 'Kiri' },
+              { id: 'right', label: portrait ? 'Bawah' : 'Kanan' }
+            ]}
+            onChange={(v) => set({ side: v })}
+          />
+        </div>
+      </div>
+    </aside>
   )
 }
 
@@ -459,11 +626,65 @@ function ClipPanel({ clip, index, total }: { clip: Clip; index: number; total: n
   )
 }
 
+/** The cover card that sits before clip 1 in the grid. */
+function ThumbCard({ on, onSelect }: { on: boolean; onSelect: () => void }) {
+  const { project, assets, jobs } = useProject()
+  if (!project) return null
+  const image = project.thumbnailAssetId ? assets[project.thumbnailAssetId] : null
+  const job = jobFor(jobs, 'thumbnail', {})
+  const running = isRunning(job)
+  const failed = job?.status === 'failed' && !image
+  const status = image
+    ? { label: 'Siap', tone: 'ok' as const }
+    : running
+      ? { label: 'Proses', tone: 'warn' as const }
+      : failed
+        ? { label: 'Gagal', tone: 'bad' as const }
+        : { label: 'Draf', tone: 'draft' as const }
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onSelect}
+      className={cx(
+        'flex flex-col overflow-hidden rounded-[14px] bg-surface text-left',
+        on ? 'border-2 border-accent shadow-ink-md' : 'border border-line hover:border-line-3'
+      )}
+    >
+      <div className={cx('relative w-full overflow-hidden bg-paper', project.aspectRatio === '9:16' ? 'aspect-[9/16]' : 'aspect-video')}>
+        {image ? (
+          <img src={image.url} alt="" className="size-full object-cover" draggable={false} />
+        ) : running ? null : (
+          <div className={cx('absolute inset-1.5 flex flex-col items-center justify-center gap-1 rounded-[10px] border-[1.5px] border-dashed text-muted', failed ? 'border-bad-ink/40 bg-bad-soft text-bad-ink' : 'border-line-3 bg-paper')}>
+            <ImageIcon className="size-5" strokeWidth={1.6} />
+            <span className="text-[12px]">Belum ada gambar</span>
+          </div>
+        )}
+        {running && (
+          <div className={cx('absolute inset-0 flex flex-col items-center justify-center gap-1.5', image ? 'bg-paper/80 backdrop-blur-[3px]' : 'bg-paper')}>
+            <span className="text-[11.5px] font-semibold text-sun-ink">{Math.round(job!.progress * 100)}%</span>
+            <Progress value={job!.progress} className="w-3/5" />
+          </div>
+        )}
+        <span className="absolute left-1.5 top-1.5 rounded-md bg-ink px-1.5 py-0.5 font-mono text-[11px] text-paper">THUMB</span>
+      </div>
+      <div className="flex w-full flex-col gap-1.5 px-2 pb-2 pt-1.5">
+        <span className="truncate text-[12.5px] font-semibold leading-tight">Thumbnail</span>
+        <Badge tone={status.tone} className="px-1.5 py-0 text-[10.5px]">
+          {status.label}
+        </Badge>
+      </div>
+    </button>
+  )
+}
+
 export function StoryboardStep() {
   const { project, clips, characters, assets, jobs, selectedClipId, select, addClip, updateProject, flush, load } = useProject()
   const { toast } = useApp()
   /** A character id, "new" for an unsaved one, or null. */
   const [openChar, setOpenChar] = useState<string | null>(null)
+  /** Which card is open on the right: the cover, or the selected clip. */
+  const [showThumb, setShowThumb] = useState(false)
   const [planning, setPlanning] = useState(false)
   const lastNarration = useRef<string | null>(null)
 
@@ -649,9 +870,10 @@ export function StoryboardStep() {
               </Button>
             </div>
           )}
-          <div className={cx('grid gap-3.5', project.aspectRatio === '9:16' ? 'grid-cols-4' : 'grid-cols-3')}>
+          <div className={cx('grid', project.aspectRatio === '9:16' ? 'grid-cols-8 gap-2.5' : 'grid-cols-4 gap-3')}>
+            <ThumbCard on={showThumb} onSelect={() => setShowThumb(true)} />
             {clips.map((c, i) => {
-              const on = c.id === sel?.id
+              const on = !showThumb && c.id === sel?.id
               const imageJob = jobFor(jobs, 'image', { clipId: c.id })
               const ttsRunning = isRunning(jobFor(jobs, 'tts', { clipId: c.id }))
               const status = c.imageAssetId ? { label: 'Siap', tone: 'ok' as const } : isRunning(imageJob) ? { label: 'Proses', tone: 'warn' as const } : imageJob?.status === 'failed' ? { label: 'Gagal', tone: 'bad' as const } : { label: 'Draf', tone: 'draft' as const }
@@ -660,7 +882,10 @@ export function StoryboardStep() {
                   key={c.id}
                   type="button"
                   aria-pressed={on}
-                  onClick={() => select(c.id)}
+                  onClick={() => {
+                    setShowThumb(false)
+                    select(c.id)
+                  }}
                   className={cx(
                     'flex flex-col overflow-hidden rounded-[14px] bg-surface text-left',
                     on ? 'border-2 border-accent shadow-ink-md' : 'border border-line hover:border-line-3'
@@ -673,23 +898,23 @@ export function StoryboardStep() {
                       video={c.videoAssetId ? assets[c.videoAssetId] : null}
                       job={imageJob}
                     />
-                    <span className="absolute left-2 top-2 rounded-md bg-ink px-[7px] py-0.5 font-mono text-xs text-paper">{clipNumber(i)}</span>
+                    <span className="absolute left-1.5 top-1.5 rounded-md bg-ink px-1.5 py-0.5 font-mono text-[11px] text-paper">{clipNumber(i)}</span>
                     {c.motionType === 'video' && (
                       <span className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-md bg-ink text-paper" title="Video AI">
                         <Film className="size-3.5" />
                       </span>
                     )}
-                    <span className="absolute bottom-2 right-2 rounded-md border border-ink bg-surface px-[7px] py-px font-mono text-xs">
+                    <span className="absolute bottom-1.5 right-1.5 rounded-md border border-ink bg-surface px-1.5 py-px font-mono text-[11px]">
                       {mmss(c.durationMs)}
                     </span>
                   </div>
-                  <div className="flex w-full flex-col gap-2 px-3 pb-3 pt-2.5">
-                    <span className="truncate text-sm font-semibold">{c.title || 'Tanpa judul'}</span>
-                    <div className="flex items-center gap-2">
-                      <Badge tone={status.tone}>{status.label}</Badge>
-                      <span className={cx('inline-flex items-center gap-1 text-xs', c.audioAssetId ? 'text-ok-ink' : 'text-muted')}>
-                        <Volume2 className="size-3.5" />
-                        {ttsRunning ? 'Membuat suara…' : c.audioAssetId ? 'Suara siap' : 'Belum ada suara'}
+                  <div className="flex w-full flex-col gap-1.5 px-2 pb-2 pt-1.5">
+                    <span className="truncate text-[12.5px] font-semibold leading-tight">{c.title || 'Tanpa judul'}</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge tone={status.tone} className="px-1.5 py-0 text-[10.5px]">{status.label}</Badge>
+                      <span className={cx('inline-flex items-center gap-1 text-[10.5px]', c.audioAssetId ? 'text-ok-ink' : 'text-muted')}>
+                        <Volume2 className="size-3" />
+                        {ttsRunning ? 'Membuat…' : c.audioAssetId ? 'Suara' : '—'}
                       </span>
                     </div>
                   </div>
@@ -698,7 +923,7 @@ export function StoryboardStep() {
             })}
           </div>
         </section>
-        {sel && <ClipPanel key={sel.id} clip={sel} index={selIndex} total={clips.length} />}
+        {showThumb ? <ThumbPanel /> : sel && <ClipPanel key={sel.id} clip={sel} index={selIndex} total={clips.length} />}
       </div>
 
       <footer className="flex items-center gap-4 border-t border-line bg-surface px-6">

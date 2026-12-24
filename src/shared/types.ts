@@ -94,6 +94,21 @@ export interface TextOverlay extends OverlayBase {
 
 export type Overlay = ImageOverlay | TextOverlay
 
+/** Kinds of cover picture. `tokoh` has no words; the rest burn the headline into the image. */
+export type ThumbnailKind = 'tokoh' | 'adegan' | 'wajah' | 'banding' | 'misteri' | 'lingkar' | 'angka' | 'poster'
+
+export interface Thumbnail {
+  kind: ThumbnailKind
+  /** Headline printed in the image, one line per row. Empty on `tokoh`. */
+  text: string
+  /** What the cover shows; empty falls back to the synopsis. */
+  subject: string
+  /** Where the words sit (and where the character looks). */
+  side: 'left' | 'right'
+}
+
+export const DEFAULT_THUMBNAIL: Thumbnail = { kind: 'adegan', text: '', subject: '', side: 'left' }
+
 export interface Project {
   id: string
   title: string
@@ -109,6 +124,9 @@ export interface Project {
   status: ProjectStatus
   step: Step
   coverAssetId: string | null
+  /** The YouTube cover card shown first in the storyboard; words are burned into the picture. */
+  thumbnail: Thumbnail
+  thumbnailAssetId: string | null
   editor: EditorSettings
   storyMode: StoryMode
   createdAt: number
@@ -198,7 +216,7 @@ export interface Asset {
 }
 
 /** "narration" voices several scenes in one take and cuts it per scene. */
-export type JobKind = 'story' | 'image' | 'sheet' | 'video' | 'tts' | 'narration' | 'align' | 'export'
+export type JobKind = 'story' | 'image' | 'sheet' | 'video' | 'tts' | 'narration' | 'align' | 'export' | 'thumbnail'
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'canceled'
 
 export interface Job {
@@ -249,7 +267,7 @@ export interface Folder {
 
 /** What the renderer sends on save. Asset links are owned by the main process and never overwritten by a save. */
 export interface ProjectSnapshot {
-  project: Omit<Project, 'createdAt' | 'updatedAt' | 'coverAssetId'>
+  project: Omit<Project, 'createdAt' | 'updatedAt' | 'coverAssetId' | 'thumbnailAssetId'>
   characters: Omit<Character, 'sheetAssetId'>[]
   clips: Omit<Clip, 'imageAssetId' | 'videoAssetId' | 'audioAssetId'>[]
 }
@@ -345,6 +363,11 @@ export interface ExportOptions {
 export interface ClipPatchEvent {
   clipId: string
   patch: Partial<Clip>
+}
+
+export interface ProjectPatchEvent {
+  projectId: string
+  patch: Partial<Project>
 }
 
 export interface CharacterPatchEvent {

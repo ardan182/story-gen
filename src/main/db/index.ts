@@ -215,6 +215,12 @@ const MIGRATIONS: string[] = [
   // untuk dijadikan acuan. Proyek lama tetap jalan tanpa potret.
   `
   ALTER TABLE characters ADD COLUMN portrait_asset_id TEXT;
+  `,
+  // Kartu thumbnail (sampul YouTube) yang tampil pertama di storyboard. JSON: kind, text, subject, side.
+  `ALTER TABLE projects ADD COLUMN thumbnail_json TEXT NOT NULL DEFAULT '{}';
+  `,
+  // Sampul: gambar yang dipakai, terpisah dari cover_asset_id (gambar klip pertama).
+  `ALTER TABLE projects ADD COLUMN thumbnail_asset_id TEXT;
   `
 ]
 

@@ -18,6 +18,7 @@ import type {
 import { startExport } from './exporter'
 import {
   generateCharacterSheet,
+  generateThumbnail,
   generateClipImage,
   generateClipTts,
   generateClipVideo,
@@ -60,6 +61,7 @@ import {
   getAsset,
   getBundle,
   getCharacter,
+  getClip,
   getProject,
   insertAsset,
   listFolders,
@@ -69,8 +71,9 @@ import {
   renameFolder,
   saveSnapshot,
   setCharacterPortrait,
-  setCharacterSheet,
   setProjectFolder,
+  touchProject,
+  setCharacterSheet,
   updateAssetMeta
 } from './repo'
 import { clearSecret, keyStatuses, recordCheck, revealSecret, setSecret } from './secrets'
@@ -129,6 +132,7 @@ export function registerIpc(): void {
   handle('generate:clipVideo', (clipId: string) => generateClipVideo(clipId))
   handle('generate:clipTts', (clipId: string) => generateClipTts(clipId))
   handle('generate:characterSheet', (characterId: string) => generateCharacterSheet(characterId))
+  handle('generate:thumbnail', (projectId: string) => generateThumbnail(projectId))
   handle('generate:missingImages', (projectId: string) => generateMissingImages(projectId))
   handle('generate:missingVideos', (projectId: string) => generateMissingVideos(projectId))
   handle('generate:missingTts', (projectId: string) => generateMissingTts(projectId))
@@ -254,6 +258,47 @@ export function registerIpc(): void {
     setCharacterPortrait(c.id, asset.id)
     emit.character({ characterId: c.id, patch: { portraitAssetId: asset.id } })
     return asset
+  })
+
+  // Sampul (thumbnail) dari file sendiri.
+  handle('thumbnails:setFromFile', async (projectId: string) => {
+    const win = BrowserWindow.getFocusedWindow()
+    const res = await dialog.showOpenDialog(win!, {
+      title: 'Pilih gambar thumbnail',
+      filters: [{ name: 'Gambar', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+      properties: ['openFile']
+    })
+    if (res.canceled || !res.filePaths[0]) return null
+    getProject(projectId)
+    const src = res.filePaths[0]
+    const rel = `images/${randomUUID()}${extname(src).toLowerCase()}`
+    const abs = assetAbsPath(projectId, rel)
+    mkdirSync(dirname(abs), { recursive: true })
+    copyFileSync(src, abs)
+    const size = await probeSize(abs).catch(() => null)
+    if (!size) throw new Error('Gambar tidak bisa dibaca. Pakai file PNG, JPG, atau WebP.')
+    const asset = insertAsset({
+      projectId,
+      kind: 'image',
+      provider: 'local',
+      prompt: basename(src),
+      localPath: rel,
+      width: size.width,
+      height: size.height
+    })
+    emit.asset(asset)
+    touchProject(projectId, { thumbnailAssetId: asset.id })
+    emit.project({ projectId, patch: { thumbnailAssetId: asset.id } })
+    return asset
+  })
+
+  // Sampul diambil dari gambar klip yang sudah ada.
+  handle('thumbnails:useClip', (projectId: string, clipId: string) => {
+    const clip = getClip(clipId)
+    if (!clip || clip.projectId !== projectId) throw new Error('Klip tidak ditemukan')
+    if (!clip.imageAssetId) throw new Error('Klip ini belum punya gambar')
+    touchProject(projectId, { thumbnailAssetId: clip.imageAssetId })
+    emit.project({ projectId, patch: { thumbnailAssetId: clip.imageAssetId } })
   })
 
   handle('settings:get', () => getSettings())

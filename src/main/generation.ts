@@ -5,13 +5,14 @@ import { dirname, extname } from 'node:path'
 import { estimateWordTimings } from '@shared/captions'
 import { stripVoiceTags } from '@shared/speech'
 import { getStyle } from '@shared/styles'
-import type { Asset, Character, Clip, Job, Project, WordTiming } from '@shared/types'
+import type { Asset, Character, Clip, Job, Project, Thumbnail, ThumbnailKind, WordTiming } from '@shared/types'
 import * as canvas from './canvas'
 import { emit } from './events'
 import { runJob } from './jobs'
 import { assetAbsPath } from './paths'
 import {
   activeJobFor,
+  activeProjectJob,
   charactersOf,
   clipsOf,
   getAsset,
@@ -185,6 +186,114 @@ function portraitPrompt(project: Project, c: Character): string {
   ].join('\n\n')
 }
 
+// ---------- thumbnail (YouTube cover) ----------
+
+const NO_TEXT = 'No text, no letters, no captions, no watermark, no logo.'
+
+/** The words printed in the picture, one per line, uppercase; banding splits its first line on "|". */
+function thumbnailLines(t: Thumbnail): { lines: string[]; labels: [string, string] } {
+  const clean = (s: string): string => s.replace(/\s+/g, ' ').trim().toUpperCase()
+  if (t.kind === 'banding') {
+    const [a, b] = t.text.split('|')
+    return { lines: [], labels: [clean(a ?? ''), clean(b ?? '')] }
+  }
+  if (t.kind === 'tokoh') return { lines: [], labels: ['', ''] }
+  return { lines: t.text.split('\n').map(clean).filter(Boolean), labels: ['', ''] }
+}
+
+/** The "Printed words in the image: ..." sentence the lettering rule needs. */
+function printedWords(t: Thumbnail): string {
+  const { lines, labels } = thumbnailLines(t)
+  const q = (s: string): string => `"${s}"`
+  if (t.kind === 'banding') {
+    const parts = [labels[0] && `left label ${q(labels[0])}`, labels[1] && `right label ${q(labels[1])}`].filter(Boolean)
+    return parts.length ? `Printed words in the image: ${parts.join(', ')}.` : ''
+  }
+  return lines.length ? `Printed words in the image: ${lines.map(q).join(' / ')}.` : ''
+}
+
+/** Characters on the cover: the ones named in the subject, else the first character with a sheet. */
+function thumbnailCast(project: Project, t: Thumbnail): Character[] {
+  const subject = `${t.subject}\n${t.text}`.toLowerCase()
+  const named = charactersOf(project.id).filter((c) => c.name.trim() && subject.includes(c.name.trim().toLowerCase()))
+  if (named.length) return named.slice(0, 3)
+  const main = charactersOf(project.id).find((c) => c.sheetAssetId || c.portraitAssetId)
+  return main ? [main] : []
+}
+
+/**
+ * Cover picture prompt. The headline is burned into the image (the style's "no text" rule is swapped
+ * for "no other text"), and the words are spelled out letter by letter so the model does not invent them.
+ */
+export function thumbnailPrompt(project: Project, t: Thumbnail, chars: Character[], refNames: string[]): string {
+  const style = getStyle(project.styleId)
+  const printed = printedWords(t)
+  const stylePrompt = printed ? style.prompt.replace(NO_TEXT, 'No other readable text, no watermark, no logo.') : style.prompt
+  const portrait = project.aspectRatio === '9:16'
+  const words2 = portrait ? `${t.side === 'left' ? 'top' : 'bottom'} third` : `${t.side === 'left' ? 'left' : 'right'} half`
+  const rest = portrait ? `${t.side === 'left' ? 'lower' : 'upper'} two thirds` : `${t.side === 'left' ? 'right' : 'left'} half`
+  const subject = t.subject.trim() || `The most telling moment of this story: ${project.synopsis.trim().slice(0, 500)}`
+  const frame = portrait
+    ? 'Vertical 9:16 cover picture for YouTube Shorts, Instagram Reels and TikTok'
+    : 'YouTube thumbnail picture, 16:9'
+  const heads: Record<ThumbnailKind, string> = {
+    tokoh: '',
+    adegan: `${frame}, made to make people curious.\n\nScene:\n${subject}`,
+    wajah: `${frame}, made to make people curious.\n\nFace:\n${subject}`,
+    banding: `${frame}: a comparison made to make people curious.\n\nPanels:\n${subject}`,
+    lingkar: `${frame}, made to make people curious, in the "look at this" style.\n\nScene:\n${subject}`,
+    misteri: `${frame}, dark and mysterious, made to make people curious.\n\nScene:\n${subject}`,
+    angka: `${frame}, built around one huge number.\n\nSubject:\n${subject}`,
+    poster: `${frame} in the style of a cinematic movie poster.\n\nPoster:\n${subject}`
+  }
+  const comps: Record<ThumbnailKind, string> = {
+    tokoh: `Composition: the character fills the ${portrait ? (t.side === 'left' ? 'lower' : 'upper') : t.side === 'left' ? 'right' : 'left'} ${portrait ? 'two thirds' : 'half'} of the frame, seen from about the waist up, turned slightly toward the ${t.side}. The ${words2} stays completely empty for big words that are added later.`,
+    adegan: `Composition: the scene fills the whole frame with dramatic light and strong contrast, the key figure large and sharp. The ${words2} is calmer (sky, shadow or a wall) for the words.`,
+    wajah: `Composition: an extreme close-up of the face filling the ${rest} of the frame, forehead to chin, eyes wide and the expression readable at a glance; behind it a dark, blurred hint of what the face reacts to. The ${words2} is darker and simple for the words.`,
+    banding: portrait
+      ? 'Composition: two equal panels one above the other, split by a straight white horizontal line in the middle; each panel is its own picture and fills its half. The panel described as "Left" is the upper one and the one described as "Right" the lower one.'
+      : 'Composition: two equal panels side by side, split by a straight white vertical line in the middle; each panel is its own picture and fills its half.',
+    lingkar: `Composition: the scene fills the whole frame. The one detail named after "Circled:" is ringed by a thick, bright red hand-drawn circle, and a thick red hand-drawn arrow points at it from the ${words2}. The ${words2} is calmer for the words.`,
+    misteri: `Composition: a dark, moody scene with fog and strong backlight; the figure is a black silhouette with its face hidden, large in the ${rest}, and a huge glowing question mark stands behind or beside it. The ${words2} is the darkest part, simple, for the words.`,
+    angka: `Composition: the ${words2} holds the huge number and the words under it on a simple, dark or plain background; the subject fills the ${rest}, large and sharp.`,
+    poster: `Composition: a movie poster: the main character large in the middle, the others smaller beside or behind, a dramatic sky or setting, strong color grading and light. The bottom ${portrait ? 'fifth' : 'quarter'} is darker for the title.`
+  }
+  const placed = portrait ? `Placed in the ${words2}` : `Placed on the ${t.side} side`
+  const plain = `${printed} ${placed} in huge bold block capital letters, white with a thick black outline and a soft shadow, the last line bright yellow, sharp and readable even at a small size. Exactly these words and no others, spelled exactly letter for letter, each quoted part on its own line. No other text, logos or watermarks.`
+  const lettering: Record<ThumbnailKind, string> = {
+    tokoh: 'No text, letters, numbers, arrows, logos or watermarks anywhere in the picture.',
+    adegan: plain,
+    wajah: plain,
+    misteri: plain,
+    lingkar: plain,
+    banding: `${printed} ${portrait ? 'The left label big at the top of the upper panel and the right label big at the top of the lower panel' : 'The left label big at the top of the left panel and the right label big at the top of the right panel'}, in huge bold capital letters, white with a thick black outline; the headline across the bottom of the whole frame in bold yellow capital letters with a thick black outline. Exactly these words and no others, spelled exactly letter for letter. No other text, logos or watermarks.`,
+    angka: `${printed} The first quoted part is the number: giant, bold, glossy yellow numerals with a thick black outline, filling most of the ${words2}; the other parts smaller under it in bold white capital letters with a thick black outline. Exactly these words and no others, spelled exactly letter for letter. No other text, logos or watermarks.`,
+    poster: `${printed} The first quoted part is the title, across the bottom of the frame in large bold cinematic capital letters, white or gold with a subtle glow; any further part is a small tagline under it in thin capital letters. Exactly these words and no others, spelled exactly letter for letter. No other text, credits, logos or watermarks.`
+  }
+  const parts = [
+    heads[t.kind],
+    chars.length
+      ? `Characters. Keep each one's body, face, hair and skin exactly as described${refNames.length ? ' and as on their reference sheet' : ''}:\n${chars
+          .map((c) => {
+            const identity = cardIdentity(c.description)
+            const outfit = trimDot(cardOutfit(c.description))
+            return identity
+              ? `${c.name} (${identity})${outfit ? `, wearing ${outfit}` : ''}`
+              : `${c.name} (body, face, hair and skin exactly as described${refNames.length ? ' and as on their reference sheet' : ''})${outfit ? `, wearing ${outfit}` : ''}`
+          })
+          .join('\n')}`
+      : '',
+    refNames.length
+      ? `Reference images are character sheets, in this order: ${refNames.join(', ')}. Use them for identity, proportions and colors; do not copy the sheet layout or poses.`
+      : '',
+    `Art style: ${stylePrompt} The character is ${style.characterHint}, drawn large and detailed, with a strong facial expression that reads at a glance.`,
+    comps[t.kind],
+    lettering[t.kind],
+    `Frame format ${project.aspectRatio}, full-bleed composition.`
+  ]
+  return parts.filter(Boolean).join('\n\n')
+}
+
 // ---------- waiting for character sheets ----------
 
 async function waitForSheets(characterIds: string[], signal: AbortSignal): Promise<void> {
@@ -291,6 +400,29 @@ export function generateClipImage(clipId: string): Job {
     const first = clipsOf(project.id)[0]
     if (!latest.coverAssetId || first?.id === clipId) touchProject(project.id, { coverAssetId: asset.id })
     touchProject(project.id)
+    return asset.id
+  })
+}
+
+export function generateThumbnail(projectId: string): Job {
+  const existing = activeProjectJob(projectId, 'thumbnail')
+  if (existing) return existing
+  const job = insertJob({ projectId, kind: 'thumbnail', provider: 'gemini' })
+  emit.job(job)
+  return runJob(job, 'canvas', async (ctx) => {
+    ctx.progress(0.04, 'Menyiapkan prompt thumbnail')
+    const fresh = getProject(projectId)
+    const t = fresh.thumbnail
+    if (t.text.trim() === '' && t.kind !== 'tokoh') throw new Error('Isi teks headline dulu (atau pilih jenis Tanpa teks).')
+    const chars = thumbnailCast(fresh, t)
+    const refs = await referenceSheets(chars, ctx.signal)
+    const prompt = thumbnailPrompt(fresh, t, chars, refs.map((r) => r.name))
+    ctx.progress(0.12, 'Menggambar thumbnail di Canvas Gemini')
+    const result = await canvas.canvasImage(prompt, fresh.aspectRatio, refs, ctx.signal)
+    ctx.progress(0.9, 'Menyimpan thumbnail')
+    const asset = await saveCanvasImage(projectId, result, prompt, {})
+    touchProject(projectId, { thumbnailAssetId: asset.id })
+    emit.project({ projectId, patch: { thumbnailAssetId: asset.id } })
     return asset.id
   })
 }

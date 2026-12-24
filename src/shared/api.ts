@@ -4,6 +4,7 @@ import type {
   Asset,
   CharacterPatchEvent,
   ClipPatchEvent,
+  ProjectPatchEvent,
   WhisperStatus,
   WordTiming,
   ContentAccount,
@@ -58,6 +59,8 @@ export interface StudioApi {
   }
   generate: {
     clipImage(clipId: string): Promise<Job>
+    /** The YouTube cover picture, drawn in Canvas with the headline burned into it. */
+    thumbnail(projectId: string): Promise<Job>
     clipVideo(clipId: string): Promise<Job>
     clipTts(clipId: string): Promise<Job>
     characterSheet(characterId: string): Promise<Job>
@@ -80,6 +83,12 @@ export interface StudioApi {
   characters: {
     /** Lembar karakter milik pemeran ini dari file sendiri (PNG/JPG/WebP, maks 6 MB). */
     setSheetFromFile(characterId: string): Promise<Asset | null>
+  }
+  thumbnails: {
+    /** A cover picture from a file on disk. */
+    setFromFile(projectId: string): Promise<Asset | null>
+    /** Reuses the picture already drawn for a clip as the cover. */
+    useClip(projectId: string, clipId: string): Promise<void>
   }
   assets: {
     setActive(clipId: string, assetId: string): Promise<void>
@@ -158,6 +167,7 @@ export interface StudioApi {
     whisper(cb: (status: WhisperStatus) => void): () => void
     job(cb: (job: Job) => void): () => void
     clip(cb: (e: ClipPatchEvent) => void): () => void
+    project(cb: (e: ProjectPatchEvent) => void): () => void
     character(cb: (e: CharacterPatchEvent) => void): () => void
     asset(cb: (asset: Asset) => void): () => void
     canvas(cb: (status: { connected: boolean; extensionVersion: string | null; since: number | null; refs: boolean | null }) => void): () => void
@@ -167,6 +177,7 @@ export interface StudioApi {
 export const EVENTS = {
   job: 'event:job',
   clip: 'event:clip',
+  project: 'event:project',
   character: 'event:character',
   asset: 'event:asset',
   whisper: 'event:whisper',

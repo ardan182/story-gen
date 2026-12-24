@@ -16,6 +16,7 @@ const KIND_LABEL: Record<string, string> = {
   sheet: 'Lembar karakter',
   video: 'Video AI',
   tts: 'Suara',
+  thumbnail: 'Thumbnail',
   export: 'Ekspor'
 }
 
@@ -33,6 +34,9 @@ export function App() {
           const path = job.message
           toast('success', 'Video selesai diekspor.', { label: 'Buka folder', run: () => void window.api.exporter.reveal(path) })
         }
+      }),
+      window.api.on.project((e) => {
+        if (p().project?.id === e.projectId) p().applyProject(e.patch)
       }),
       window.api.on.clip((e) => p().applyClip(e.clipId, e.patch)),
       window.api.on.character((e) => p().applyCharacter(e.characterId, e.patch)),

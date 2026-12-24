@@ -31,6 +31,7 @@ interface ProjectState {
   save(): Promise<void>
   flush(): Promise<void>
 
+  applyProject(patch: Partial<Project>): void
   applyClip(clipId: string, patch: Partial<Clip>): void
   applyCharacter(characterId: string, patch: Partial<Character>): void
   addAsset(asset: Asset): void
@@ -220,6 +221,10 @@ export const useProject = create<ProjectState>((set, get) => {
       if (get().saveState === 'dirty' || get().saveState === 'error') await get().save()
     },
 
+    applyProject: (patch) => {
+      if (!get().project) return
+      set({ project: { ...get().project!, ...patch } })
+    },
     applyClip: (clipId, patch) => set({ clips: get().clips.map((c) => (c.id === clipId ? { ...c, ...patch } : c)) }),
     applyCharacter: (characterId, patch) =>
       set({ characters: get().characters.map((c) => (c.id === characterId ? { ...c, ...patch } : c)) }),

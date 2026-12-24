@@ -38,6 +38,7 @@ const api: StudioApi = {
   generate: {
     clipImage: call('generate:clipImage'),
     clipVideo: call('generate:clipVideo'),
+    thumbnail: call('generate:thumbnail'),
     clipTts: call('generate:clipTts'),
     characterSheet: call('generate:characterSheet'),
     missingImages: call('generate:missingImages'),
@@ -53,6 +54,10 @@ const api: StudioApi = {
   },
   characters: {
     setSheetFromFile: call('characters:setSheetFromFile')
+  },
+  thumbnails: {
+    setFromFile: call('thumbnails:setFromFile'),
+    useClip: call('thumbnails:useClip')
   },
   assets: {
     setActive: call('assets:setActive'),
@@ -121,6 +126,7 @@ const api: StudioApi = {
     whisper: listen(EVENTS.whisper),
     job: listen(EVENTS.job),
     clip: listen(EVENTS.clip),
+    project: listen(EVENTS.project),
     character: listen(EVENTS.character),
     asset: listen(EVENTS.asset),
     canvas: listen(EVENTS.canvas)
