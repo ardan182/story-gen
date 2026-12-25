@@ -11,7 +11,19 @@ export type MotionType = 'camera' | 'video'
 export type CameraPresetId = 'zoomin' | 'zoomout' | 'panleft' | 'panright' | 'kenburns' | 'shake' | 'static'
 export type MotionStrength = 'halus' | 'sedang' | 'kuat'
 export type TransitionId = 'cut' | 'fade' | 'slideleft' | 'zoomin'
-export type CaptionStyleId = 'karaoke' | 'tebal' | 'minimal' | 'subtitle' | 'none'
+export type CaptionStyleId =
+  | 'karaoke'
+  | 'tebal'
+  | 'minimal'
+  | 'subtitle'
+  | 'pop'
+  | 'sorot'
+  | 'satukata'
+  | 'neon'
+  | 'komik'
+  | 'film'
+  | 'gerak'
+  | 'none'
 export type CaptionPosition = 'atas' | 'tengah' | 'bawah'
 export type CaptionSize = 'kecil' | 'sedang' | 'besar'
 /** 1 idea, 2 script, 3 storyboard, 4 editor */
@@ -25,6 +37,12 @@ export interface EditorSettings {
   captionScale?: number
   /** Custom look on top of the chosen caption style; unset fields keep the style's own. */
   captionFont?: string
+  /** Caption language displayed on screen (project language by default). */
+  captionLanguage?: string
+  /** Translated caption text keyed by sentence index, per language code. */
+  captionTranslations?: Record<string, string>
+  /** User-edited overrides for translated sentences. */
+  captionEdits?: Record<string, string>
   captionColor?: string
   captionHighlight?: string
   /** Box behind the caption: a color and opacity, or null for no box. */
@@ -196,6 +214,8 @@ export interface WordTiming {
 }
 
 export interface AssetMeta {
+  /** Caption words per language code, written by captions:translate; the voice stays in the project language. */
+  captionLanguages?: Record<string, WordTiming[]>
   words?: WordTiming[]
   estimatedTimings?: boolean
   voice?: string
@@ -223,7 +243,7 @@ export interface Asset {
 }
 
 /** "narration" voices several scenes in one take and cuts it per scene. */
-export type JobKind = 'story' | 'image' | 'sheet' | 'video' | 'tts' | 'narration' | 'align' | 'export' | 'thumbnail'
+export type JobKind = 'story' | 'image' | 'sheet' | 'video' | 'tts' | 'narration' | 'align' | 'translate' | 'export' | 'thumbnail'
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'canceled'
 
 export interface Job {

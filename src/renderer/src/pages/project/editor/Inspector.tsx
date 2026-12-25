@@ -11,7 +11,7 @@ import {
   resolveCaption
 } from '@shared/captions'
 import { CAMERA_PRESETS, MOTION_STRENGTHS } from '@shared/motion'
-import { geminiVoiceName } from '@shared/models'
+import { LANGUAGES, geminiVoiceName } from '@shared/models'
 import { voiceSpan } from '@shared/timeline'
 import type { Asset, Clip, WordTiming } from '@shared/types'
 import { Select } from '../../../components/Select'
@@ -577,6 +577,57 @@ function CaptionCustom() {
   )
 }
 
+/** Caption language: the text shown on screen may differ from the voice, with a translation per language. */
+function CaptionLanguage() {
+  const { project, assets, updateEditor } = useProject()
+  const { toast } = useApp()
+  const [busy, setBusy] = useState(false)
+  if (!project) return null
+  const e = project.editor
+  const lang = e.captionLanguage ?? project.language
+  const voiced = Object.values(assets).filter((a) => a.kind === 'audio' && a.clipId)
+  const done = voiced.filter((a) => a.meta.captionLanguages?.[lang]?.length).length
+  const missing = lang === project.language ? 0 : voiced.length - done
+  const run = async (mode: 'missing' | 'all'): Promise<void> => {
+    setBusy(true)
+    try {
+      await window.api.captions.translate(project.id, lang, mode)
+    } catch (err) {
+      toast('error', errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Section title="Bahasa caption">
+      <Select
+        label="Bahasa caption"
+        size="sm"
+        value={lang}
+        onChange={(v) => updateEditor({ captionLanguage: v === project.language ? undefined : v })}
+        options={LANGUAGES.map((l) => ({ value: l.code, label: l.label }))}
+      />
+      {lang !== project.language && (
+        <>
+          <span className="text-xs text-muted">
+            {missing > 0
+              ? `${missing} dari ${voiced.length} klip belum diterjemahkan ke ${LANGUAGES.find((l) => l.code === lang)?.label ?? lang}. Suara tetap memakai bahasa proyek.`
+              : `Semua ${voiced.length} klip sudah diterjemahkan. Teks di layar memakai terjemahan; suaranya tetap bahasa proyek.`}
+          </span>
+          <div className="flex gap-2">
+            <Button size="sm" variant="secondary" loading={busy} disabled={busy || missing === 0} onClick={() => void run('missing')}>
+              Terjemahkan {missing > 0 ? `(${missing})` : ''}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy || voiced.length === 0} onClick={() => void run('all')}>
+              Terjemahkan ulang semua
+            </Button>
+          </div>
+        </>
+      )}
+    </Section>
+  )
+}
+
 function CaptionTab() {
   const { project, updateEditor } = useProject()
   if (!project) return null
@@ -585,6 +636,7 @@ function CaptionTab() {
     <>
       <CaptionTextEditor />
       <CaptionTiming />
+      <CaptionLanguage />
       <Section title="Gaya caption">
         <div className="grid grid-cols-2 gap-2">
           {CAPTION_STYLES.map((s) => {

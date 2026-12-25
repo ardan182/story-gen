@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import ffmpegStatic from 'ffmpeg-static'
 import { WHISPER_TIMING, captionNeedsSync, estimateWordTimings } from '@shared/captions'
+import { LANGUAGES } from '@shared/models'
 import { estimateNarrationMs } from '@shared/script'
 import { spokenWords, stripVoiceTags } from '@shared/speech'
 import type { Clip, Job, Project, WordTiming } from '@shared/types'
@@ -27,6 +28,7 @@ import { chooseCuts, cutsFromWords } from './cuts'
 import { probeDurationMs } from './services/audio'
 import * as eleven from './services/elevenlabs'
 import * as gemini from './services/gemini'
+import { generateJson } from './services/llm'
 import { timeScript, whisperReady } from './whisper'
 
 /**
@@ -329,5 +331,75 @@ export function syncCaptions(projectId: string, mode: 'stale' | 'all' = 'stale')
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }
+  })
+}
+
+/** Sentence count of a narration, used to keep a translation on the same beats. */
+function sentenceCount(text: string): number {
+  return Math.max(1, (text.match(/[.!?…]+(\s|$)/g) ?? []).length + (text.trim() ? 1 : 0) - ((text.match(/[.!?…]+(\s|$)/g) ?? []).length))
+}
+
+const TRANSLATE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: { text: { type: 'string' } },
+  required: ['text']
+}
+
+/**
+ * Caption translation: each clip's narration written in another language, stored on the voice asset so the
+ * preview and the export switch language without regenerating the voice. Timing is estimated inside the same
+ * voice window, so the words stay where the clip plays.
+ */
+export function translateCaptions(projectId: string, language: string, mode: 'missing' | 'all' = 'missing'): Job {
+  const running = activeProjectJob(projectId, 'translate')
+  if (running) return running
+  const clips = clipsOf(projectId).filter((c) => {
+    const a = getAsset(c.audioAssetId)
+    if (!a) return false
+    if (mode === 'all') return true
+    const all = a.meta.captionLanguages as Record<string, unknown> | undefined
+    return !Array.isArray(all?.[language])
+  })
+  if (!clips.length) throw new Error(mode === 'all' ? 'Belum ada klip yang punya suara untuk diterjemahkan.' : 'Semua klip sudah punya caption di bahasa ini.')
+  const target = LANGUAGES.find((l) => l.code === language)
+  if (!target) throw new Error('Bahasa caption tidak dikenal.')
+  const job = insertJob({ projectId, kind: 'translate', provider: 'llm' })
+  emit.job(job)
+  return runJob(job, 'canvas', async (ctx) => {
+    const system = [
+      'You translate the voice-over captions of a short vertical video.',
+      `Write every sentence in ${target.english} (${target.label}).`,
+      'Keep the meaning, the tone and roughly the same length, so the words still fit the same moment of the clip.',
+      'Keep the same number of sentences and the same punctuation; no notes, no quotes, no explanation.',
+      'Do not add or remove information.'
+    ].join(' ')
+    for (let i = 0; i < clips.length; i++) {
+      ctx.progress(0.03 + 0.94 * (i / clips.length), `Menerjemahkan klip ${i + 1} dari ${clips.length}`)
+      const clip = clips[i]
+      const asset = getAsset(clip.audioAssetId)
+      if (!asset) continue
+      const source = stripVoiceTags(clip.narration).trim()
+      if (!source) continue
+      const r = await generateJson<{ text: string }>({
+        system,
+        prompt: `Sentences (${sentenceCount(source)}):\n${source}`,
+        schema: TRANSLATE_SCHEMA,
+        name: 'caption',
+        signal: ctx.signal
+      })
+      const text = String(r?.text ?? '').trim()
+      if (!text) continue
+      const seconds = Math.max(0.3, (asset.durationMs ?? 0) / 1000)
+      const words = estimateWordTimings(text, seconds)
+      if (!words.length) continue
+      const fresh = getAsset(asset.id)
+      if (!fresh) continue
+      const prev = (fresh.meta.captionLanguages as Record<string, WordTiming[]> | undefined) ?? {}
+      updateAssetMeta(fresh.id, { ...fresh.meta, captionLanguages: { ...prev, [language]: words } })
+      emit.asset(getAsset(fresh.id)!)
+    }
+    ctx.progress(0.99, 'Menyimpan terjemahan caption')
+    touchProject(projectId)
   })
 }

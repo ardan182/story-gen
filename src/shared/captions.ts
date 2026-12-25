@@ -1,4 +1,4 @@
-import type { CaptionPosition, CaptionSize, CaptionStyleId, WordTiming } from './types'
+import type { AssetMeta, CaptionPosition, CaptionSize, CaptionStyleId, WordTiming } from './types'
 
 /**
  * Caption looks shared by the preview (CSS) and the export (ASS subtitles via libass).
@@ -18,6 +18,20 @@ export interface CaptionStyle {
   outline: number
   outlineColor: string
   uppercase: boolean
+  /** Font file id inside CAPTION_FONTS (optional: same as `font`). */
+  fontId?: string
+  /** Words shown at a time; a chunk never exceeds this many words. */
+  words?: number
+  /** Growing-in animation ("pop") — scale from 0.85 and settle in ~140 ms. */
+  pop?: boolean
+  /** Draw a box behind each word. */
+  wordBox?: boolean
+  /** Text keeps moving (slide/fade) — "Gerak". */
+  kinetic?: boolean
+  /** Extra copy drawn behind the text, e.g. a soft glow or a shadow (blur in em). */
+  under?: { dx: number; dy: number; color: string; opacity: number; blur: number; border?: number }[]
+  /** Pro-only styles; disabled while a pro licence is missing. */
+  pro?: boolean
 }
 
 export const CAPTION_STYLES: CaptionStyle[] = [
@@ -76,6 +90,134 @@ export const CAPTION_STYLES: CaptionStyle[] = [
     outline: 0,
     outlineColor: '#1F1D1A',
     uppercase: false
+  },
+  /** Gaya Pro — diadaptasi dari Planet Story 0.2.49. */
+  {
+    id: 'pop',
+    name: 'Pop',
+    font: 'Anton',
+    fontId: 'anton',
+    weight: 400,
+    size: 0.075,
+    color: '#FFFFFF',
+    highlight: '#FFD60A',
+    box: null,
+    boxAlpha: 0,
+    outline: 0.008,
+    outlineColor: '#000000',
+    uppercase: true,
+    words: 3,
+    pop: true,
+    pro: true
+  },
+  {
+    id: 'sorot',
+    name: 'Sorot kotak',
+    font: 'Archivo Black',
+    fontId: 'archivo',
+    weight: 400,
+    size: 0.062,
+    color: '#FFFFFF',
+    highlight: '#F97316',
+    box: null,
+    boxAlpha: 0,
+    outline: 0.004,
+    outlineColor: '#000000',
+    uppercase: true,
+    words: 3,
+    wordBox: true,
+    pro: true
+  },
+  {
+    id: 'satukata',
+    name: 'Satu kata',
+    font: 'Anton',
+    fontId: 'anton',
+    weight: 400,
+    size: 0.09,
+    color: '#FFFFFF',
+    highlight: '#FFFFFF',
+    box: null,
+    boxAlpha: 0,
+    outline: 0.009,
+    outlineColor: '#000000',
+    uppercase: true,
+    words: 1,
+    pop: true,
+    pro: true
+  },
+  {
+    id: 'neon',
+    name: 'Neon',
+    font: 'Bebas Neue',
+    fontId: 'bebas',
+    weight: 400,
+    size: 0.08,
+    color: '#FFFFFF',
+    highlight: '#FFE94D',
+    box: null,
+    boxAlpha: 0,
+    outline: 0,
+    outlineColor: '#22D3EE',
+    uppercase: true,
+    words: 4,
+    under: [{ dx: 0, dy: 0, color: '#22D3EE', opacity: 0.9, blur: 0.22, border: 0.1 }],
+    pro: true
+  },
+  {
+    id: 'komik',
+    name: 'Komik',
+    font: 'Bangers',
+    fontId: 'bangers',
+    weight: 400,
+    size: 0.08,
+    color: '#FFE14D',
+    highlight: '#FFFFFF',
+    box: null,
+    boxAlpha: 0,
+    outline: 0.009,
+    outlineColor: '#111111',
+    uppercase: true,
+    words: 3,
+    pop: true,
+    under: [{ dx: 0.07, dy: 0.09, color: '#111111', opacity: 1, blur: 0 }],
+    pro: true
+  },
+  {
+    id: 'film',
+    name: 'Film',
+    font: 'DM Serif Display',
+    fontId: 'dmserif',
+    weight: 400,
+    size: 0.054,
+    color: '#FBF7EE',
+    highlight: '#FBF7EE',
+    box: null,
+    boxAlpha: 0,
+    outline: 0,
+    outlineColor: '#000000',
+    uppercase: false,
+    under: [{ dx: 0, dy: 0.05, color: '#000000', opacity: 0.6, blur: 0.14, border: 0 }],
+    pro: true
+  },
+  {
+    id: 'gerak',
+    name: 'Gerak',
+    font: 'Poppins',
+    fontId: 'poppins',
+    weight: 800,
+    size: 0.064,
+    color: '#FFFFFF',
+    highlight: '#FFD23F',
+    box: null,
+    boxAlpha: 0,
+    outline: 0.0045,
+    outlineColor: '#16130F',
+    uppercase: false,
+    words: 4,
+    kinetic: true,
+    under: [{ dx: 0, dy: 0.07, color: '#000000', opacity: 0.6, blur: 0.14 }],
+    pro: true
   }
 ]
 
@@ -200,7 +342,8 @@ export function resolveCaption(editor: {
 }): ResolvedCaption | null {
   const base = getCaptionStyle(editor.captionStyle)
   if (!base) return null
-  const fontInfo = getCaptionFont(editor.captionFont)
+  // A style with its own font (Pop, Neon, ...) keeps it until the user picks a font by hand.
+  const fontInfo = getCaptionFont(editor.captionFont ?? base.fontId)
   const color = editor.captionColor ?? base.color
   const box = editor.captionBg === undefined ? base.box : (editor.captionBg?.color ?? null)
   const boxAlpha = editor.captionBg === undefined ? base.boxAlpha : (editor.captionBg?.opacity ?? 0)
@@ -244,6 +387,14 @@ export const CAPTION_POSITIONS: { id: CaptionPosition; label: string }[] = [
   { id: 'tengah', label: 'Tengah' },
   { id: 'bawah', label: 'Bawah' }
 ]
+
+/** Words a caption language shows for this voice, or null when that language was never translated. */
+export function captionWordsIn(meta: AssetMeta, language?: string | null): WordTiming[] | null {
+  if (!language) return null
+  const all = meta.captionLanguages as Record<string, WordTiming[]> | undefined
+  const words = all?.[language]
+  return Array.isArray(words) && words.length ? words : null
+}
 
 export function getCaptionStyle(id: CaptionStyleId): CaptionStyle | null {
   return CAPTION_STYLES.find((c) => c.id === id) ?? null

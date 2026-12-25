@@ -96,6 +96,10 @@ export interface StudioApi {
     /** Reuses the picture already drawn for a clip as the cover. */
     useClip(projectId: string, clipId: string): Promise<void>
   }
+  captions: {
+    /** Translates every clip's caption into a language; "missing" skips clips already translated. */
+    translate(projectId: string, language: string, mode: 'missing' | 'all'): Promise<Job>
+  }
   assets: {
     setActive(clipId: string, assetId: string): Promise<void>
     /** Caption words of a voice clip, after the text was fixed by hand. */

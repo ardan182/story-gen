@@ -16,6 +16,7 @@ const KIND_LABEL: Record<string, string> = {
   sheet: 'Lembar karakter',
   video: 'Video AI',
   tts: 'Suara',
+  translate: 'Terjemahan caption',
   thumbnail: 'Thumbnail',
   export: 'Ekspor'
 }

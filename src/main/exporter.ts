@@ -12,6 +12,7 @@ import {
   roundedRectPath,
   POPPINS_CELL,
   displayWord,
+  captionWordsIn,
   resolveCaption,
   timelineChunks,
   type CaptionChunk,
@@ -410,7 +411,11 @@ async function renderProject(ctx: TaskCtx, projectId: string, opts: ExportOption
       segs.map((s) => {
         const audio = assetOf(bundle, s.clip.audioAssetId)
         if (!audio) return { start: s.start, words: [] }
-        const shown = clipCaptionWords(s.clip, audio.meta.words ?? [], audio.durationMs ?? UNKNOWN_AUDIO_MS)
+        const shown = clipCaptionWords(
+          s.clip,
+          captionWordsIn(audio.meta, bundle.project.editor.captionLanguage) ?? audio.meta.words ?? [],
+          audio.durationMs ?? UNKNOWN_AUDIO_MS
+        )
         return { start: s.start, words: shown.words, key: audio.id, offset: shown.offset }
       })
     )

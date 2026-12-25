@@ -51,7 +51,7 @@ import {
   startPublisher
 } from './content'
 import { cancelJob } from './jobs'
-import { generateNarration, syncCaptions } from './narration'
+import { generateNarration, syncCaptions, translateCaptions } from './narration'
 import { cancelDownload, downloadModel, openModelFolder, removeModel, whisperStatus } from './whisper'
 import { assetAbsPath } from './paths'
 import { detachVoice, splitClip } from './editing'
@@ -141,6 +141,9 @@ export function registerIpc(): void {
   handle('generate:missingVideos', (projectId: string) => generateMissingVideos(projectId))
   handle('generate:missingTts', (projectId: string) => generateMissingTts(projectId))
   handle('generate:narration', (projectId: string, mode: 'missing' | 'all') => generateNarration(projectId, mode === 'all' ? 'all' : 'missing'))
+  handle('captions:translate', (projectId: string, language: string, mode: 'missing' | 'all') =>
+    translateCaptions(projectId, String(language || ''), mode === 'all' ? 'all' : 'missing')
+  )
   handle('generate:syncCaptions', (projectId: string, mode?: 'stale' | 'all') => syncCaptions(projectId, mode === 'all' ? 'all' : 'stale'))
 
   handle('whisper:status', () => whisperStatus())

@@ -61,6 +61,9 @@ const api: StudioApi = {
     setFromFile: call('thumbnails:setFromFile'),
     useClip: call('thumbnails:useClip')
   },
+  captions: {
+    translate: call('captions:translate')
+  },
   assets: {
     setActive: call('assets:setActive'),
     setWords: call('assets:setWords'),
