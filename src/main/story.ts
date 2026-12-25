@@ -41,7 +41,7 @@ const SCRIPT_SCHEMA = {
         type: 'object',
         additionalProperties: false,
         properties: {
-          name: { type: 'string', description: 'The name used in this script (a plain personal name, not a role).' },
+          name: { type: 'string', description: 'The name used in this script (a plain personal name, not a role). Must fit the story setting and be varied: never a stock placeholder like Budi, Siti, Andi or Joko unless the synopsis itself names them.' },
           identity: {
             type: 'string',
             description:
@@ -98,6 +98,7 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
     'The first scene is a strong hook. The story has a clear beginning, rising tension and a satisfying ending. The last scene can invite viewers to subscribe.',
     `Every scene is one short line, 12 to 20 spoken words (about ${SCENE_SECONDS} seconds of speech, never over 24 words = 10 seconds). Write more scenes instead of a longer line: one image is drawn for each scene, so a scene that runs long wastes a picture.`,
     'Keep facts accurate for history and science topics, and always call each character by the same name.',
+    'Choose character names that fit the story: match the setting, region and era, and vary them from story to story. Never fall back to stock placeholder names (Budi, Siti, Andi, Joko, Amin, Ujang, Asep) unless the synopsis already uses them. When the synopsis gives a name, keep it exactly; when it does not, invent a fresh, natural name that belongs to the story.',
     `The cast is small: at most ${MAX_CHARACTERS} people carry the story, and only they go in "characters" (main character first). Everyone else is an extra: someone the story mentions in passing, never named, never listed as a character.`,
     'Give every character an outfit that matches what they actually do in the story: sportswear with colours for a running story, office clothes for an office story. Always name garment types and colours, never bare words like casual, shirt or shorts.', 
     'The narration is voiced by an expressive text-to-speech model. Where it helps the delivery, add a few English vocal tags in angle brackets inside the narration, such as <short pause>, <long pause>, <chuckles>, <sigh>, <gasp> or <whispers>. Use them sparingly, at most one or two per scene, and never other markup.',
