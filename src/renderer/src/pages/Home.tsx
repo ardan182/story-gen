@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, ArrowRight, Copy, FolderKanban, FolderOpen, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
-import { DURATIONS, LANGUAGES, llmName } from '@shared/models'
+import { DURATIONS, LANGUAGES, STORY_CATEGORIES, categoryOf, llmName } from '@shared/models'
 import { getStyle } from '@shared/styles'
-import type { ApiProvider, AppSettings, AspectRatio, KeyStatus, ProjectStatus, ProjectSummary, StoryMode, TtsProvider } from '@shared/types'
+import type { ApiProvider, AppSettings, AspectRatio, KeyStatus, ProjectStatus, ProjectSummary, StoryCategory, StoryMode, TtsProvider } from '@shared/types'
 import { AppHeader } from '../components/AppHeader'
 import { DashboardLayout } from '../components/DashboardLayout'
 import { Select, type SelectOption } from '../components/Select'
@@ -91,6 +91,9 @@ export function Home() {
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9')
   const [styleId, setStyleId] = useState('stickman')
   const [tts, setTts] = useState<TtsProvider>('gemini')
+  // Tema cerita di mode Narasi; pilihan terakhir diingat selama app terbuka.
+  const [category, setCategory] = useState<StoryCategory>('story')
+  const cat = categoryOf(category)
   const [creating, setCreating] = useState(false)
   const canvas = useCanvasStatus()
 
@@ -159,7 +162,7 @@ export function Home() {
   const start = async (): Promise<void> => {
     setCreating(true)
     try {
-      const b = await window.api.projects.create({ synopsis, durationSec, language, aspectRatio, styleId, ttsProvider: tts, storyMode })
+      const b = await window.api.projects.create({ synopsis, durationSec, language, aspectRatio, styleId, ttsProvider: tts, storyMode, category: storyMode === 'narasi' ? category : undefined })
       go({ name: 'project', id: b.project.id })
     } catch (e) {
       toast('error', errorText(e))
@@ -226,12 +229,42 @@ export function Home() {
                 {storyMode === 'narasi' ? 'Narasi' : storyMode === 'dialog' ? 'Dialog' : 'Motion'}
               </span>
             </div>
+            {storyMode === 'narasi' && (
+              <div className="flex flex-col gap-2">
+                <span className="text-[12px] font-semibold text-muted">Tema cerita</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {STORY_CATEGORIES.map((c) => {
+                    const on = c.id === category
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        aria-pressed={on}
+                        title={c.note}
+                        onClick={() => {
+                          setCategory(c.id)
+                          setSynopsis('')
+                          if (c.usualSec) setDurationSec(c.usualSec)
+                        }}
+                        className={cx(
+                          'flex flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left',
+                          on ? 'border-2 border-accent bg-accent-soft' : 'border border-line-2 bg-surface hover:border-ink-2'
+                        )}
+                      >
+                        <span className="text-[13.5px] font-semibold leading-tight">{c.name}</span>
+                        <span className="line-clamp-2 text-[11.5px] leading-tight text-ink-2">{c.note}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
             <textarea
               id="ide"
               rows={3}
               value={synopsis}
               onChange={(e) => setSynopsis(e.target.value)}
-              placeholder={mode.placeholder}
+              placeholder={storyMode === 'narasi' ? cat.placeholder : mode.placeholder}
               className="resize-none bg-transparent text-lg leading-relaxed outline-none placeholder:text-muted/70"
             />
             <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3.5">
@@ -267,7 +300,7 @@ export function Home() {
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
             <span>Coba ide ini:</span>
-            {mode.suggestions.map((s) => (
+            {(storyMode === 'narasi' ? cat.suggestions : mode.suggestions).map((s) => (
               <button
                 key={s}
                 type="button"

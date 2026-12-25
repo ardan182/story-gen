@@ -221,6 +221,9 @@ const MIGRATIONS: string[] = [
   `,
   // Sampul: gambar yang dipakai, terpisah dari cover_asset_id (gambar klip pertama).
   `ALTER TABLE projects ADD COLUMN thumbnail_asset_id TEXT;
+  `,
+  // Tema cerita di mode Narasi (story/pov/sejarah/tipografi/ensiklopedia/bisnis); proyek lama = story.
+  `ALTER TABLE projects ADD COLUMN category TEXT NOT NULL DEFAULT 'story';
   `
 ]
 

@@ -55,6 +55,7 @@ const toProject = (r: Row): Project => ({
   thumbnailAssetId: r.thumbnail_asset_id ?? null,
   editor: { ...DEFAULT_EDITOR, ...JSON.parse(r.editor_json || '{}') },
   storyMode: (r.story_mode as Project['storyMode']) ?? 'narasi',
+  category: (r.category as Project['category']) ?? 'story',
   createdAt: r.created_at,
   updatedAt: r.updated_at
 })
@@ -213,8 +214,8 @@ export function createProject(input: NewProjectInput): Project {
   getDb()
     .prepare(
       `INSERT INTO projects (id, title, synopsis, duration_sec, language, aspect_ratio, style_id, tts_provider, tts_voice,
-        status, step, editor_json, story_mode, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, ?, ?, ?, ?)`
+        status, step, editor_json, story_mode, category, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, ?, ?, ?, ?, ?)`
     )
     .run(
       id,
@@ -228,6 +229,7 @@ export function createProject(input: NewProjectInput): Project {
       tts === 'gemini' ? 'Charon' : '',
       JSON.stringify({ ...DEFAULT_EDITOR, captionScale: (input.aspectRatio ?? '16:9') === '9:16' ? 0.55 : 1 }),
       input.storyMode ?? 'narasi',
+      input.category ?? 'story',
       now,
       now
     )
@@ -278,7 +280,7 @@ export function saveSnapshot(snap: ProjectSnapshot): number {
       `UPDATE projects SET title = @title, synopsis = @synopsis, duration_sec = @durationSec, language = @language,
         aspect_ratio = @aspectRatio, style_id = @styleId, tts_provider = @ttsProvider, tts_voice = @ttsVoice,
         video_resolution = @videoResolution, status = @status, step = @step, editor_json = @editor,
-        thumbnail_json = @thumbnail, updated_at = @now
+        thumbnail_json = @thumbnail, category = @category, updated_at = @now
        WHERE id = @id`
     ).run({ ...p, editor: JSON.stringify(p.editor), thumbnail: JSON.stringify(p.thumbnail ?? DEFAULT_THUMBNAIL), now })
 
@@ -351,9 +353,9 @@ export function duplicateProject(id: string): ProjectSummary {
     const p = db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as Row
     db.prepare(
       `INSERT INTO projects (id, title, synopsis, duration_sec, language, aspect_ratio, style_id, tts_provider, tts_voice,
-         video_resolution, status, step, cover_asset_id, editor_json, thumbnail_json, thumbnail_asset_id, story_mode, created_at, updated_at)
+         video_resolution, status, step, cover_asset_id, editor_json, thumbnail_json, thumbnail_asset_id, story_mode, category, created_at, updated_at)
        SELECT @newId, @title, synopsis, duration_sec, language, aspect_ratio, style_id, tts_provider, tts_voice,
-         video_resolution, status, step, @cover, editor_json, thumbnail_json, @thumb, story_mode, @now, @now FROM projects WHERE id = @id`
+         video_resolution, status, step, @cover, editor_json, thumbnail_json, @thumb, story_mode, category, @now, @now FROM projects WHERE id = @id`
     ).run({ newId, id, title: `${p.title} (salinan)`, cover: mapId(p.cover_asset_id), thumb: mapId(p.thumbnail_asset_id), now })
     for (const a of src.assets) {
       db.prepare(

@@ -2,6 +2,8 @@ export type ProjectStatus = 'draft' | 'script' | 'storyboard' | 'editing' | 'exp
 export type AspectRatio = '16:9' | '9:16'
 /** Jenis cerita di sidebar Dashboard: cerita bernarasi, dialog, atau motion grafis. */
 export type StoryMode = 'narasi' | 'dialog' | 'motion'
+/** Tema cerita di dalam mode Narasi (id sama dengan Planet Story). */
+export type StoryCategory = 'story' | 'pov' | 'sejarah' | 'tipografi' | 'ensiklopedia' | 'bisnis'
 export type TtsProvider = 'gemini' | 'elevenlabs'
 export type LlmProvider = 'gemini' | 'openrouter' | 'groq' | 'custom'
 export type ApiProvider = 'gemini' | 'elevenlabs' | 'openrouter' | 'groq' | 'custom'
@@ -154,6 +156,7 @@ export interface Project {
   thumbnailAssetId: string | null
   editor: EditorSettings
   storyMode: StoryMode
+  category: StoryCategory
   createdAt: number
   updatedAt: number
 }
@@ -307,6 +310,7 @@ export interface NewProjectInput {
   styleId?: string
   ttsProvider?: TtsProvider
   storyMode?: StoryMode
+  category?: StoryCategory
 }
 
 export interface KeyStatus {

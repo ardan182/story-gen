@@ -1,4 +1,4 @@
-import type { LlmProvider } from './types'
+import type { LlmProvider, StoryCategory } from './types'
 
 export const LLM_PROVIDERS: { id: LlmProvider; name: string; note: string; link: string | null; linkLabel: string }[] = [
   {
@@ -158,6 +158,104 @@ export const SCENE_MIN_MS = 5000
 export const SCENE_MAX_MS = 10000
 
 /** Roughly one clip every SCENE_SECONDS of narration (at least 3 clips, at most 120). */
-export function clipCountFor(durationSec: number): number {
-  return Math.max(3, Math.min(120, Math.round(durationSec / SCENE_SECONDS)))
+export function clipCountFor(durationSec: number, seconds: number = SCENE_SECONDS): number {
+  return Math.max(3, Math.min(120, Math.round(durationSec / seconds)))
+}
+
+
+/** Tema cerita di mode Narasi. id sama dengan kategori Planet Story. */
+export interface StoryCategoryInfo {
+  id: StoryCategory
+  name: string
+  note: string
+  placeholder: string
+  suggestions: string[]
+  /** Target detik per adegan (dipakai untuk menghitung jumlah klip). */
+  sceneSec: number
+  /** Durasi bawaan saat proyek baru dibuat, kalau ada. */
+  usualSec?: number
+}
+
+export const STORY_CATEGORIES: StoryCategoryInfo[] = [
+  {
+    id: 'story',
+    name: 'Cerita Bernarasi',
+    note: 'Cerita bersambung dengan tokoh dan alur: legenda, misteri, dongeng, atau kisah sehari-hari yang dibungkus narasi.',
+    placeholder: 'Contoh: Legenda gunung yang namanya pantang disebut malam hari…',
+    suggestions: [
+      'Legenda gunung yang namanya pantang disebut malam hari',
+      'Misteri kapal yang hilang di Laut Jawa',
+      'Penjaga perpustakaan yang menemukan buku berisi ramalan'
+    ],
+    sceneSec: 5.5,
+    usualSec: 600
+  },
+  {
+    id: 'pov',
+    name: 'Video POV',
+    note: 'Judul "POV: Kamu …". Penonton ikut menjalani hidup seseorang di masa lalu, dari lahir sampai akhir, lengkap dengan fakta zamannya.',
+    placeholder: 'Contoh: Kamu lahir di pelabuhan tua abad ke-16 dan jadi juru catat muatan kapal…',
+    suggestions: [
+      'Kamu juru tulis di pelabuhan Sunda Kelapa abad ke-16',
+      'Kamu pengukir relief di Candi Borobudur',
+      'Kamu penjaga mercusuar saat Krakatau meletus'
+    ],
+    sceneSec: 3.5,
+    usualSec: 600
+  },
+  {
+    id: 'sejarah',
+    name: 'Sejarah',
+    note: 'Dokumenter sejarah: kerajaan, perang, tokoh, atau peristiwa. Diceritakan berurutan dengan tahun, angka, dan fakta unik, sesekali humor.',
+    placeholder: 'Contoh: Kenapa Kerajaan Sriwijaya dijuluki penguasa selat paling ditakuti…',
+    suggestions: [
+      'Kenapa Sriwijaya menguasai jalur laut Nusantara',
+      'Sejarah pembangunan Candi Borobudur',
+      'Peristiwa yang paling mengubah wajah Jakarta'
+    ],
+    sceneSec: 7.5,
+    usualSec: 600
+  },
+  {
+    id: 'tipografi',
+    name: 'Tipografi',
+    note: 'Penjelasan singkat: tiap adegan menampilkan kalimat yang dibacakan sebagai teks besar di atas gambar.',
+    placeholder: 'Contoh: Kenapa harga cabai bisa naik turun tanpa peringatan…',
+    suggestions: [
+      'Kenapa harga cabai naik turun',
+      'Kenapa uang rupiah tidak pernah kembali ke nilai lama',
+      'Apa arti deflasi bagi penjual di pasar'
+    ],
+    sceneSec: 2.5
+  },
+  {
+    id: 'ensiklopedia',
+    name: 'Ensiklopedia',
+    note: 'Dokumenter alam: serangga, hewan, dan makhluk hidup lain, dengan fakta akurat dan gambar macro sinematik seperti film dokumenter alam.',
+    placeholder: 'Contoh: Bagaimana semut pemotong daun menjalankan pertanian jamur di bawah tanah…',
+    suggestions: [
+      'Cara semut pemotong daun mengelola jamur kebunnya',
+      'Kehidupan satu koloni rayap di balik dinding rumah',
+      'Kenapa capung disebut pemburu terbaik di udara'
+    ],
+    sceneSec: 7.5,
+    usualSec: 600
+  },
+  {
+    id: 'bisnis',
+    name: 'Bedah Bisnis',
+    note: 'Bedah usaha sehari-hari: dari mana sebenarnya untungnya, dengan hitungan sederhana. Ada pembawa acara di gambar, gambar berganti tiap 3–4 detik.',
+    placeholder: 'Contoh: Kenapa warung sate yang nggak pernah ramai tetap bisa bertahan bertahun-tahun…',
+    suggestions: [
+      'Kenapa warung sate di pinggir jalan tetap untung',
+      'Dari mana keuntungan kantor jasa fotokopi',
+      'Hitung-hitungan di balik usaha katering rumahan'
+    ],
+    sceneSec: 3.5,
+    usualSec: 600
+  }
+]
+
+export function categoryOf(id: string | null | undefined): StoryCategoryInfo {
+  return STORY_CATEGORIES.find((c) => c.id === id) ?? STORY_CATEGORIES[0]
 }

@@ -1,8 +1,8 @@
 import { CAMERA_PRESETS, MOTION_STRENGTHS, TRANSITIONS } from '@shared/motion'
-import { LANGUAGES, SCENE_MAX_MS, SCENE_SECONDS, clipCountFor } from '@shared/models'
+import { LANGUAGES, SCENE_MAX_MS, SCENE_SECONDS, categoryOf, clipCountFor } from '@shared/models'
 import { estimateNarrationMs, needsVisual } from '@shared/script'
 import { getStyle } from '@shared/styles'
-import type { CameraPresetId, Clip, MotionStrength, MusicPrompt, ProjectBundle, ThumbnailIdea, ThumbnailKind, TransitionId } from '@shared/types'
+import type { CameraPresetId, Clip, MotionStrength, MusicPrompt, Project, ProjectBundle, ThumbnailIdea, ThumbnailKind, TransitionId } from '@shared/types'
 import {
   MAX_CHARACTERS,
   applyScriptCharacters,
@@ -21,6 +21,24 @@ const STRENGTH_IDS = MOTION_STRENGTHS.map((m) => m.id)
 const TRANSITION_IDS = TRANSITIONS.map((t) => t.id)
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+
+/** Aturan penulisan khusus tiap tema Narasi (id sama dengan Planet Story). */
+function categorySystem(category: Project['category']): string {
+  switch (category) {
+    case 'pov':
+      return 'Theme: POV story. The title starts with "POV: Kamu ...". The viewer lives one person\'s life in the past, from birth to their end, told in the second person ("kamu" / "you") with real historical facts of the era. The film shows that person from the outside like a movie; "kamu" is a visible character in the pictures, never a first-person camera. Keep the era, place and technology accurate. Scenes are short: one action per scene, about 3 to 4 seconds.'
+    case 'sejarah':
+      return 'Theme: history documentary. Tell it in order with years, numbers, names and surprising facts, and allow a touch of dry humour. Every claim must be historically accurate; when the date is debated, say so plainly.'
+    case 'tipografi':
+      return 'Theme: short typographic explainer. Every scene makes one point in a short line, roughly 5 to 9 words, because that line is printed huge on the picture and read aloud. Start with a question or a bold claim, then back it up with two or three concrete reasons and close with a punchline.'
+    case 'ensiklopedia':
+      return 'Theme: nature encyclopedia. Pick one animal or insect species and tell one behaviour per scene, with accurate, verified facts. Write like a calm nature documentary narrator; no fantasy and no invented numbers. Each scene is one concrete activity of the animal.'
+    case 'bisnis':
+      return 'Theme: business breakdown. Explain how an everyday business really makes money, layer by layer, with simple illustrative numbers that add up. The narrator is casual and the on-screen host reacts in the pictures, so the host must be the first character in the cast and keep the same name and look. Scenes are short: one thought per scene, about 3 to 4 seconds.'
+    default:
+      return 'Theme: narrated story. A clear character and plot: legend, mystery, folk tale or a wrapped everyday story. Strong hook first, rising tension, a satisfying ending.'
+  }
+}
 
 function languageOf(code: string): string {
   return LANGUAGES.find((l) => l.code === code)?.english ?? 'Indonesian'
@@ -90,13 +108,15 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
   const project = getProject(projectId)
   if (!project.synopsis.trim()) throw new Error('Tulis ide cerita atau sinopsis dulu.')
   const lang = languageOf(project.language)
-  const count = clipCountFor(project.durationSec)
+  const cat = categoryOf(project.category)
+  const count = clipCountFor(project.durationSec, cat.sceneSec)
 
   const system = [
     'You are a scriptwriter for faceless YouTube storytelling and explainer videos.',
     'You turn an idea into a sequence of short scenes. Each scene has one line of voice-over.',
     'The first scene is a strong hook. The story has a clear beginning, rising tension and a satisfying ending. The last scene can invite viewers to subscribe.',
     `Every scene is one short line, 12 to 20 spoken words (about ${SCENE_SECONDS} seconds of speech, never over 24 words = 10 seconds). Write more scenes instead of a longer line: one image is drawn for each scene, so a scene that runs long wastes a picture.`,
+    categorySystem(cat.id),
     'Keep facts accurate for history and science topics, and always call each character by the same name.',
     'Choose character names that fit the story: match the setting, region and era, and vary them from story to story. Never fall back to stock placeholder names (Budi, Siti, Andi, Joko, Amin, Ujang, Asep) unless the synopsis already uses them. When the synopsis gives a name, keep it exactly; when it does not, invent a fresh, natural name that belongs to the story.',
     `The cast is small: at most ${MAX_CHARACTERS} people carry the story, and only they go in "characters" (main character first). Everyone else is an extra: someone the story mentions in passing, never named, never listed as a character.`,
@@ -108,8 +128,9 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
   const room = Math.max(0, MAX_CHARACTERS - known.length)
   const prompt = [
     `Idea / synopsis:\n${project.synopsis}`,
+    `Theme: ${cat.name} — ${cat.note}`,
     `Target video length: about ${project.durationSec} seconds.`,
-    `Write exactly ${count} scenes, about ${Math.round(project.durationSec / count)} seconds of speech each (12 to 20 words).`,
+    `Write exactly ${count} scenes, about ${Math.round(project.durationSec / count)} seconds of speech each (${cat.sceneSec <= 4 ? '8 to 14 words' : '12 to 20 words'}).`,
     known.length
       ? `Characters that already exist in this project — keep them, same name and same identity:\n${known
           .map((c) => `- ${c.name}: ${c.description}`)

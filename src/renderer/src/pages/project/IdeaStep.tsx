@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Bot, Check, Play, Sparkles, Square } from 'lucide-react'
-import { DURATIONS, LANGUAGES, clipCountFor, llmName } from '@shared/models'
+import { DURATIONS, LANGUAGES, STORY_CATEGORIES, categoryOf, clipCountFor, llmName } from '@shared/models'
 import { getStyle } from '@shared/styles'
 import { wordCount } from '@shared/script'
 import type { Clip, KeyStatus, LlmProvider, TtsProvider, VoiceOption } from '@shared/types'
@@ -175,7 +175,8 @@ export function IdeaStep() {
     go({ name: 'settings', back: { name: 'project', id: project.id } })
   }
 
-  const clipCount = clipCountFor(project.durationSec)
+  const cat = categoryOf(project.category)
+  const clipCount = clipCountFor(project.durationSec, cat.sceneSec)
   const perClip = Math.round(project.durationSec / clipCount)
 
   const compose = async (): Promise<void> => {
@@ -227,7 +228,7 @@ export function IdeaStep() {
                 value={project.synopsis}
                 maxLength={4000}
                 onChange={(e) => updateProject({ synopsis: e.target.value })}
-                placeholder="Tahun 1336 di istana Majapahit. Gajah Mada bersumpah tidak akan menikmati palapa sebelum Nusantara bersatu…"
+                placeholder={cat.placeholder}
                 className="resize-none bg-transparent text-base leading-relaxed outline-none placeholder:text-muted/70"
               />
               <div className="flex items-center justify-between text-xs text-muted">
@@ -235,6 +236,26 @@ export function IdeaStep() {
                 <span className="font-mono">{project.synopsis.length.toLocaleString('id-ID')} / 4.000</span>
               </div>
             </div>
+
+            {project.storyMode === 'narasi' && (
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-semibold">Tema cerita</span>
+                <div className="flex flex-wrap gap-2">
+                  {STORY_CATEGORIES.map((c) => (
+                    <Chip
+                      key={c.id}
+                      on={project.category === c.id}
+                      title={c.note}
+                      onClick={() => updateProject({ category: c.id, ...(c.usualSec ? { durationSec: c.usualSec } : {}) })}
+                      className="h-10 px-4"
+                    >
+                      {c.name}
+                    </Chip>
+                  ))}
+                </div>
+                <span className="text-[13px] text-muted">{cat.note}</span>
+              </div>
+            )}
 
             <div className="flex flex-col gap-2">
               <span className="text-sm font-semibold">Durasi video</span>
