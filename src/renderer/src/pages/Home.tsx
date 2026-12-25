@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ArrowRight, Copy, FolderKanban, FolderOpen, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Copy, FolderKanban, FolderOpen, LayoutGrid, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import { DURATIONS, LANGUAGES, STORY_CATEGORIES, categoryOf, llmName } from '@shared/models'
 import { getStyle } from '@shared/styles'
 import type { ApiProvider, AppSettings, AspectRatio, KeyStatus, ProjectStatus, ProjectSummary, StoryCategory, StoryMode, TtsProvider } from '@shared/types'
@@ -8,7 +8,7 @@ import { DashboardLayout } from '../components/DashboardLayout'
 import { Select, type SelectOption } from '../components/Select'
 import { StyleSwatch } from '../components/StyleArt'
 import { StyleMenu } from '../components/StyleMenu'
-import { Badge, Button, Chip, IconButton, Menu, confirmDialog, cx } from '../components/ui'
+import { Badge, Button, Chip, IconButton, Menu, Modal, confirmDialog, cx } from '../components/ui'
 import { errorText, mmss, relativeTime } from '../lib/format'
 import { TTS_NAMES, ttsReadiness, usableTts } from '../lib/keys'
 import { useCanvasStatus } from '../lib/useCanvas'
@@ -78,6 +78,41 @@ const ASPECTS: SelectOption<AspectRatio>[] = [
   { value: '9:16', label: '9:16 · Shorts', icon: <span className="mx-[3px] block h-[16px] w-[10px] rounded-[2px] border-[1.5px] border-ink" /> }
 ]
 
+const CATEGORY_PREVIEW_STYLE: Record<StoryCategory, string> = {
+  story: 'cinematic',
+  pov: 'archival',
+  sejarah: 'archival',
+  tipografi: 'collage',
+  ensiklopedia: 'documentary',
+  bisnis: 'editorial'
+}
+
+function ThemePicker({ onPick }: { onPick: (id: StoryCategory) => void }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-[12px] font-semibold text-muted">Tema cerita</span>
+      <div className="grid grid-cols-2 gap-2">
+        {STORY_CATEGORIES.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            title={c.note}
+            onClick={() => onPick(c.id)}
+            className="group flex flex-col overflow-hidden rounded-xl border border-line-2 bg-surface text-left hover:border-ink-2"
+          >
+            <span className="relative block h-28 w-full overflow-hidden bg-sand">
+              <StyleSwatch styleId={CATEGORY_PREVIEW_STYLE[c.id]} className="size-full" />
+              <span className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
+              <span className="absolute bottom-2 left-3 text-sm font-bold text-white drop-shadow">{c.name}</span>
+            </span>
+            <span className="min-h-12 px-3 py-2 text-[11.5px] leading-snug text-ink-2">{c.note}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function Home() {
   const { go, toast, storyMode } = useApp()
   const mode = MODES[storyMode]
@@ -93,6 +128,7 @@ export function Home() {
   const [tts, setTts] = useState<TtsProvider>('gemini')
   // Tema cerita di mode Narasi; pilihan terakhir diingat selama app terbuka.
   const [category, setCategory] = useState<StoryCategory>('story')
+  const [categoryPickerOpen, setCategoryPickerOpen] = useState(false)
   const cat = categoryOf(category)
   const [creating, setCreating] = useState(false)
   const canvas = useCanvasStatus()
@@ -158,6 +194,19 @@ export function Home() {
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .slice(0, HOME_LIMIT)
   }, [projects, filter])
+
+  const pickCategory = (id: StoryCategory): void => {
+    setCategory(id)
+    setSynopsis('')
+    const c = categoryOf(id)
+    if (c.usualSec) setDurationSec(c.usualSec)
+    // Tipografi butuh gambar yang ramah teks besar; collage paling dekat di katalog kita.
+    const categoryStyle: Partial<Record<StoryCategory, string>> = {
+      tipografi: 'collage', ensiklopedia: 'documentary', bisnis: 'editorial', sejarah: 'archival'
+    }
+    if (styleId === 'stickman' && categoryStyle[id]) setStyleId(categoryStyle[id]!)
+    setCategoryPickerOpen(false)
+  }
 
   const start = async (): Promise<void> => {
     setCreating(true)
@@ -229,36 +278,19 @@ export function Home() {
                 {storyMode === 'narasi' ? 'Narasi' : storyMode === 'dialog' ? 'Dialog' : 'Motion'}
               </span>
             </div>
-            {storyMode === 'narasi' && (
-              <div className="flex flex-col gap-2">
-                <span className="text-[12px] font-semibold text-muted">Tema cerita</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {STORY_CATEGORIES.map((c) => {
-                    const on = c.id === category
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        aria-pressed={on}
-                        title={c.note}
-                        onClick={() => {
-                          setCategory(c.id)
-                          setSynopsis('')
-                          if (c.usualSec) setDurationSec(c.usualSec)
-                        }}
-                        className={cx(
-                          'flex flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left',
-                          on ? 'border-2 border-accent bg-accent-soft' : 'border border-line-2 bg-surface hover:border-ink-2'
-                        )}
-                      >
-                        <span className="text-[13.5px] font-semibold leading-tight">{c.name}</span>
-                        <span className="line-clamp-2 text-[11.5px] leading-tight text-ink-2">{c.note}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[12px] font-semibold text-muted">Tema</span>
+              <Button
+                size="sm"
+                variant={storyMode === 'narasi' ? 'secondary' : 'ghost'}
+                icon={<LayoutGrid className="size-4" />}
+                disabled={storyMode !== 'narasi'}
+                onClick={() => setCategoryPickerOpen((v) => !v)}
+                aria-expanded={categoryPickerOpen}
+              >
+                {storyMode === 'narasi' ? cat.name : 'Bisa dipakai saat narasi'}
+              </Button>
+            </div>
             <textarea
               id="ide"
               rows={3}
@@ -400,6 +432,15 @@ export function Home() {
         </section>
       </main>
       </DashboardLayout>
+
+      <Modal
+        open={categoryPickerOpen && storyMode === 'narasi'}
+        onClose={() => setCategoryPickerOpen(false)}
+        title="Pilih tema cerita"
+        width={640}
+      >
+        <ThemePicker onPick={pickCategory} />
+      </Modal>
     </div>
   )
 }

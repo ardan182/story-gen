@@ -1,5 +1,5 @@
 import { CAMERA_PRESETS, MOTION_STRENGTHS, TRANSITIONS } from '@shared/motion'
-import { LANGUAGES, SCENE_MAX_MS, SCENE_SECONDS, categoryOf, clipCountFor } from '@shared/models'
+import { LANGUAGES, SCENE_MAX_MS, categoryOf, clipCountFor } from '@shared/models'
 import { estimateNarrationMs, needsVisual } from '@shared/script'
 import { getStyle } from '@shared/styles'
 import type { CameraPresetId, Clip, MotionStrength, MusicPrompt, Project, ProjectBundle, ThumbnailIdea, ThumbnailKind, TransitionId } from '@shared/types'
@@ -21,6 +21,24 @@ const STRENGTH_IDS = MOTION_STRENGTHS.map((m) => m.id)
 const TRANSITION_IDS = TRANSITIONS.map((t) => t.id)
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+
+/** Aturan gambar khusus tiap tema Narasi (id sama dengan Planet Story). */
+function categoryVisualSystem(category: Project['category']): string {
+  switch (category) {
+    case 'tipografi':
+      return 'Theme visual: typography explainer. Every scene must show ONE sentence in BIG, BOLD text on top of the picture (like an infographic headline), with the background image illustrating that one sentence. Text must be legible: thick letters, dark backing strip behind white text or light backing behind dark text, placed top-third or center. The rest of the frame shows the scene subject clearly.'
+    case 'sejarah':
+      return 'Theme visual: history documentary. Every scene shows the era and place with era-accurate clothing, architecture, vehicles, and objects. Add small visible year labels on an object like a chalkboard, scroll edge, or framed plaque (not readable paragraphs). People wear period clothing for the era.'
+    case 'pov':
+      return 'Theme visual: POV story. The main person is seen from the OUTSIDE (medium shot or wider) — never as a first-person camera. Show the person doing one concrete action per scene; the environment proves the era and place.'
+    case 'ensiklopedia':
+      return 'Theme visual: nature encyclopedia. One animal or insect per scene, macro/cinematic framing (close-up, shallow depth of field), natural light, one concrete behaviour visible per scene.'
+    case 'bisnis':
+      return 'Theme visual: business breakdown. One host character visible in every scene reacting to the data. Simple charts, numbers and icons appear as large shapes in the scene — never full-screen readable paragraphs. One thought per scene.'
+    default:
+      return 'Theme visual: narrated story. One concrete moment per scene; place and era visible in background details.'
+  }
+}
 
 /** Aturan penulisan khusus tiap tema Narasi (id sama dengan Planet Story). */
 function categorySystem(category: Project['category']): string {
@@ -87,7 +105,7 @@ const SCRIPT_SCHEMA = {
           },
           narration: {
             type: 'string',
-            description: `Voice-over for this scene in the target language, 12 to 20 spoken words (about 5 to 8 seconds spoken aloud), natural spoken rhythm. Never more than 24 words, that is 10 seconds. May contain one or two English vocal tags in angle brackets.`
+            description: 'Voice-over for this scene in the target language, 12 to 20 spoken words (about 5 to 8 seconds spoken aloud), natural spoken rhythm. Never more than 24 words, that is 10 seconds. May contain one or two English vocal tags in angle brackets.'
           }
         },
         required: ['title', 'story', 'narration']
@@ -115,7 +133,9 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
     'You are a scriptwriter for faceless YouTube storytelling and explainer videos.',
     'You turn an idea into a sequence of short scenes. Each scene has one line of voice-over.',
     'The first scene is a strong hook. The story has a clear beginning, rising tension and a satisfying ending. The last scene can invite viewers to subscribe.',
-    `Every scene is one short line, 12 to 20 spoken words (about ${SCENE_SECONDS} seconds of speech, never over 24 words = 10 seconds). Write more scenes instead of a longer line: one image is drawn for each scene, so a scene that runs long wastes a picture.`,
+    cat.id === 'tipografi'
+      ? 'Every scene narration is one compact sentence, 5 to 9 spoken words, because the exact sentence must fit as large readable type in the corresponding image. Never add a second thought to a scene.'
+      : `Every scene is one short line, ${cat.sceneSec <= 4 ? '8 to 14' : '12 to 20'} spoken words (about ${cat.sceneSec} seconds of speech, never over 24 words = 10 seconds). Write more scenes instead of a longer line: one image is drawn for each scene, so a scene that runs long wastes a picture.`,
     categorySystem(cat.id),
     'Keep facts accurate for history and science topics, and always call each character by the same name.',
     'Choose character names that fit the story: match the setting, region and era, and vary them from story to story. Never fall back to stock placeholder names (Budi, Siti, Andi, Joko, Amin, Ujang, Asep) unless the synopsis already uses them. When the synopsis gives a name, keep it exactly; when it does not, invent a fresh, natural name that belongs to the story.',
@@ -229,6 +249,7 @@ const VISUAL_SCHEMA = {
         additionalProperties: false,
         properties: {
           scene: { type: 'integer', description: 'The scene number from the script.' },
+          text: { type: 'string', description: 'For the Tipografi theme only: copy exactly 1–6 words from this scene narration, in its language. Empty for every other theme. This text must visibly appear in the image.' },
           setting: {
             type: 'string',
             description:
@@ -295,6 +316,7 @@ const VISUAL_SCHEMA = {
 
 type VisualScene = {
   scene?: number
+  text?: string
   setting?: string
   action?: string
   wardrobe?: { name?: string; source?: string; outfit?: string }[]
@@ -342,6 +364,7 @@ function visualText(a: VisualScene, cast: Map<string, string> = new Map()): stri
         : `${str(w.name)} - custom outfit for this scene only: ${str(w.outfit)}`
     })
   return [
+    str(a.text) && `On-screen text (render exactly, large and bold): ${str(a.text)}`,
     str(a.setting) && `Setting: ${str(a.setting)}`,
     str(a.action) && `Action: ${str(a.action)}`,
     wardrobe.length > 0 && `Wardrobe: ${wardrobe.join('; ')}`,
@@ -416,14 +439,17 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     '5a. Wear the default outfit from the character card ONLY in scenes where the character does the same main activity as the story (a trail runner on a run). When a scene puts the character in another activity or role (the same runner teaching a class, at a wedding, sleeping, in the office, in the rain), the wardrobe entry MUST be source "custom" with the outfit that fits that scene, written with colours (e.g. light blue long-sleeve button-up shirt, dark trousers, black leather shoes). For an unchanged scene use source "reference" and copy the card outfit word for word.',
     '5b. Never describe clothes in "action" or "story". Action says what the person does and where they look; the outfit belongs in "wardrobe" only, so there is exactly one place that decides clothing.',
     '5c. Frame for the face: when one recurring character carries the scene, use a medium, medium-close or close shot so their body fills at least a quarter of the frame height — a wide group composition shrinks the face until it stops looking like anyone.', 
-    '6. No READABLE text in the image: signs, posters, book covers, documents and screens may appear but their text is blurred, out of focus or cut off. Small UI shapes (chat bubbles, keyboard, app icons) are allowed as long as no letter is legible. Vary shot sizes, angles and camera moves across scenes so the video never feels repetitive.',
-    'Write "world", "identity", "outfit", "setting", "action", "wardrobe", "framing", "avoid" and "motion" in English.'
+    project.category === 'tipografi'
+      ? '6. Typography exception: visible readable text IS REQUIRED. For every scene, copy the exact short phrase from the scene narration into the dedicated text field. Show it as large bold typography with strong contrast; no other readable text anywhere.'
+      : '6. No READABLE text in the image: signs, posters, book covers, documents and screens may appear but their text is blurred, out of focus or cut off. Small UI shapes (chat bubbles, keyboard, app icons) are allowed as long as no letter is legible. Vary shot sizes, angles and camera moves across scenes so the video never feels repetitive.',
+    'Write "world", "identity", "outfit", "setting", "action", "wardrobe", "framing", "avoid" and "motion" in English.',
+    categoryVisualSystem(project.category),
   ].join('\n')
   const script = clips
     .map((c, i) => `Scene ${i + 1}: ${c.title}\nStory: ${c.story || '(none)'}\nNarration (${languageOf(project.language)}): ${c.narration || '(none)'}`)
     .join('\n\n')
   const prompt = [
-    `Visual style of the video (for your framing choices only, do not repeat it in the descriptions): ${getStyle(project.styleId).name}.`,
+    `Visual style: ${getStyle(project.styleId).name} — ${categoryVisualSystem(project.category)}.`,
     `Frame format: ${project.aspectRatio === '9:16' ? 'vertical 9:16' : 'horizontal 16:9'}.`,
     `Idea of the video: ${project.synopsis}`,
     known.length ? `Existing characters (keep them exactly):\n${known.map((c) => `- ${c.name}: ${c.description}`).join('\n')}` : 'There are no existing characters yet.',
