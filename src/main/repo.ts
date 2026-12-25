@@ -226,7 +226,7 @@ export function createProject(input: NewProjectInput): Project {
       input.styleId ?? 'stickman',
       tts,
       tts === 'gemini' ? 'Charon' : '',
-      JSON.stringify(DEFAULT_EDITOR),
+      JSON.stringify({ ...DEFAULT_EDITOR, captionScale: (input.aspectRatio ?? '16:9') === '9:16' ? 0.55 : 1 }),
       input.storyMode ?? 'narasi',
       now,
       now

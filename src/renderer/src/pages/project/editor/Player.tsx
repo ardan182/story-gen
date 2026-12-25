@@ -90,12 +90,12 @@ function textWidth(font: string, text: string): number {
   return measureCtx.measureText(text).width
 }
 
-function Caption({ chunks, t, editor, width, height }: { chunks: CaptionChunk[]; t: number; editor: EditorSettings; width: number; height: number }) {
-  const style = resolveCaption(editor)
+function Caption({ chunks, t, editor, aspect, width, height }: { chunks: CaptionChunk[]; t: number; editor: EditorSettings; aspect: AspectRatio; width: number; height: number }) {
+  const style = resolveCaption(editor, aspect)
   if (!style) return null
   const hit = captionAt(chunks, t)
   if (!hit) return null
-  const size = style.size * height * captionScaleOf(editor)
+  const size = style.size * height * captionScaleOf(editor, aspect)
   // As in libass, the margin places the text line and the box grows outward by its padding.
   const pad = style.box ? size * CAPTION_BOX_PAD : 0
   const pos: CSSProperties =
@@ -331,7 +331,7 @@ export function Player({
           .map((o) => (
             <OverlayItem key={o.id} o={o} asset={o.kind === 'image' ? (assets[o.assetId] ?? null) : null} box={box} editable={editOverlays} />
           ))}
-        <Caption chunks={chunks} t={viewT} editor={editor} width={box.w} height={box.h} />
+        <Caption chunks={chunks} t={viewT} editor={editor} aspect={aspect} width={box.w} height={box.h} />
         {shown
           .filter((o) => o.kind === 'text')
           .map((o) => (

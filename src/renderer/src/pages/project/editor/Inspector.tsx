@@ -628,10 +628,17 @@ function CaptionLanguage() {
   )
 }
 
+/** First clip image URL, or undefined; used as caption tile background preview. */
+function captionBgImage(clips: { id: string; imageAssetId: string | null }[], assets: Record<string, Asset>): string | undefined {
+  const clip = clips.find((c) => c.imageAssetId)
+  const image = clip?.imageAssetId ? assets[clip.imageAssetId] : undefined
+  return image?.url
+}
 function CaptionTab() {
-  const { project, updateEditor } = useProject()
+  const { project, clips, assets, updateEditor } = useProject()
   if (!project) return null
   const e = project.editor
+  const bg = captionBgImage(clips, assets)
   return (
     <>
       <CaptionTextEditor />
@@ -644,7 +651,8 @@ function CaptionTab() {
             return (
               <button key={s.id} type="button" aria-pressed={on} onClick={() => updateEditor({ captionStyle: s.id, captionColor: undefined, captionHighlight: undefined, captionBg: undefined })} className="flex flex-col gap-1 text-left">
                 <span
-                  className={cx('flex h-[52px] w-full items-center justify-center rounded-[10px] bg-[#E99A5B]', on ? 'border-2 border-accent' : 'border border-ink')}
+                  className={cx('flex h-[52px] w-full items-center justify-center rounded-[10px] overflow-hidden bg-[#475569]', on ? 'border-2 border-accent' : 'border border-ink')}
+                  style={{ backgroundImage: bg ? `linear-gradient(#0f172a33, #0f172a33), url(${bg})` : undefined }}
                 >
                   <span
                     className="whitespace-nowrap rounded-md px-1.5 py-0.5 text-[12px]"
@@ -690,16 +698,16 @@ function CaptionTab() {
             min={50}
             max={180}
             step={5}
-            value={Math.round(captionScaleOf(e) * 100)}
+            value={Math.round(captionScaleOf(e, project?.aspectRatio) * 100)}
             onChange={(ev) => updateEditor({ captionScale: Number(ev.target.value) / 100 })}
             aria-label="Ukuran caption"
             className="flex-1"
           />
           <span className="text-base font-semibold text-muted">A</span>
-          <span className="w-12 text-right font-mono">{Math.round(captionScaleOf(e) * 100)}%</span>
+          <span className="w-12 text-right font-mono">{Math.round(captionScaleOf(e, project?.aspectRatio) * 100)}%</span>
         </label>
-        <button type="button" onClick={() => updateEditor({ captionScale: 1, captionSize: 'sedang' })} className="self-start text-xs font-semibold text-accent-dark hover:underline">
-          Kembalikan ke 100%
+        <button type="button" onClick={() => updateEditor({ captionScale: project?.aspectRatio === '9:16' ? 0.55 : 1, captionSize: 'sedang' })} className="self-start text-xs font-semibold text-accent-dark hover:underline">
+          Kembalikan ke default
         </button>
       </Section>
     </>

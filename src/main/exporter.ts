@@ -405,7 +405,7 @@ async function renderProject(ctx: TaskCtx, projectId: string, opts: ExportOption
     await Promise.all([worker(), worker()])
 
     // 2. captions
-    const style = resolveCaption(bundle.project.editor)
+    const style = resolveCaption(bundle.project.editor, bundle.project.aspectRatio)
     // Captions follow each clip's voice as trimmed and placed on the timeline.
     const chunks = timelineChunks(
       segs.map((s) => {
@@ -434,7 +434,7 @@ async function renderProject(ctx: TaskCtx, projectId: string, opts: ExportOption
             chunks,
             style: style!,
             pos: bundle.project.editor.captionPosition,
-            sizeScale: captionScaleOf(bundle.project.editor)
+            sizeScale: captionScaleOf(bundle.project.editor, bundle.project.aspectRatio)
           }
         : null
       writeFileSync(join(tmp, 'captions.ass'), buildAss(captions, texts, total, size.w, size.h), 'utf8')

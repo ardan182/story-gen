@@ -223,6 +223,9 @@ export const CAPTION_STYLES: CaptionStyle[] = [
 
 export const CAPTION_SIZE_SCALE: Record<CaptionSize, number> = { kecil: 0.82, sedang: 1, besar: 1.2 }
 
+/** Default caption size as a fraction of 100%, per video aspect ratio. */
+export const DEFAULT_CAPTION_SCALE: Record<'9:16' | '16:9', number> = { '9:16': 0.55, '16:9': 1 }
+
 /**
  * Fonts for captions, bundled in resources/fonts for both the preview and libass. `cell` is the font's
  * Windows ascent + descent in ems: libass sizes text by it, CSS by the em, so sizes are converted with it.
@@ -339,7 +342,7 @@ export function resolveCaption(editor: {
   captionColor?: string
   captionHighlight?: string
   captionBg?: { color: string; opacity: number } | null
-}): ResolvedCaption | null {
+}, _aspect?: '9:16' | '16:9' | null): ResolvedCaption | null {
   const base = getCaptionStyle(editor.captionStyle)
   if (!base) return null
   // A style with its own font (Pop, Neon, ...) keeps it until the user picks a font by hand.
@@ -368,8 +371,10 @@ function contrastInk(hex: string): string {
 }
 
 /** The caption size multiplier a project uses: the slider value, or the older small/medium/large choice. */
-export function captionScaleOf(editor: { captionSize: CaptionSize; captionScale?: number }): number {
-  return editor.captionScale ?? CAPTION_SIZE_SCALE[editor.captionSize]
+export function captionScaleOf(editor: { captionSize: CaptionSize; captionScale?: number }, aspect?: '9:16' | '16:9' | null): number {
+  if (editor.captionScale !== undefined) return editor.captionScale
+  if (aspect) return DEFAULT_CAPTION_SCALE[aspect]
+  return CAPTION_SIZE_SCALE[editor.captionSize]
 }
 
 /**
