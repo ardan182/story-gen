@@ -3,7 +3,7 @@ import { ArrowRight, Bot, Check, Play, Sparkles, Square } from 'lucide-react'
 import { DURATIONS, LANGUAGES, STORY_CATEGORIES, categoryOf, clipCountFor, llmName } from '@shared/models'
 import { getStyle } from '@shared/styles'
 import { wordCount } from '@shared/script'
-import type { StoryCategory, Clip, KeyStatus, LlmProvider, TtsProvider, VoiceOption } from '@shared/types'
+import type { Clip, KeyStatus, LlmProvider, TtsProvider, VoiceOption } from '@shared/types'
 import { Select } from '../../components/Select'
 import { StylePicker } from '../../components/StylePicker'
 import { Badge, Button, Chip, Field, Segmented, confirmDialog, cx } from '../../components/ui'
@@ -247,13 +247,9 @@ export function IdeaStep() {
                       on={project.category === c.id}
                       title={c.note}
                       onClick={() => {
-                        const categoryStyle: Partial<Record<StoryCategory, string>> = {
-                          tipografi: 'collage', ensiklopedia: 'documentary', bisnis: 'editorial', sejarah: 'archival'
-                        }
                         updateProject({
                           category: c.id,
                           ...(c.usualSec ? { durationSec: c.usualSec } : {}),
-                          ...(project.styleId === 'stickman' && categoryStyle[c.id] ? { styleId: categoryStyle[c.id]! } : {})
                         })
                       }}
                       className="h-10 px-4"

@@ -2,6 +2,7 @@ import { CAMERA_PRESETS, MOTION_STRENGTHS, TRANSITIONS } from '@shared/motion'
 import { LANGUAGES, SCENE_MAX_MS, categoryOf, clipCountFor } from '@shared/models'
 import { estimateNarrationMs, needsVisual } from '@shared/script'
 import { getStyle } from '@shared/styles'
+import { plannedDisplayText } from '@shared/typography'
 import type { CameraPresetId, Clip, MotionStrength, MusicPrompt, Project, ProjectBundle, ThumbnailIdea, ThumbnailKind, TransitionId } from '@shared/types'
 import {
   MAX_CHARACTERS,
@@ -26,7 +27,7 @@ const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 function categoryVisualSystem(category: Project['category']): string {
   switch (category) {
     case 'tipografi':
-      return 'Theme visual: typography explainer. Every scene must show ONE sentence in BIG, BOLD text on top of the picture (like an infographic headline), with the background image illustrating that one sentence. Text must be legible: thick letters, dark backing strip behind white text or light backing behind dark text, placed top-third or center. The rest of the frame shows the scene subject clearly.'
+      return 'Theme visual: typography explainer. Every scene picture includes the selected 1–6-word phrase from its narration as large, legible lettering integrated into the artwork. Compose the subject, background and action so that lettering reads clearly without covering the important subjects; the art style stays whatever the user selected.'
     case 'sejarah':
       return 'Theme visual: history documentary. Every scene shows the era and place with era-accurate clothing, architecture, vehicles, and objects. Add small visible year labels on an object like a chalkboard, scroll edge, or framed plaque (not readable paragraphs). People wear period clothing for the era.'
     case 'pov':
@@ -48,7 +49,7 @@ function categorySystem(category: Project['category']): string {
     case 'sejarah':
       return 'Theme: history documentary. Tell it in order with years, numbers, names and surprising facts, and allow a touch of dry humour. Every claim must be historically accurate; when the date is debated, say so plainly.'
     case 'tipografi':
-      return 'Theme: short typographic explainer. Every scene makes one point in a short line, roughly 5 to 9 words, because that line is printed huge on the picture and read aloud. Start with a question or a bold claim, then back it up with two or three concrete reasons and close with a punchline.'
+      return 'Theme: short typographic explainer. Every scene makes one point in a short line, roughly 5 to 9 spoken words, and a 1–6-word excerpt from that line will be rendered as large lettering inside the picture. Start with a question or a bold claim, then back it up with two or three concrete reasons and close with a punchline.'
     case 'ensiklopedia':
       return 'Theme: nature encyclopedia. Pick one animal or insect species and tell one behaviour per scene, with accurate, verified facts. Write like a calm nature documentary narrator; no fantasy and no invented numbers. Each scene is one concrete activity of the animal.'
     case 'bisnis':
@@ -134,7 +135,7 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
     'You turn an idea into a sequence of short scenes. Each scene has one line of voice-over.',
     'The first scene is a strong hook. The story has a clear beginning, rising tension and a satisfying ending. The last scene can invite viewers to subscribe.',
     cat.id === 'tipografi'
-      ? 'Every scene narration is one compact sentence, 5 to 9 spoken words, because the exact sentence must fit as large readable type in the corresponding image. Never add a second thought to a scene.'
+      ? 'Every scene narration is one compact sentence, 5 to 9 spoken words, because a short 1–6-word phrase from it is rendered as large lettering inside the corresponding picture. Never add a second thought to a scene.'
       : `Every scene is one short line, ${cat.sceneSec <= 4 ? '8 to 14' : '12 to 20'} spoken words (about ${cat.sceneSec} seconds of speech, never over 24 words = 10 seconds). Write more scenes instead of a longer line: one image is drawn for each scene, so a scene that runs long wastes a picture.`,
     categorySystem(cat.id),
     'Keep facts accurate for history and science topics, and always call each character by the same name.',
@@ -249,7 +250,7 @@ const VISUAL_SCHEMA = {
         additionalProperties: false,
         properties: {
           scene: { type: 'integer', description: 'The scene number from the script.' },
-          text: { type: 'string', description: 'For the Tipografi theme only: copy exactly 1–6 words from this scene narration, in its language. Empty for every other theme. This text must visibly appear in the image.' },
+          text: { type: 'string', description: 'For the Tipografi theme only: one contiguous phrase of 1–6 exact words copied from this scene narration, in the narration language, with wording unchanged and no paraphrase. This is the only text rendered inside the generated image. Empty for every other theme. Never repeat it in other fields.' },
           setting: {
             type: 'string',
             description:
@@ -307,7 +308,7 @@ const VISUAL_SCHEMA = {
             description: 'Transition into the next scene: fade for calm or time passing, cut for fast action, slideleft for a change of place, zoomin for a dramatic reveal.'
           }
         },
-        required: ['scene', 'setting', 'action', 'wardrobe', 'framing', 'avoid', 'characters', 'camera', 'strength', 'motion', 'transition']
+        required: ['scene', 'text', 'setting', 'action', 'wardrobe', 'framing', 'avoid', 'characters', 'camera', 'strength', 'motion', 'transition']
       }
     }
   },
@@ -364,7 +365,6 @@ function visualText(a: VisualScene, cast: Map<string, string> = new Map()): stri
         : `${str(w.name)} - custom outfit for this scene only: ${str(w.outfit)}`
     })
   return [
-    str(a.text) && `On-screen text (render exactly, large and bold): ${str(a.text)}`,
     str(a.setting) && `Setting: ${str(a.setting)}`,
     str(a.action) && `Action: ${str(a.action)}`,
     wardrobe.length > 0 && `Wardrobe: ${wardrobe.join('; ')}`,
@@ -440,8 +440,8 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     '5b. Never describe clothes in "action" or "story". Action says what the person does and where they look; the outfit belongs in "wardrobe" only, so there is exactly one place that decides clothing.',
     '5c. Frame for the face: when one recurring character carries the scene, use a medium, medium-close or close shot so their body fills at least a quarter of the frame height — a wide group composition shrinks the face until it stops looking like anyone.', 
     project.category === 'tipografi'
-      ? '6. Typography exception: visible readable text IS REQUIRED. For every scene, copy the exact short phrase from the scene narration into the dedicated text field. Show it as large bold typography with strong contrast; no other readable text anywhere.'
-      : '6. No READABLE text in the image: signs, posters, book covers, documents and screens may appear but their text is blurred, out of focus or cut off. Small UI shapes (chat bubbles, keyboard, app icons) are allowed as long as no letter is legible. Vary shot sizes, angles and camera moves across scenes so the video never feels repetitive.',
+      ? '6. Typography theme exception: for every scene, copy ONE contiguous phrase of 1–6 exact words from that scene narration into the "text" field, preserving the words and their order without paraphrasing. The image model will render only that phrase as large, legible lettering integrated into the artwork. Describe a composition whose important subject and action stay visible beside or around the lettering, and never add that phrase or any instruction label to the other fields.'
+      : '6. No READABLE text in the image: signs, posters, book covers, documents and screens may appear but their text is blurred, out of focus or cut off. Small UI shapes (chat bubbles, keyboard, app icons) are allowed as long as no letter is legible. Vary shot sizes, angles and camera moves across scenes so the video never feels repetitive. Set "text" to an empty string for every scene.',
     'Write "world", "identity", "outfit", "setting", "action", "wardrobe", "framing", "avoid" and "motion" in English.',
     categoryVisualSystem(project.category),
   ].join('\n')
@@ -477,7 +477,7 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
   for (const t of targets) {
     const a = byNumber.get(t.n) ?? loose.shift()
     if (!a) continue
-    updates.push(toSceneVisual(t.clip, a, castOutfit))
+    updates.push(toSceneVisual(project.category, t.clip, a, castOutfit))
   }
 
   // Scene/setting check: when the script names a place (office, kitchen, chat) the setting must mention it.
@@ -504,7 +504,7 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
       const n = Number(a.scene)
       const tg = targets.find((x) => x.n === n)
       if (!tg) continue
-      const u = toSceneVisual(tg.clip, a, castOutfit)
+      const u = toSceneVisual(project.category, tg.clip, a, castOutfit)
       const i = updates.findIndex((x) => x.clipId === tg.clip.id)
       if (i >= 0) updates[i] = u
       else updates.push(u)
@@ -536,13 +536,19 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
   return getBundle(projectId)
 }
 
-function toSceneVisual(clip: Clip, a: NonNullable<VisualPlan['scenes']>[number], cast?: Map<string, string>): SceneVisual {
+function toSceneVisual(
+  category: Project['category'],
+  clip: Clip,
+  a: NonNullable<VisualPlan['scenes']>[number],
+  cast?: Map<string, string>
+): SceneVisual {
   const camera = str(a.camera) as CameraPresetId
   const strength = str(a.strength) as MotionStrength
   const transition = str(a.transition) as TransitionId
   return {
     clipId: clip.id,
     visualPrompt: visualText(a, cast),
+    displayText: plannedDisplayText(category, a.text, clip.narration),
     characterNames: Array.isArray(a.characters) ? a.characters.filter((n): n is string => typeof n === 'string') : [],
     cameraPreset: CAMERA_IDS.includes(camera) ? camera : clip.cameraPreset,
     motionStrength: STRENGTH_IDS.includes(strength) ? strength : clip.motionStrength,

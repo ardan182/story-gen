@@ -78,6 +78,7 @@ const toClip = (r: Row): Clip => ({
   story: r.story ?? '',
   visualPrompt: r.visual_prompt,
   visualSource: r.visual_source ?? null,
+  displayText: r.display_text ?? '',
   narration: r.narration,
   durationMs: r.duration_ms,
   characterIds: JSON.parse(r.character_ids || '[]'),
@@ -302,21 +303,22 @@ export function saveSnapshot(snap: ProjectSnapshot): number {
     const upClip = db.prepare(
       `INSERT INTO clips (id, project_id, sort, title, story, visual_prompt, narration, duration_ms, character_ids, motion_type,
          camera_preset, motion_strength, video_prompt, transition, video_camera, video_strength, transition_ms, voice_gain_db,
-         media_in_ms, voice_in_ms, voice_out_ms, voice_start_ms)
+         media_in_ms, voice_in_ms, voice_out_ms, voice_start_ms, display_text)
        VALUES (@id, @projectId, @sort, @title, @story, @visualPrompt, @narration, @durationMs, @characterIds, @motionType,
          @cameraPreset, @motionStrength, @videoPrompt, @transition, @videoCamera, @videoStrength, @transitionMs, @voiceGainDb,
-         @mediaInMs, @voiceInMs, @voiceOutMs, @voiceStartMs)
+         @mediaInMs, @voiceInMs, @voiceOutMs, @voiceStartMs, @displayText)
        ON CONFLICT(id) DO UPDATE SET sort = excluded.sort, title = excluded.title, story = excluded.story, visual_prompt = excluded.visual_prompt,
          narration = excluded.narration, duration_ms = excluded.duration_ms, character_ids = excluded.character_ids,
          motion_type = excluded.motion_type, camera_preset = excluded.camera_preset, motion_strength = excluded.motion_strength,
          video_prompt = excluded.video_prompt, transition = excluded.transition, video_camera = excluded.video_camera,
          video_strength = excluded.video_strength, transition_ms = excluded.transition_ms, voice_gain_db = excluded.voice_gain_db,
          media_in_ms = excluded.media_in_ms, voice_in_ms = excluded.voice_in_ms, voice_out_ms = excluded.voice_out_ms,
-         voice_start_ms = excluded.voice_start_ms`
+         voice_start_ms = excluded.voice_start_ms, display_text = excluded.display_text`
     )
     for (const c of snap.clips)
       upClip.run({
         ...c,
+        displayText: c.displayText ?? '',
         projectId: p.id,
         characterIds: JSON.stringify(c.characterIds),
         videoCamera: c.videoCamera ?? 'static',
@@ -388,10 +390,10 @@ export function duplicateProject(id: string): ProjectSummary {
     }
     for (const c of src.clips) {
       db.prepare(
-        `INSERT INTO clips (id, project_id, sort, title, story, visual_prompt, visual_source, narration, duration_ms, character_ids,
+        `INSERT INTO clips (id, project_id, sort, title, story, visual_prompt, visual_source, display_text, narration, duration_ms, character_ids,
            motion_type, camera_preset, motion_strength, video_prompt, transition, image_asset_id, video_asset_id, audio_asset_id,
            video_camera, video_strength, transition_ms, voice_gain_db, media_in_ms, voice_in_ms, voice_out_ms, voice_start_ms)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         mapId(c.id),
         newId,
@@ -400,6 +402,7 @@ export function duplicateProject(id: string): ProjectSummary {
         c.story,
         c.visualPrompt,
         c.visualSource,
+        c.displayText,
         c.narration,
         c.durationMs,
         JSON.stringify(c.characterIds.map((x) => mapId(x))),
@@ -439,6 +442,7 @@ export type StoryClip = Omit<
   | 'audioAssetId'
   | 'characterIds'
   | 'visualSource'
+  | 'displayText'
   | 'videoCamera'
   | 'videoStrength'
   | 'transitionMs'
@@ -449,6 +453,8 @@ export type StoryClip = Omit<
   | 'voiceStartMs'
 > & {
   characterNames: string[]
+  /** Optional Tipografi sentence; omitted scenes store an empty string. */
+  displayText?: string
 }
 
 /** A complete storyboard in one go (script and visuals); used by the development harness. */
@@ -477,9 +483,9 @@ export function replaceStory(
     clips.forEach((c, i) => {
       const ids = c.characterNames.map((n) => byName.get(n.trim().toLowerCase())).filter((x): x is string => !!x)
       db.prepare(
-        `INSERT INTO clips (id, project_id, sort, title, story, visual_prompt, visual_source, narration, duration_ms, character_ids,
+        `INSERT INTO clips (id, project_id, sort, title, story, visual_prompt, visual_source, display_text, narration, duration_ms, character_ids,
            motion_type, camera_preset, motion_strength, video_prompt, transition)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         randomUUID(),
         projectId,
@@ -488,6 +494,7 @@ export function replaceStory(
         c.story,
         c.visualPrompt,
         visualSourceOf(c),
+        c.displayText ?? '',
         c.narration,
         c.durationMs,
         JSON.stringify(ids),
@@ -550,6 +557,8 @@ export function replaceScript(
 export interface SceneVisual {
   clipId: string
   visualPrompt: string
+  /** The Tipografi banner sentence written by the plan; empty for styles that draw no display text. */
+  displayText?: string
   characterNames: string[]
   cameraPreset: Clip['cameraPreset']
   motionStrength: Clip['motionStrength']
@@ -621,13 +630,20 @@ export function applyVisuals(projectId: string, characters: { name: string; desc
     }
     const update = db.prepare(
       `UPDATE clips SET visual_prompt = @visualPrompt, visual_source = @visualSource, character_ids = @characterIds,
-         camera_preset = @cameraPreset, motion_strength = @motionStrength, video_prompt = @videoPrompt, transition = @transition
+         camera_preset = @cameraPreset, motion_strength = @motionStrength, video_prompt = @videoPrompt, transition = @transition,
+         display_text = COALESCE(@displayText, display_text)
        WHERE id = @clipId AND project_id = @projectId`
     )
     for (const v of scenes) {
       const clip = getClip(v.clipId)
       const ids = [...new Set(v.characterNames.map((n) => byName.get(n.trim().toLowerCase())).filter((x): x is string => !!x))]
-      update.run({ ...v, projectId, visualSource: visualSourceOf(clip), characterIds: JSON.stringify(ids) })
+      update.run({
+        ...v,
+        displayText: v.displayText ?? null,
+        projectId,
+        visualSource: visualSourceOf(clip),
+        characterIds: JSON.stringify(ids)
+      })
     }
     db.prepare(
       "UPDATE projects SET status = CASE WHEN status IN ('draft', 'script') THEN 'storyboard' ELSE status END, step = 3, updated_at = ? WHERE id = ?"
@@ -668,7 +684,8 @@ const CLIP_COLS: Partial<Record<keyof Clip, string>> = {
   mediaInMs: 'media_in_ms',
   voiceInMs: 'voice_in_ms',
   voiceOutMs: 'voice_out_ms',
-  voiceStartMs: 'voice_start_ms'
+  voiceStartMs: 'voice_start_ms',
+  displayText: 'display_text'
 }
 
 export function patchClip(id: string, patch: Partial<Clip>): void {
@@ -687,10 +704,10 @@ export function insertClipAfter(afterId: string, c: Clip): void {
     const after = getClip(afterId)
     db.prepare('UPDATE clips SET sort = sort + 1 WHERE project_id = ? AND sort > ?').run(after.projectId, after.sort)
     db.prepare(
-      `INSERT INTO clips (id, project_id, sort, title, story, visual_prompt, visual_source, narration, duration_ms, character_ids,
+      `INSERT INTO clips (id, project_id, sort, title, story, visual_prompt, visual_source, display_text, narration, duration_ms, character_ids,
          motion_type, camera_preset, motion_strength, video_prompt, transition, image_asset_id, video_asset_id, audio_asset_id,
          video_camera, video_strength, transition_ms, voice_gain_db, media_in_ms, voice_in_ms, voice_out_ms, voice_start_ms)
-       VALUES (@id, @projectId, @sort, @title, @story, @visualPrompt, @visualSource, @narration, @durationMs, @characterIds,
+       VALUES (@id, @projectId, @sort, @title, @story, @visualPrompt, @visualSource, @displayText, @narration, @durationMs, @characterIds,
          @motionType, @cameraPreset, @motionStrength, @videoPrompt, @transition, @imageAssetId, @videoAssetId, @audioAssetId,
          @videoCamera, @videoStrength, @transitionMs, @voiceGainDb, @mediaInMs, @voiceInMs, @voiceOutMs, @voiceStartMs)`
     ).run({ ...c, projectId: after.projectId, sort: after.sort + 1, characterIds: JSON.stringify(c.characterIds) })
@@ -698,8 +715,8 @@ export function insertClipAfter(afterId: string, c: Clip): void {
 }
 
 /** Text fields of a clip changed outside the editor's own saves (a split moves narration between clips). */
-export function patchClipText(id: string, patch: Partial<Pick<Clip, 'title' | 'story' | 'narration' | 'visualSource' | 'transition'>>): void {
-  const cols: Record<string, string> = { title: 'title', story: 'story', narration: 'narration', visualSource: 'visual_source', transition: 'transition' }
+export function patchClipText(id: string, patch: Partial<Pick<Clip, 'title' | 'story' | 'narration' | 'visualSource' | 'transition' | 'displayText'>>): void {
+  const cols: Record<string, string> = { title: 'title', story: 'story', narration: 'narration', visualSource: 'visual_source', transition: 'transition', displayText: 'display_text' }
   const entries = Object.entries(patch).filter(([k]) => k in cols)
   if (!entries.length) return
   getDb()

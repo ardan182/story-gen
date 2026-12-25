@@ -10,7 +10,7 @@ sedang dikerjakan, apa yang belum, dan keputusan yang mengikat. Dibaca oleh manu
   `inlineData`; file sumber `C:\Users\ardan\Downloads\bq-canvas-v6.html` (`version: '6.0.0'`, `refs: true`).
   Link lama `BVwtQWKD7CDc` (v4.0.0) **jangan dipakai**.
 - Extension "Mesin Video Gen": **v0.7.1**, `SHARE_URL = https://share.gemini.google/L6RntsdmOCGH`
-- Skema DB: `user_version` **14** (proyek uji 20 buah)
+- Skema DB: `user_version` **16** (proyek uji 20 buah)
 - Commit terakhir: `53ecbfa` (25 Des 2026 00:58)
 - Nama produk: **PABRIK CERITA** (`Pabrik Cerita`)
 - Repo: `https://github.com/ardan182/story-gen.git` (branch `main`)
@@ -72,6 +72,7 @@ dengan satu proyek tersimpan, satu timeline, dan hasil ekspor yang konsisten den
 | Pakaian ikut adegan | ✅ selesai | identitas (wajah/rambut/kulit) dikunci lembar; baju dari baris `Wardrobe` adegan (`custom outfit` menang); gaya tanpa baju/pose |
 | Durasi & panjang adegan | ✅ selesai | `DURATIONS` 30d·1·1.5·2·3·5·7·10 mnt + 20 mnt `soon`; `SCENE_SECONDS = 7` (12–20 kata), koreksi sekali >10 dtk, `clipCountFor` cap 120 |
 | Gaya visual | 17 gaya | grid 4 kolom di tab Ide; NPC Game punya gambar contoh `assets/styles/npcgame.webp` (640×358) |
+| Tema Tipografi | ✅ selesai | `Clip.displayText` menyimpan TEKS 1–6 kata persis dari narasi; gambar baru diminta menanamkannya ke ilustrasi dengan gaya pilihan pengguna (termasuk Stickman); banner aplikasi hanya untuk aset lama yang prompt-nya menandai banner lawas; ejaan hasil model tetap perlu cek visual live |
 | Thumbnail (sampul YouTube) | ✅ selesai | kartu THUMB pertama di grid + panel kanan; `thumbnail_json` + `thumbnail_asset_id`; 8 jenis; headline dicetak di gambar; tombol **Ide dari AI**; Unggah / Pakai gambar klip |
 | Tombol generate semua lembar | ✅ selesai | `generate:characterSheets(projectId, 'missing' \| 'all')`; unggahan sendiri (`meta.imported`) tidak ditimpa |
 | Grid storyboard | ✅ selesai | 9:16 → 8 kolom (`gap-2.5`), 16:9 → 4 kolom (`gap-3`), panel kanan 540 px |

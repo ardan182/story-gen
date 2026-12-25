@@ -182,6 +182,8 @@ export interface Clip {
   visualPrompt: string
   /** The story text the current visual plan was written from; null before any plan. */
   visualSource: string | null
+  /** Exact sentence the Tipografi theme draws over the picture (empty for other themes or legacy clips). */
+  displayText: string
   narration: string
   durationMs: number
   characterIds: string[]

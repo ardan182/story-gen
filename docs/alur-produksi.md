@@ -35,9 +35,15 @@ Skema JSON keluaran:
 ```
 world                         satu kalimat dunia cerita (tempat, era, teknologi, siapa orangnya)
 characters[]                  { name, identity (tubuh/wajah, tanpa baju), outfit (baju bawaan) }
-scenes[]                      { scene, setting, action, wardrobe[{name, source: reference|custom, outfit}],
+scenes[]                      { scene, text, setting, action, wardrobe[{name, source: reference|custom, outfit}],
                                 framing, avoid, characters[], camera, strength, motion, transition }
 ```
+
+`text` khusus tema **Tipografi**: frasa kontigu 1–6 kata yang disalin persis dari narasi; tema lain mengembalikan
+string kosong. `toSceneVisual` menyimpannya lewat `plannedDisplayText` ke `Clip.displayText` setelah validasi
+(tag suara dibersihkan). Kalau teks model hilang atau tidak valid, dipakai potongan deterministik maksimal enam
+kata dari awal narasi bersih. Teks ini tidak dimasukkan sebagai baris prompt berlabel; prompt gambar menerimanya
+terpisah sebagai TEKS yang harus dirender di dalam ilustrasi.
 
 Aturan penting di system prompt (dibuat setelah gambar keluar tidak sesuai cerita):
 
@@ -63,9 +69,12 @@ menyusun ulang semuanya. Pemeran lama tidak ditimpa; pemeran baru ditambahkan be
 
 - **Lembar karakter** (`sheetPrompt`): gaya + deskripsi pemeran, tampak depan/tiga perempat/samping, latar polos.
   Dibuat lebih dulu kalau model gambar menerima referensi (`maxRefs(model) > 0`).
-- **Gambar klip** (`clipPrompt`): adegan dulu, lalu pemeran (tubuh dari lembar karakter, baju mengikuti baris
-  `Wardrobe`), lalu gaya visual, lalu baris `Avoid` sebagai "Must not appear", lalu format frame. Lembar karakter
-  dikirim sebagai gambar referensi.
+- **Gambar klip** (`buildClipPrompt`): label `Setting/Action/Framing/Wardrobe/Avoid` diratakan agar tidak bocor
+  sebagai tulisan; setting, aksi, framing, baju, dan pemeran tetap dipertahankan. Untuk Tipografi, TEKS yang sudah
+  divalidasi dikutip terpisah dan diminta menjadi satu-satunya tulisan yang terbaca, terintegrasi dengan gaya
+  pilihan; larangan teks pada suffix gaya diganti menjadi `No other readable text, no watermark, no logo.`
+  Larangan teks pada `Avoid` dibuang khusus untuk Tipografi, larangan lain tetap. Aset baru menyimpan
+  `meta.bakedText`; overlay aplikasi hanya dipakai untuk gambar lama dengan marker prompt banner lawas.
 - **Video AI** (`generateClipVideo`): gambar klip + `videoPrompt` (atau prompt cadangan). Setiap prompt video
   diakhiri `NO_MUSIC` ("Silent clip: no background music...") dan audio dimatikan lewat parameter kalau
   modelnya punya (`sound: off`, `generate_audio: false`). Durasi video = durasi terpendek model yang menutup

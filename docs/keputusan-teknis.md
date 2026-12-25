@@ -85,3 +85,12 @@ startup (`warmUpEncryption`) mencegah kunci API tidak terbaca setelah aplikasi d
 ### YouTube embed diberi Referer berisi ID aplikasi
 Halaman dari `file://` tidak mengirim Referer, dan YouTube menolak embed tanpa identitas (Error 153). Header
 ditambahkan hanya untuk `https://www.youtube.com/embed/*`.
+
+### TEKS Tipografi menjadi bagian dari gambar; banner hanya untuk kompatibilitas lama
+Tema Tipografi menyimpan frasa 1–6 kata kontigu dari narasi di `Clip.displayText`. Prompt gambar meminta model
+menanamkan frasa itu sebagai satu-satunya tulisan terbaca, tanpa mengganti `styleId`; aturan `NO_TEXT` gaya
+diganti hanya saat TEKS ada dan label prompt diratakan agar tidak bocor ke bitmap. Hasil model tetap tidak
+dijamin mengeja benar, jadi gambar live perlu diperiksa. Aset baru menandai frasa di `meta.bakedText` dan tidak
+mendapat overlay aplikasi. Banner Poppins/ASS tetap hanya untuk aset lama yang prompt-nya membawa marker banner
+lawas; preview dan ekspor memakai keputusan marker yang sama. Jika TEKS aset baked diedit, UI menandai gambarnya
+basi dan meminta generate ulang, bukan menimpa gambar dengan banner.

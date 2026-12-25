@@ -224,6 +224,9 @@ const MIGRATIONS: string[] = [
   `,
   // Tema cerita di mode Narasi (story/pov/sejarah/tipografi/ensiklopedia/bisnis); proyek lama = story.
   `ALTER TABLE projects ADD COLUMN category TEXT NOT NULL DEFAULT 'story';
+  `,
+  // One shared display sentence per clip for the Tipografi theme; legacy clips start empty.
+  `ALTER TABLE clips ADD COLUMN display_text TEXT NOT NULL DEFAULT '';
   `
 ]
 

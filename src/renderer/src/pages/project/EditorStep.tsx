@@ -225,6 +225,7 @@ export function EditorStep() {
           aspect={project.aspectRatio}
           editor={project.editor}
           assets={assets}
+          category={project.category}
           editOverlays={tab === 'overlay'}
         />
         <Inspector tab={tab} clip={sel} index={selIndex} total={total} transitionId={transitionId} />

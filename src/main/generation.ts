@@ -4,9 +4,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, extname } from 'node:path'
 import { estimateWordTimings } from '@shared/captions'
 import { stripVoiceTags } from '@shared/speech'
-import { getStyle } from '@shared/styles'
-import type { Asset, Character, Clip, Job, Project, Thumbnail, ThumbnailKind, WordTiming } from '@shared/types'
+import { NO_TEXT, getStyle } from '@shared/styles'
+import { plannedDisplayText } from '@shared/typography'
+import type { Asset, AssetMeta, Character, Clip, Job, Project, Thumbnail, ThumbnailKind, WordTiming } from '@shared/types'
 import * as canvas from './canvas'
+import { buildClipPrompt, cardIdentity, cardOutfit, trimDot } from './clipPrompt'
 import { emit } from './events'
 import { runJob } from './jobs'
 import { assetAbsPath } from './paths'
@@ -69,101 +71,6 @@ function saveFile(projectId: string, folder: string, ext: string, bytes: Buffer)
 
 // ---------- prompts ----------
 
-/** Splits the storyboard's "Avoid:" line off the scene, so it can be phrased as a clear instruction. */
-function splitAvoid(visual: string): { scene: string; avoid: string } {
-  const lines = visual.split('\n')
-  const i = lines.findIndex((l) => /^\s*avoid\s*:/i.test(l))
-  if (i < 0) return { scene: visual.trim(), avoid: '' }
-  const avoid = lines[i].replace(/^\s*avoid\s*:\s*/i, '').replace(/\.$/, '').trim()
-  lines.splice(i, 1)
-  return { scene: lines.join('\n').trim(), avoid }
-}
-
-const INDOOR = /\b(indoor|indoors|inside|interior|room|office|kitchen|bedroom|living room|classroom|school|hospital|wardrobe|cafe|restaurant|shop|store|mall|market stall|hallway|corridor|lobby|elevator|basement|attic|garage|lab|laboratory|studio|library|mosque|church|temple interior|meeting room|conference)\b/i
-const OUTDOOR = /\b(outdoor|outdoors|outside|street|road|sidewalk|field|farm|forest|jungle|mountain|beach|sea|ocean|river|desert|sky|garden|park|yard|village|town|city|market|harbor|harbour|port|rooftop|alley|highway|bridge|stadium|playground|courtyard|plaza|car park|parking lot)\b/i
-
-/** Outdoor only when the scene clearly says so; a mixed scene (office room with a window) counts as indoor. */
-function isOutdoor(scene: string): boolean {
-  const indoor = INDOOR.test(scene)
-  const outdoor = OUTDOOR.test(scene)
-  if (indoor && !outdoor) return false
-  if (outdoor && !indoor) return true
-  // Ambiguous: "office with a window onto the street" stays indoors.
-  return false
-}
-
-/**
- * The image prompt for a clip. The scene comes first so the model gets the content right, then who the
- * characters are, then the art style. Clothing follows the scene's Wardrobe line when it has one, so a
- * character can change out of the outfit on their reference sheet (no spacesuit indoors).
- */
-const CUSTOM_RE = /^\s*(.+?)\s*-\s*custom outfit[^:]*:\s*(.+?)\s*$/i
-
-/** Character description without the "Default outfit:" sentence — identity only. */
-function cardIdentity(description: string): string {
-  return (description ?? '').replace(/\s*Default outfit:[\s\S]*$/i, '').replace(/\s+/g, ' ').trim().replace(/\.$/, '')
-}
-
-/** The "Default outfit: ..." text of a character card. */
-function cardOutfit(description: string): string {
-  const m = /Default outfit:\s*([\s\S]+)$/i.exec(description ?? '')
-  return (m?.[1] ?? '').trim()
-}
-
-function trimDot(s: string): string {
-  return s.trim().replace(/[.;,]+$/, '')
-}
-
-/** Clothing the scene overrides for one character, read from the Wardrobe line. Empty = default outfit. */
-function customOutfits(visual: string): Map<string, string> {
-  const out = new Map<string, string>()
-  // The Wardrobe line is one line; other lines (Framing, Avoid) follow it, so stop at the line end.
-  const m = /^[ \t]*wardrobe[ \t]*:[ \t]*(.+)$/im.exec(visual)
-  if (!m) return out
-  for (const part of m[1].split(/;\s*/)) {
-    const c = CUSTOM_RE.exec(part.trim())
-    if (c) out.set(c[1].trim().toLowerCase(), c[2].trim())
-  }
-  return out
-}
-
-function clipPrompt(project: Project, clip: Clip, chars: Character[], refNames: string[], limit: number): string {
-  const style = getStyle(project.styleId)
-  const { scene, avoid } = splitAvoid(clip.visualPrompt)
-  const custom = customOutfits(clip.visualPrompt)
-  const parts = [`Scene:\n${scene}`]
-  // The lock is identity only. Clothes are decided here, per character, and stated as ONE order —
-  // a "if the Wardrobe says so" conditional is not something an image model executes reliably.
-  const castLines = chars.map((c) => {
-    const wear = custom.get(c.name.trim().toLowerCase())
-    const identity = cardIdentity(c.description)
-    const who = identity ? `${c.name} (${identity})` : `${c.name} (body, face, hair and skin exactly as described${refNames.length ? ' and as on their reference sheet' : ''})`
-    return wear
-      ? `${who}: DO NOT copy the clothes from their reference sheet or card. In this scene ${c.name} wears ${trimDot(wear)}.`
-      : `${who}: wears the outfit from their reference sheet or card — ${trimDot(cardOutfit(c.description)) || 'the same clothes as in their reference sheet'}. Same colours, same garments, no prints, no logos, no extra accessories.`
-  })
-  if (castLines.length)
-    parts.push(
-      `Recurring characters in this scene. Their body, face, hair and skin never change; clothing follows each character's instruction below.\n${castLines.join('\n')}`
-    )
-  if (refNames.length)
-    parts.push(
-      `Reference images are character sheets, in this order: ${refNames.join(', ')}. They are the authority for face, body, hair and skin${custom.size ? ' ONLY — the clothes in this scene are the ones named above, not the ones on the sheets' : ' AND clothes (copy each outfit from its sheet)'}. ` +
-        'Do not copy the sheet layout, poses, neutral stance or plain background.'
-    )
-  parts.push(`Art style: ${style.prompt}`)
-  // A style may carry outdoor flavour (sky, street furniture). It is added only for open-air scenes, so
-  // an office never becomes a street.
-  if (style.environment && isOutdoor(`${scene}\n${clip.visualPrompt}`))
-    parts.push(`Environment flavour, outdoors only: ${style.environment}`)
-  if (avoid) parts.push(`Must not appear in the image: ${avoid}.`)
-  parts.push(`Frame format ${project.aspectRatio}, full-bleed composition.`)
-  const full = parts.join('\n\n')
-  if (full.length <= limit) return full
-  // Keep the scene first, so trimming only loses style detail.
-  return [scene, castLines.join('; '), avoid && `Must not appear: ${avoid}.`, style.prompt].filter(Boolean).join('\n\n')
-}
-
 function sheetPrompt(project: Project, c: Character): string {
   const style = getStyle(project.styleId)
   return [
@@ -187,8 +94,6 @@ function portraitPrompt(project: Project, c: Character): string {
 }
 
 // ---------- thumbnail (YouTube cover) ----------
-
-const NO_TEXT = 'No text, no letters, no captions, no watermark, no logo.'
 
 /** The words printed in the picture, one per line, uppercase; banding splits its first line on "|". */
 function thumbnailLines(t: Thumbnail): { lines: string[]; labels: [string, string] } {
@@ -350,7 +255,7 @@ async function saveCanvasImage(
   projectId: string,
   result: canvas.CanvasImageResult,
   prompt: string,
-  link: { clipId?: string | null; characterId?: string | null }
+  link: { clipId?: string | null; characterId?: string | null; meta?: AssetMeta }
 ): Promise<Asset> {
   if (!result?.data) throw new Error('Canvas selesai tanpa file gambar')
   const bytes = Buffer.from(result.data, 'base64')
@@ -367,7 +272,8 @@ async function saveCanvasImage(
     prompt,
     localPath: rel,
     width: size?.width ?? null,
-    height: size?.height ?? null
+    height: size?.height ?? null,
+    meta: link.meta
   })
   emit.asset(asset)
   return asset
@@ -389,13 +295,21 @@ export function generateClipImage(clipId: string): Job {
     const project = getProject(fresh.projectId)
     const chars = charactersOf(project.id).filter((c) => fresh.characterIds.includes(c.id))
     const refs = await referenceSheets(chars, ctx.signal)
-    const prompt = clipPrompt(project, fresh, chars, refs.map((r) => r.name), 4000)
+    const imageText = plannedDisplayText(project.category, fresh.displayText, fresh.narration)
+    const prompt = buildClipPrompt(project, fresh, chars, refs.map((r) => r.name), 4000)
     ctx.progress(0.12, 'Menggambar di Canvas Gemini')
     const result = await canvas.canvasImage(prompt, project.aspectRatio, refs, ctx.signal)
     ctx.progress(0.9, 'Menyimpan gambar')
-    const asset = await saveCanvasImage(project.id, result, prompt, { clipId })
-    patchClip(clipId, { imageAssetId: asset.id })
-    emit.clip({ clipId, patch: { imageAssetId: asset.id } })
+    const asset = await saveCanvasImage(project.id, result, prompt, {
+      clipId,
+      meta: imageText ? { bakedText: imageText } : undefined
+    })
+    const patch: Partial<Clip> = {
+      imageAssetId: asset.id,
+      ...(project.category === 'tipografi' ? { displayText: imageText } : {})
+    }
+    patchClip(clipId, patch)
+    emit.clip({ clipId, patch })
     const latest = getProject(project.id)
     const first = clipsOf(project.id)[0]
     if (!latest.coverAssetId || first?.id === clipId) touchProject(project.id, { coverAssetId: asset.id })

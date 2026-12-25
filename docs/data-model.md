@@ -33,6 +33,7 @@ dalam transaksi, lalu `user_version` dinaikkan.
 | 5 | `projects.video_resolution` |
 | 6 | `clips.video_camera`, `video_strength`, `transition_ms`, `voice_gain_db` |
 | 7 | `clips.media_in_ms`, `voice_in_ms`, `voice_out_ms`, `voice_start_ms` |
+| 16 | `clips.display_text` (`TEXT NOT NULL DEFAULT ''`); klip lama mulai tanpa TEKS tersimpan |
 
 **Aturan:** tambahkan migrasi baru di akhir. Jangan mengubah migrasi yang sudah ada, karena pengguna lama sudah
 menjalankannya.
@@ -60,6 +61,7 @@ Satu klip = satu adegan: gambar atau video, suara narasinya, dan geraknya.
 | `title`, `story`, `narration` | judul adegan, alur cerita (langkah Naskah), teks narasi (VO, boleh berisi tag `<short pause>` dll.) |
 | `visualPrompt` | prompt gambar berlabel: `Setting:`, `Action:`, `Wardrobe:`, `Framing:`, `Avoid:` |
 | `visualSource` | teks naskah saat rencana visual dibuat; kalau berbeda dari naskah sekarang, adegan perlu visual baru (`needsVisual`) |
+| `displayText` | frasa TEKS tema Tipografi (1–6 kata kontigu persis dari narasi; `''` = tidak ada). Disalin dari rencana visual atau dipilih sebagai fallback deterministik; diedit di Storyboard. Aset baru menyimpan hasilnya di `meta.bakedText`; aset lama tidak diubah otomatis |
 | `characterIds` | pemeran yang tampil |
 | `durationMs` | panjang klip di timeline (diatur ulang ke panjang suara setiap narasi direkam) |
 | `motionType` | `camera` (gerak kamera di atas gambar) atau `video` (video AI) |
@@ -97,7 +99,7 @@ Tambahkan di semua tempat berikut, atau data akan hilang diam-diam:
 | `remoteId`, `remoteUrl` | ID permintaan dan URL hasil di Higgsfield |
 | `localPath` | path relatif di folder proyek; `url` = `studio://asset/...` |
 | `durationMs`, `width`, `height` | hasil probe FFmpeg |
-| `meta` | JSON bebas, lihat di bawah |
+| `meta` | JSON bebas: audio memakai kunci di bawah; gambar Tipografi baru memakai `bakedText` untuk frasa yang diminta tertanam di gambar |
 
 `meta` untuk audio narasi:
 

@@ -14,7 +14,9 @@ import {
 } from '@shared/captions'
 import { cameraAt, cameraCss, transitionSecOf } from '@shared/motion'
 import { anchorOffset, contrastColor, overlayVisible, textEffects } from '@shared/overlays'
-import type { AspectRatio, Asset, EditorSettings, Overlay } from '@shared/types'
+import { typographyOverlayText } from '@shared/typography'
+import type { AspectRatio, Asset, EditorSettings, Overlay, StoryCategory } from '@shared/types'
+import { SceneHeadline } from '../../../components/SceneHeadline'
 import { IconButton, cx } from '../../../components/ui'
 import { timecode } from '../../../lib/format'
 import { auditionWindow, itemAt, updateOverlay, useAudition, useOverlayUi, usePlayback, type TimelineItem } from './engine'
@@ -230,6 +232,7 @@ export function Player({
   aspect,
   editor,
   assets,
+  category,
   editOverlays
 }: {
   items: TimelineItem[]
@@ -238,6 +241,7 @@ export function Player({
   aspect: AspectRatio
   editor: EditorSettings
   assets: Record<string, Asset>
+  category: StoryCategory | null | undefined
   /** The Overlay tab is open: overlays can be selected and dragged. */
   editOverlays: boolean
 }) {
@@ -291,6 +295,9 @@ export function Player({
   const fx = inTransition && prevClip ? transitionStyles(prevClip.transition, local / trSec) : null
 
   const shown = (editor.overlays ?? []).filter((o) => overlayVisible(o, viewT, total))
+  const legacyTypographyText = cur
+    ? typographyOverlayText(category, cur.clip.displayText, cur.clip.imageAssetId ? assets[cur.clip.imageAssetId] : null)
+    : null
 
   const jump = (dir: -1 | 1): void => {
     stopAudition()
@@ -325,6 +332,7 @@ export function Player({
           {cur && <Frame key={cur.clip.id} item={cur} local={local} playing={viewPlaying} style={{ ...fx?.cur, zIndex: 1 }} />}
           {next && <Frame key={next.clip.id} item={next} local={0} playing={false} style={{ opacity: 0, zIndex: 0 }} />}
         </div>
+        {cur && <SceneHeadline text={legacyTypographyText} />}
         {/* Logos sit under the captions and overlay text sits above them, as in the export. */}
         {shown
           .filter((o) => o.kind === 'image')

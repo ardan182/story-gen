@@ -200,11 +200,6 @@ export function Home() {
     setSynopsis('')
     const c = categoryOf(id)
     if (c.usualSec) setDurationSec(c.usualSec)
-    // Tipografi butuh gambar yang ramah teks besar; collage paling dekat di katalog kita.
-    const categoryStyle: Partial<Record<StoryCategory, string>> = {
-      tipografi: 'collage', ensiklopedia: 'documentary', bisnis: 'editorial', sejarah: 'archival'
-    }
-    if (styleId === 'stickman' && categoryStyle[id]) setStyleId(categoryStyle[id]!)
     setCategoryPickerOpen(false)
   }
 

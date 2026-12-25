@@ -1,4 +1,5 @@
 import { AlertCircle, Image as ImageIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { Asset, Clip, Job } from '@shared/types'
 import { isRunning } from '../store/project'
 import { Progress, cx } from './ui'
@@ -10,7 +11,8 @@ export function ClipVisual({
   video,
   job,
   large,
-  playVideo
+  playVideo,
+  children
 }: {
   clip: Clip
   image?: Asset | null
@@ -18,6 +20,7 @@ export function ClipVisual({
   job?: Job | null
   large?: boolean
   playVideo?: boolean
+  children?: ReactNode
 }) {
   const running = isRunning(job)
   const failed = job?.status === 'failed' && !image
@@ -39,6 +42,7 @@ export function ClipVisual({
           <span className={large ? 'text-sm' : 'text-[13px]'}>{failed ? 'Gagal dibuat' : 'Belum ada gambar'}</span>
         </div>
       )}
+      {children}
       {running && (
         // Over an older picture, blur it so it reads as "being replaced"; over nothing, stay opaque.
         <div

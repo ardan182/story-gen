@@ -123,6 +123,7 @@ export const useProject = create<ProjectState>((set, get) => {
         story: '',
         visualPrompt: '',
         visualSource: null,
+        displayText: '',
         narration: '',
         durationMs: 5000,
         characterIds: [],

@@ -9,6 +9,7 @@ semua aturan yang memengaruhi hasil ditulis di `src/shared/` dan dipakai dua sis
 | `captions.ts` | gaya caption, 15 font + metriknya, pemenggalan baris, potongan caption, kotak rounded | Player | exporter (ASS) |
 | `timeline.ts` | `voiceSpan`, `clipCaptionWords`, `musicSpan`, `splitNarration` | engine, Timeline | exporter, editing |
 | `overlays.ts` | posisi (anchor numpad), gaya teks overlay | Player, OverlayPanel | exporter |
+| `typography.ts` | validasi TEKS 1–6 kata, deteksi aset lama, dan layout kompatibilitas banner | Player, SceneHeadline | exporter |
 | `higgsfield.ts` | body permintaan model, durasi, resolusi | ModelSection | generation |
 
 ## Model timeline
@@ -57,6 +58,12 @@ Aturan edit (`renderer/src/pages/project/editor/Timeline.tsx`):
   pratinjau.
 - **Caption**: dirender di DOM dengan font yang sama dengan ekspor; pemenggalan baris memakai
   `layoutCaptionLines` dengan lebar dari canvas, sehingga barisnya sama dengan ekspor.
+- **Tipografi baru**: `Clip.displayText` diminta sebagai tulisan yang menyatu dengan bitmap gambar. `SceneHeadline`
+  hanya menggambar papan teks untuk aset lama yang `prompt`-nya mengandung marker banner lawas; aset tanpa marker
+  dan aset baru tidak mendapat overlay. Aturan ini sama di Storyboard, Player, dan ekspor.
+- **Storyboard**: panel punya kolom **Teks di gambar** dengan hitungan 1–6 kata. Mengubah teks setelah gambar
+  tertanam menandai gambar basi dan meminta generate ulang; tidak menutup tulisan lama dengan banner kedua. Di
+  kartu grid tema Tipografi, nomor klip dan lencana video pindah ke bawah supaya tidak menutupi lettering gambar.
 
 ## Ekspor (`src/main/exporter.ts`)
 
@@ -69,6 +76,8 @@ Aturan edit (`renderer/src/pages/project/editor/Timeline.tsx`):
      dengan cara yang sama.
 3. **Satu pass FFmpeg** untuk semuanya:
    - rantai `xfade` antar segmen (offset = awal segmen berikutnya, durasi = overlap);
+   - banner ASS hanya untuk aset Tipografi lama yang prompt-nya punya marker banner lawas; gambar baru sudah
+     membawa teks di bitmap dan tidak mendapat pass banner tambahan;
    - overlay gambar (`overlay` dengan `enable=between(t,...)`);
    - caption + teks overlay lewat filter `ass` (libass) dengan `fontsdir` berisi font bawaan;
    - audio: setiap suara `atrim` (potongan) → fade pendek kalau terpotong akhir klip → `volume` → `adelay`
@@ -84,6 +93,15 @@ Aturan edit (`renderer/src/pages/project/editor/Timeline.tsx`):
   `roundedRectPath`) di layer 0. Lebar teks diukur dari file TTF (`fontMetrics.ts`), dan baris dipecah dengan
   `layoutCaptionLines` yang sama dengan pratinjau.
 - Kata yang sedang diucapkan diwarnai lewat event per kata (`\c`).
+
+### Kompatibilitas banner Tipografi lama di ekspor
+
+- `buildBannerAss` hanya membuat ASS untuk aset yang prompt-nya memuat marker dari prompt banner lama; marker
+  tersebut menjadi pembeda yang sama dengan pratinjau. Gambar baru menyimpan `meta.bakedText` dan tidak diberi
+  banner kedua; aset lama yang tidak punya marker juga tidak mendapat overlay buatan.
+- Untuk aset lama yang memang memakai overlay, papan rounded dan teks Poppins ExtraBold tetap memakai
+  `typographyLayout` dan metrik TTF yang sama dengan pratinjau. `Segment.start` dan `own` mengatur waktunya;
+  pass `banner.ass` berada setelah xfade dan sebelum overlay logo serta pass caption/teks.
 
 ## Menambah fitur di editor: daftar periksa
 

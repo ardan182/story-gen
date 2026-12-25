@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,10 +22,12 @@ import {
 import { CAMERA_PRESETS, MOTION_STRENGTHS, cameraAt, cameraCss } from '@shared/motion'
 import { needsVisual } from '@shared/script'
 import { geminiVoiceName, geminiVoiceTone } from '@shared/models'
+import { isBakedTypographyStale, typographyOverlayText } from '@shared/typography'
 import type { Asset, Clip, Thumbnail, ThumbnailKind } from '@shared/types'
 import { AutoTextarea } from '../../components/AutoTextarea'
 import { CharacterAvatar } from '../../components/CharacterAvatar'
 import { ClipVisual } from '../../components/ClipVisual'
+import { SceneHeadline } from '../../components/SceneHeadline'
 import { Badge, Button, Chip, IconButton, Menu, Progress, Segmented, confirmDialog, cx, inputCls } from '../../components/ui'
 import { clipNumber, errorText, mmss, secLabel } from '../../lib/format'
 import { useNarration } from '../../lib/useNarration'
@@ -55,7 +57,17 @@ function useAudio(): { play: (url: string) => void; stop: () => void; playing: s
 }
 
 /** Loops the camera move over the clip image, so a picked move is visible right away without rendering. */
-function MotionPreview({ image, clip }: { image: Asset; clip: Clip }) {
+function MotionPreview({
+  image,
+  clip,
+  controlsAtBottom,
+  children
+}: {
+  image: Asset
+  clip: Clip
+  controlsAtBottom?: boolean
+  children?: ReactNode
+}) {
   const img = useRef<HTMLImageElement>(null)
   const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const mounted = useRef(false)
@@ -89,11 +101,16 @@ function MotionPreview({ image, clip }: { image: Asset; clip: Clip }) {
   return (
     <>
       <img ref={img} src={image.url} alt="" draggable={false} className="absolute inset-0 size-full object-cover will-change-transform" />
+      {children}
       <button
         type="button"
         aria-pressed={playing}
         onClick={() => setPlaying(!playing)}
-        className="absolute right-2.5 top-2.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-ink/80 px-3 text-xs font-medium text-paper hover:bg-ink"
+        className={cx(
+          'absolute right-2.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-ink/80 px-3 text-xs font-medium text-paper hover:bg-ink',
+          // Keep the preview toggle away from the Tipografi banner at the top.
+          controlsAtBottom ? 'bottom-2.5' : 'top-2.5'
+        )}
       >
         {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
         {playing ? 'Jeda pratinjau' : 'Putar pratinjau'}
@@ -323,6 +340,10 @@ function ClipPanel({ clip, index, total }: { clip: Clip; index: number; total: n
   const image = clip.imageAssetId ? assets[clip.imageAssetId] : null
   const video = clip.videoAssetId ? assets[clip.videoAssetId] : null
   const voice = clip.audioAssetId ? assets[clip.audioAssetId] : null
+  const legacyTypographyText = typographyOverlayText(project.category, clip.displayText, image)
+  const staleBakedImage = isBakedTypographyStale(image, clip.displayText)
+  const bakedText = typeof image?.meta.bakedText === 'string' ? image.meta.bakedText : null
+  const typographyWords = clip.displayText.trim() ? clip.displayText.trim().split(/\s+/).length : 0
   const imageJob = jobFor(jobs, 'image', { clipId: clip.id })
   const narration = useNarration()
   const videoJob = jobFor(jobs, 'video', { clipId: clip.id })
@@ -412,9 +433,13 @@ function ClipPanel({ clip, index, total }: { clip: Clip; index: number; total: n
       <div className="shrink-0 border-b border-line px-5 pb-3.5 pt-4">
         <div className={cx('relative overflow-hidden rounded-xl border-[1.5px] border-ink bg-paper', aspect)}>
           {image && !isRunning(imageJob) && clip.motionType === 'camera' ? (
-            <MotionPreview image={image} clip={clip} />
+            <MotionPreview image={image} clip={clip} controlsAtBottom={project.category === 'tipografi'}>
+              <SceneHeadline text={legacyTypographyText} />
+            </MotionPreview>
           ) : (
-            <ClipVisual clip={clip} image={image} video={video} job={imageJob} large playVideo />
+            <ClipVisual clip={clip} image={image} video={video} job={imageJob} large playVideo>
+              <SceneHeadline text={legacyTypographyText} />
+            </ClipVisual>
           )}
           {!image && !isRunning(imageJob) && (
             <div className="absolute inset-x-0 bottom-6 flex justify-center">
@@ -523,6 +548,36 @@ function ClipPanel({ clip, index, total }: { clip: Clip; index: number; total: n
                 )
               })}
             </div>
+          </div>
+        )}
+
+        {project.category === 'tipografi' && (
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-2">
+              <label htmlFor="teks-layar" className="text-sm font-semibold">
+                Teks di gambar
+              </label>
+              <span className="text-xs text-muted">{typographyWords}/6 kata</span>
+            </div>
+            <AutoTextarea
+              id="teks-layar"
+              minRows={2}
+              value={clip.displayText}
+              onChange={(e) => updateClip(clip.id, { displayText: e.target.value })}
+              placeholder="1–6 kata persis dari narasi"
+              className={cx(inputCls, 'py-2.5 text-sm leading-relaxed')}
+            />
+            <span className="text-xs text-muted">
+              Frasa pendek ini diminta menjadi bagian ilustrasi. Kalau kosong atau tidak cocok dengan narasi, dipilih otomatis sampai 6 kata dari narasi.
+            </span>
+            {staleBakedImage && (
+              <span className="text-xs text-accent-dark">
+                Gambar masih memuat “{bakedText}”. Buat ulang gambar supaya teks di ilustrasi sesuai.
+              </span>
+            )}
+            {typographyWords > 6 && (
+              <span className="text-xs text-accent-dark">Teks lebih dari 6 kata; gambar akan memakai frasa otomatis maksimal 6 kata.</span>
+            )}
           </div>
         )}
 
@@ -964,6 +1019,7 @@ export function StoryboardStep() {
               const on = !showThumb && c.id === sel?.id
               const imageJob = jobFor(jobs, 'image', { clipId: c.id })
               const ttsRunning = isRunning(jobFor(jobs, 'tts', { clipId: c.id }))
+              const typo = project.category === 'tipografi'
               const status = c.imageAssetId ? { label: 'Siap', tone: 'ok' as const } : isRunning(imageJob) ? { label: 'Proses', tone: 'warn' as const } : imageJob?.status === 'failed' ? { label: 'Gagal', tone: 'bad' as const } : { label: 'Draf', tone: 'draft' as const }
               return (
                 <button
@@ -985,10 +1041,32 @@ export function StoryboardStep() {
                       image={c.imageAssetId ? assets[c.imageAssetId] : null}
                       video={c.videoAssetId ? assets[c.videoAssetId] : null}
                       job={imageJob}
-                    />
-                    <span className="absolute left-1.5 top-1.5 rounded-md bg-ink px-1.5 py-0.5 font-mono text-[11px] text-paper">{clipNumber(i)}</span>
+                    >
+                      <SceneHeadline
+                        text={typographyOverlayText(
+                          project.category,
+                          c.displayText,
+                          c.imageAssetId ? assets[c.imageAssetId] : null
+                        )}
+                      />
+                    </ClipVisual>
+                    {/* Card badges move to the bottom for Tipografi so they never cover the image's lettering. */}
+                    <span
+                      className={cx(
+                        'absolute rounded-md bg-ink px-1.5 py-0.5 font-mono text-[11px] text-paper',
+                        typo ? 'bottom-1.5 left-1.5' : 'left-1.5 top-1.5'
+                      )}
+                    >
+                      {clipNumber(i)}
+                    </span>
                     {c.motionType === 'video' && (
-                      <span className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-md bg-ink text-paper" title="Video AI">
+                      <span
+                        className={cx(
+                          'absolute flex size-6 items-center justify-center rounded-md bg-ink text-paper',
+                          typo ? 'bottom-7 right-1.5' : 'right-2 top-2'
+                        )}
+                        title="Video AI"
+                      >
                         <Film className="size-3.5" />
                       </span>
                     )}

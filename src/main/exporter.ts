@@ -21,6 +21,7 @@ import {
 import { cameraPerspective, TRANSITIONS, transitionSecOf } from '@shared/motion'
 import { clipCaptionWords, musicSpan, voiceSpan } from '@shared/timeline'
 import { anchorOffset, contrastColor, overlayEnd, textEffects } from '@shared/overlays'
+import { TYPOGRAPHY_FONT, TYPOGRAPHY_PLATE, TYPOGRAPHY_TEXT, typographyLayout, typographyOverlayText } from '@shared/typography'
 import type { Asset, Clip, ExportOptions, ImageOverlay, Job, ProjectBundle, TextOverlay } from '@shared/types'
 import { emit } from './events'
 import { runJob, type TaskCtx } from './jobs'
@@ -251,6 +252,58 @@ function buildSrt(chunks: CaptionChunk[]): string {
   )
 }
 
+const BANNER_STYLES = [
+  `Style: TypoPlate,${TYPOGRAPHY_FONT.assName},48,&H00FFFFFF,&H00FFFFFF,&HFF000000,&HFF000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1`,
+  `Style: TypoText,${TYPOGRAPHY_FONT.assName},48,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,8,0,0,0,1`
+]
+
+/**
+ * Legacy Tipografi banner as a separate ASS pass. Only interim images whose stored prompt still carries
+ * the old app-banner marker qualify; baked images already contain their lettering and get no overlay.
+ */
+function buildBannerAss(bundle: ProjectBundle, segs: Segment[], w: number, h: number): string | null {
+  const measure = fontMeasure(join(fontsDir(), TYPOGRAPHY_FONT.file))
+  const events: string[] = []
+  for (const seg of segs) {
+    const asset = assetOf(bundle, seg.clip.imageAssetId)
+    const text = typographyOverlayText(bundle.project.category, seg.clip.displayText, asset)
+    if (!text) continue
+    const layout = typographyLayout(text, w, h, measure)
+    if (!layout) continue
+    const start = seg.start
+    const end = seg.start + seg.own
+    if (end <= start) continue
+    const p = layout.plate
+    const path = roundedRectPath(p.x, p.y, p.x + p.width, p.y + p.height, layout.radius)
+    events.push(
+      `Dialogue: 0,${assTime(start)},${assTime(end)},TypoPlate,,0,0,0,,{\\an7\\pos(0,0)\\p1\\bord0\\shad0\\1c${assInlineColor(TYPOGRAPHY_PLATE)}}${path}`
+    )
+    const fontSize = Math.max(8, Math.round(layout.fontSize * TYPOGRAPHY_FONT.cell))
+    const lines = layout.lines.map(escapeAss).join('\\N')
+    events.push(
+      `Dialogue: 1,${assTime(start)},${assTime(end)},TypoText,,0,0,0,,{\\an8\\pos(${Math.round(layout.centerX)},${Math.round(layout.textTop)})\\q2\\fs${fontSize}\\fn${TYPOGRAPHY_FONT.assName}\\b0\\bord0\\shad0\\1c${assInlineColor(TYPOGRAPHY_TEXT)}}${lines}`
+    )
+  }
+  if (!events.length) return null
+  const lines = [
+    '[Script Info]',
+    'ScriptType: v4.00+',
+    `PlayResX: ${w}`,
+    `PlayResY: ${h}`,
+    'WrapStyle: 0',
+    'ScaledBorderAndShadow: yes',
+    '',
+    '[V4+ Styles]',
+    'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+    ...BANNER_STYLES,
+    '',
+    '[Events]',
+    'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+    ...events
+  ]
+  return lines.join('\n') + '\n'
+}
+
 // ---------- timeline ----------
 
 interface Segment {
@@ -428,6 +481,7 @@ async function renderProject(ctx: TaskCtx, projectId: string, opts: ExportOption
       .map((o) => ({ o, asset: assetOf(bundle, o.assetId) }))
       .filter((x): x is { o: ImageOverlay; asset: Asset } => !!x.asset && existsSync(assetAbsPath(projectId, x.asset.localPath)))
     const useAss = burn || texts.length > 0
+    const bannerAss = buildBannerAss(bundle, segs, size.w, size.h)
     if (useAss) {
       const captions = burn
         ? {
@@ -438,6 +492,9 @@ async function renderProject(ctx: TaskCtx, projectId: string, opts: ExportOption
           }
         : null
       writeFileSync(join(tmp, 'captions.ass'), buildAss(captions, texts, total, size.w, size.h), 'utf8')
+    }
+    if (bannerAss) writeFileSync(join(tmp, 'banner.ass'), bannerAss, 'utf8')
+    if (useAss || bannerAss) {
       mkdirSync(join(tmp, 'fonts'), { recursive: true })
       for (const f of readdirSync(fontsDir()).filter((x) => x.endsWith('.ttf'))) copyFileSync(join(fontsDir(), f), join(tmp, 'fonts', f))
     }
@@ -452,6 +509,11 @@ async function renderProject(ctx: TaskCtx, projectId: string, opts: ExportOption
       graph.push(`${v}[${i + 1}:v]xfade=transition=${s.transition}:duration=${s.overlap.toFixed(6)}:offset=${segs[i + 1].start.toFixed(6)}${label}`)
       v = label
     })
+    // The Tipografi banner sits on the picture, below user logos and the caption pass.
+    if (bannerAss) {
+      graph.push(`${v}ass=banner.ass:fontsdir=fonts[bnr]`)
+      v = '[bnr]'
+    }
     // Logos and watermarks sit on the picture, under captions and overlay text.
     images.forEach(({ o, asset }, k) => {
       args.push('-i', assetAbsPath(projectId, asset.localPath))
