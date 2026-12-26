@@ -4,6 +4,9 @@ import { Toasts } from './components/Toasts'
 import { Home } from './pages/Home'
 import { Content } from './pages/Content'
 import { Autoclip } from './pages/Autoclip'
+import { SoundToText } from './pages/SoundToText'
+import { GudangIde } from './pages/GudangIde'
+import { CharacterSheetMaker } from './pages/CharacterSheetMaker'
 import { Product } from './pages/Product'
 import { Projects } from './pages/Projects'
 import { ProjectPage } from './pages/project/ProjectPage'
@@ -67,6 +70,9 @@ export function App() {
       {route.name === 'content' && <Content />}
       {route.name === 'product' && <Product />}
       {route.name === 'autoclip' && <Autoclip />}
+      {route.name === 'soundtotext' && <SoundToText />}
+      {route.name === 'gudangide' && <GudangIde />}
+      {route.name === 'charactersheet' && <CharacterSheetMaker />}
       {route.name === 'settings' && <Settings />}
       {route.name === 'project' && <ProjectPage key={route.id} id={route.id} />}
       <Toasts />

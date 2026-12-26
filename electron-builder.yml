@@ -21,6 +21,7 @@ asarUnpack:
   - node_modules/ffmpeg-static/**
   - '**/*.node'
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch: [x64]

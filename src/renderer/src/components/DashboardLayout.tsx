@@ -1,4 +1,4 @@
-import { BookOpen, Clapperboard, MessagesSquare, Scissors, ShoppingBag } from 'lucide-react'
+import { AudioLines, BookOpen, Clapperboard, Lightbulb, MessagesSquare, Scissors, ShoppingBag, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { StoryMode } from '@shared/types'
 import { cx } from './ui'
@@ -14,7 +14,7 @@ const CERITA: { id: StoryMode; label: string; icon: typeof BookOpen }[] = [
  * Sidebar Dashboard: Cerita (Narasi · Dialog · Motion), lalu Video Product dan Autoclip.
  * Only the Dashboard uses it — Proyek, Publish and the project workspace stay full width.
  */
-export function DashboardLayout({ children, section }: { children: ReactNode; section?: 'product' | 'autoclip' }) {
+export function DashboardLayout({ children, section }: { children: ReactNode; section?: 'product' | 'autoclip' | 'soundtotext' | 'gudangide' | 'charactersheet' }) {
   const { go, storyMode, setStoryMode } = useApp()
   const item = (on: boolean): string =>
     cx(
@@ -27,6 +27,15 @@ export function DashboardLayout({ children, section }: { children: ReactNode; se
       <aside className="flex min-h-0 flex-col border-r border-line bg-surface">
         <nav aria-label="Menu pembuatan" className="scroll-thin flex flex-col gap-1 overflow-y-auto px-3 pb-3 pt-6">
           <p className="px-2 pb-1 text-[11px] font-semibold tracking-[0.08em] text-ink-2">CERITA</p>
+          <button
+            type="button"
+            aria-current={section === 'gudangide' ? 'page' : undefined}
+            onClick={() => go({ name: 'gudangide' })}
+            className={item(section === 'gudangide')}
+          >
+            <Lightbulb className="size-[18px] shrink-0" />
+            Gudang Ide
+          </button>
           {CERITA.map((c) => (
             <button
               key={c.id}
@@ -45,6 +54,15 @@ export function DashboardLayout({ children, section }: { children: ReactNode; se
           <div className="my-3 h-px bg-line" />
           <button
             type="button"
+            aria-current={section === 'charactersheet' ? 'page' : undefined}
+            onClick={() => go({ name: 'charactersheet' })}
+            className={item(section === 'charactersheet')}
+          >
+            <Users className="size-[18px] shrink-0" />
+            Character Sheet Maker
+          </button>
+          <button
+            type="button"
             aria-current={section === 'product' ? 'page' : undefined}
             onClick={() => go({ name: 'product' })}
             className={item(section === 'product')}
@@ -60,6 +78,15 @@ export function DashboardLayout({ children, section }: { children: ReactNode; se
           >
             <Scissors className="size-[18px] shrink-0" />
             Autoclip
+          </button>
+          <button
+            type="button"
+            aria-current={section === 'soundtotext' ? 'page' : undefined}
+            onClick={() => go({ name: 'soundtotext' })}
+            className={item(section === 'soundtotext')}
+          >
+            <AudioLines className="size-[18px] shrink-0" />
+            Sound to Text
           </button>
         </nav>
       </aside>

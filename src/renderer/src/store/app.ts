@@ -7,6 +7,9 @@ export type Route =
   | { name: 'content' }
   | { name: 'product' }
   | { name: 'autoclip' }
+  | { name: 'soundtotext' }
+  | { name: 'gudangide' }
+  | { name: 'charactersheet' }
   | { name: 'settings'; back?: Route }
   | { name: 'project'; id: string }
 

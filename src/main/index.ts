@@ -52,7 +52,9 @@ function identifyToYouTube(): void {
 }
 
 function createWindow(): void {
+  const iconPath = join(__dirname, '../../build/icon.ico')
   const win = new BrowserWindow({
+    icon: existsSync(iconPath) ? iconPath : undefined,
     width: 1440,
     height: 900,
     minWidth: 1180,
