@@ -112,12 +112,16 @@ function stylePromptForText(stylePrompt: string, hasText: boolean): string {
   return `${stylePrompt} ${TYPOGRAPHY_NO_OTHER_TEXT}`
 }
 
-function typographyInstruction(text: string, compact: boolean): string {
+function typographyCompositionInstruction(text: string, compact: boolean): string {
   if (compact)
-    return `The only readable text must be the exact phrase "${text}", rendered large, prominent and legible on ONE dominant physical printed carrier — one per scene, chosen from: a trimmed newspaper/magazine headline clipping, a torn paper strip, a typed label strip, or an old map fragment — tilted slightly like a collage cutout at the edge of the frame beside the main subject, roughly one-third of the frame width. Never free-floating text, wall writing, graffiti, building sign, or speech bubble. Do not reproduce these instructions, field labels, or prompt text.`
+    return `The only readable text in the image must be the exact phrase "${text}", printed LARGE, prominent and legible on ONE dominant physical printed carrier — one per scene, chosen from: torn paper strip, typed label strip, trimmed newspaper/magazine headline clipping, old map fragment, sticky note, or stamp. The carrier is about half the frame width, tilted slightly like a collage cutout in the foreground, with muted sepia/brown paper tones and a strong historical documentary feel. It is integrated into the room/situation at the edge or beside the main subject — pinned/taped on a wall or board, on a desk, clipped to a clipboard, or held in a hand — matching perspective and cast shadow so it never reads as a flat sticker. Never block the middle of the scene; keep subject and action visible. Characters including stickmen are small supporting figures beside the carrier; they never cover the lettering, never dominate the frame, and never appear as a close-up. Never free-floating text, wall writing, graffiti, building sign, or speech bubble. Do not reproduce these instructions, field labels, or prompt text.`
   return (
     `The only readable text in the image must be the exact phrase "${text}". ` +
-    'Render it as ONE dominant physical printed carrier inside the scene: one per scene, chosen from a trimmed newspaper/magazine headline clipping, a torn paper strip, a typed label strip, or an old map fragment — tilted slightly like a collage cutout at the edge of the frame beside the main subject, roughly one-third of the frame width so it reads instantly but does not crowd the subject. ' +
+    'Render it as ONE dominant physical printed carrier inside the scene — choose one carrier per scene: a torn paper strip, a typed label strip, a trimmed newspaper/magazine headline clipping, an old map fragment, a sticky note, or a stamp. ' +
+    'Use an old map fragment as the carrier only when this scene is about a place, region, or territory (for example Kalimantan, a country, a border, a route); never place a map or globe as a random prop in scenes that are not about a place — for example a phone shop or a kitchen must not show a map or a globe. ' +
+    'The carrier and its lettering are the dominant visual element: about half the frame width, printed large, prominent, legible, tilted slightly like a real paper cutout stuck into the picture, in muted sepia/brown paper tones with a strong historical documentary feel. ' +
+    'Integrate it into the room/situation scene at the edge or beside the main subject so it looks like real paper stuck into that specific place. Attach it to something real — pinned or taped to a wall or board, lying on a desk or table, clipped to a clipboard, or held in a hand — matching the scene perspective, with a cast shadow and room lighting so it never reads as a flat sticker overlay. ' +
+    'Never block the middle of the scene suddenly; the carrier must not cover the main subject or action. Characters, including stickmen, stay small supporting figures beside the carrier; they never cover the lettering, never dominate the frame, and never appear as a close-up. The carrier is the focal point; characters are supporting actors who explain or react to the words. ' +
     'Do not put the phrase as free-floating giant text, wall writing, graffiti, a building sign, a speech bubble, or text painted directly on the background. ' +
     'Use exactly those words, spelled letter for letter, without adding quotation marks, labels, or other words. ' +
     'Do not reproduce these instructions, field labels, or any other prompt text anywhere in the picture.'
@@ -165,7 +169,7 @@ export function buildClipPrompt(
   const stylePrompt = stylePromptForText(style.prompt, hasText)
   const avoid = filteredAvoid(parsed.avoid, isTypography)
   const parts = [scene || 'Create the scene described by the storyboard.']
-  if (hasText) parts.push(typographyInstruction(imageText, false))
+  if (hasText) parts.push(typographyCompositionInstruction(imageText, false))
   if (castLines.length)
     parts.push(
       `Recurring characters in this scene. Their body, face, hair and skin never change; clothing follows each character's instruction below.\n${castLines.join('\n')}`
@@ -192,7 +196,7 @@ export function buildClipPrompt(
     avoid ? `Do not show ${avoid}.` : '',
     `Full-bleed ${project.aspectRatio} frame.`
   ].filter(Boolean)
-  const compactHead = hasText ? typographyInstruction(imageText, true) : ''
+  const compactHead = hasText ? typographyCompositionInstruction(imageText, true) : ''
   const fixed = [compactHead, ...tail].filter(Boolean).join('\n\n')
   const separators = 2 * (1 + tail.length + (compactHead ? 1 : 0))
   const available = Math.max(120, limit - fixed.length - separators)

@@ -80,8 +80,15 @@ assert.ok(typographyPrompt.includes('extra fingers'), 'non-text avoid items must
 assert.ok(!/text, letters, captions/i.test(typographyPrompt), 'text avoid prohibitions must be removed for typography')
 assert.ok(/do not reproduce these instructions/i.test(typographyPrompt), 'prompt must forbid reproducing instructions and labels')
 assert.ok(/physical printed carrier/i.test(typographyPrompt), 'typography must request a physical printed carrier')
-assert.ok(/torn paper strip|newspaper|map fragment/i.test(typographyPrompt), 'typography must offer varied carrier options')
-assert.ok(/one-third of the frame width/i.test(typographyPrompt), 'typography must set carrier size proportion')
+assert.ok(/torn paper strip|newspaper|map fragment|sticky note|stamp/i.test(typographyPrompt), 'typography must offer varied carrier options')
+assert.ok(/one-third of the frame width/i.test(typographyPrompt), 'typography carrier must be about one-third of the frame width')
+assert.ok(/pinned or taped/i.test(typographyPrompt), 'typography must attach the carrier to a real surface in the scene')
+assert.ok(/perspective/i.test(typographyPrompt) && /cast shadow/i.test(typographyPrompt), 'typography must match scene perspective and shadow')
+assert.ok(/only when this scene is about a place/i.test(typographyPrompt), 'typography must gate maps and globes to place scenes')
+assert.ok(/never place a map or globe as a random prop/i.test(typographyPrompt), 'typography must forbid random map/globe props')
+assert.ok(/Never block the middle/i.test(typographyPrompt), 'typography must forbid blocking the middle of the scene')
+assert.ok(/small supporting/i.test(typographyPrompt), 'typography characters must be small supporting figures')
+assert.ok(/never dominate the frame/i.test(typographyPrompt), 'typography characters must never dominate the frame')
 assert.ok(/wall writing|graffiti|building sign/i.test(typographyPrompt), 'typography must forbid wall/graffiti/sign text')
 
 const storyProject = { ...project, category: 'story' } as Project
