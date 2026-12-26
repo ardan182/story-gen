@@ -91,7 +91,7 @@ function ThemePicker({ onPick }: { onPick: (id: StoryCategory) => void }) {
   return (
     <div className="flex flex-col gap-2">
       <span className="text-[12px] font-semibold text-muted">Tema cerita</span>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         {STORY_CATEGORIES.map((c) => (
           <button
             key={c.id}
@@ -100,7 +100,7 @@ function ThemePicker({ onPick }: { onPick: (id: StoryCategory) => void }) {
             onClick={() => onPick(c.id)}
             className="group flex flex-col overflow-hidden rounded-xl border border-line-2 bg-surface text-left hover:border-ink-2"
           >
-            <span className="relative block h-28 w-full overflow-hidden bg-sand">
+            <span className="relative block h-24 w-full overflow-hidden bg-sand">
               <StyleSwatch styleId={CATEGORY_PREVIEW_STYLE[c.id]} className="size-full" />
               <span className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
               <span className="absolute bottom-2 left-3 text-sm font-bold text-white drop-shadow">{c.name}</span>

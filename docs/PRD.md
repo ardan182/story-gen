@@ -11,7 +11,7 @@ sedang dikerjakan, apa yang belum, dan keputusan yang mengikat. Dibaca oleh manu
   Link lama `BVwtQWKD7CDc` (v4.0.0) **jangan dipakai**.
 - Extension "Mesin Video Gen": **v0.7.1**, `SHARE_URL = https://share.gemini.google/L6RntsdmOCGH`
 - Skema DB: `user_version` **16** (proyek uji 20 buah)
-- Commit terakhir: `53ecbfa` (25 Des 2026 00:58)
+- Commit terakhir: `7912064` (26 Des 2026 01:57 WIB) — PRD, data-model, editor-dan-ekspor, keputusan-teknis, masalah-diketahui diselaraskan dengan baked text tipografi; `Home.tsx` tema cerita modal grid 3 kolom + swatch h-24. Commit lokal, **push belum** (remote HTTPS butuh kredensial interaktif di Windows; gua nggak bisa ngetik kredensial elo lewat chat).
 - Nama produk: **PABRIK CERITA** (`Pabrik Cerita`)
 - Repo: `https://github.com/ardan182/story-gen.git` (branch `main`)
 - Folder kerja: `D:\_ARDAN\_project\story generate`
@@ -244,10 +244,12 @@ setelah tab Canvas terbuka.
 
 ### 3.11 Beranda dirapikan (19 Des 2026)
 
-- Kotak **"Cari proyek"** di header beranda dihapus (`Home.tsx`: import `Search`, state `query`, penyaring `visible`).
+- Kotak **“Cari proyek”** di header beranda dihapus (`Home.tsx`: import `Search`, state `query`, penyaring `visible`).
   Chip filter status tetap. Alasannya: Ardan akan membuat halaman **Proyek** terpisah untuk mengatur semua
   video, jadi pencarian di beranda tidak perlu.
-- Tagline di bawah nama produk (beranda) "by Bang Tutorial" → **"pabrik video AI"** (`Logo.tsx`).
+- Modal tema cerita beranda: grid **2 kolom** → **3 kolom** (`grid-cols-3`); swatch **h-28** → **h-24**
+  (`Home.tsx` baris 187 dan 194). Grid kartu proyek di bawah tetap `grid-cols-4` (baris 299).
+- Tagline di bawah nama produk (beranda) “by Bang Tutorial” → **“pabrik video AI”** (`Logo.tsx`).
 - Atribusi Bang Tutorial yang tersisa: `AboutSection.tsx` (link channel) dan `devharness.ts` (teks uji) —
   dibiarkan sesuai keputusan "ganti Logo saja".
 
