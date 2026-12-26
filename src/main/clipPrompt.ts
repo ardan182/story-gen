@@ -114,11 +114,12 @@ function stylePromptForText(stylePrompt: string, hasText: boolean): string {
 
 function typographyInstruction(text: string, compact: boolean): string {
   if (compact)
-    return `The only readable text must be the exact phrase "${text}", rendered large, prominent, legible and integrated with the selected visual style without covering the main subject. Do not reproduce these instructions, field labels, or prompt text.`
+    return `The only readable text must be the exact phrase "${text}", rendered large, prominent and legible on ONE dominant physical printed carrier — one per scene, chosen from: a trimmed newspaper/magazine headline clipping, a torn paper strip, a typed label strip, or an old map fragment — tilted slightly like a collage cutout at the edge of the frame beside the main subject, roughly one-third of the frame width. Never free-floating text, wall writing, graffiti, building sign, or speech bubble. Do not reproduce these instructions, field labels, or prompt text.`
   return (
     `The only readable text in the image must be the exact phrase "${text}". ` +
-    'Render it as large, prominent, clearly legible lettering integrated into the artwork and matching the selected visual style, ' +
-    'placed so it does not cover the main subject or action. Use exactly those words, spelled letter for letter, without adding quotation marks, labels, or other words. ' +
+    'Render it as ONE dominant physical printed carrier inside the scene: one per scene, chosen from a trimmed newspaper/magazine headline clipping, a torn paper strip, a typed label strip, or an old map fragment — tilted slightly like a collage cutout at the edge of the frame beside the main subject, roughly one-third of the frame width so it reads instantly but does not crowd the subject. ' +
+    'Do not put the phrase as free-floating giant text, wall writing, graffiti, a building sign, a speech bubble, or text painted directly on the background. ' +
+    'Use exactly those words, spelled letter for letter, without adding quotation marks, labels, or other words. ' +
     'Do not reproduce these instructions, field labels, or any other prompt text anywhere in the picture.'
   )
 }
