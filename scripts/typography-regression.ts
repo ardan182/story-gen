@@ -79,6 +79,10 @@ assert.ok(typographyPrompt.includes('yellow raincoat'), 'wardrobe information mu
 assert.ok(typographyPrompt.includes('extra fingers'), 'non-text avoid items must be preserved')
 assert.ok(!/text, letters, captions/i.test(typographyPrompt), 'text avoid prohibitions must be removed for typography')
 assert.ok(/do not reproduce these instructions/i.test(typographyPrompt), 'prompt must forbid reproducing instructions and labels')
+assert.ok(/physical printed carrier/i.test(typographyPrompt), 'typography must request a physical printed carrier')
+assert.ok(/torn paper strip|newspaper|map fragment/i.test(typographyPrompt), 'typography must offer varied carrier options')
+assert.ok(/one-third of the frame width/i.test(typographyPrompt), 'typography must set carrier size proportion')
+assert.ok(/wall writing|graffiti|building sign/i.test(typographyPrompt), 'typography must forbid wall/graffiti/sign text')
 
 const storyProject = { ...project, category: 'story' } as Project
 const storyPrompt = buildClipPrompt(storyProject, clip, chars, [], 4000)
