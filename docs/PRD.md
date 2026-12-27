@@ -4,14 +4,14 @@ Dokumen ini adalah **sumber kebenaran tunggal** untuk status produk: apa yang su
 sedang dikerjakan, apa yang belum, dan keputusan yang mengikat. Dibaca oleh manusia dan AI agent
 (Dadang/Hermes, opencode, Claude Code) sebelum menyentuh kode, supaya konteks tidak hilang antar sesi.
 
-- Versi dokumen: 1.2 · 25 Desember 2026
+- Versi dokumen: 1.3 · 27 Desember 2026
 - Versi aplikasi saat ini: 1.0.0 (belum naik setelah rename)
 - App Canvas Gemini: **v6.0.0** (`https://share.gemini.google/L6RntsdmOCGH`) — mengirim lembar karakter sebagai
   `inlineData`; file sumber `C:\Users\ardan\Downloads\bq-canvas-v6.html` (`version: '6.0.0'`, `refs: true`).
   Link lama `BVwtQWKD7CDc` (v4.0.0) **jangan dipakai**.
 - Extension "Mesin Video Gen": **v0.7.1**, `SHARE_URL = https://share.gemini.google/L6RntsdmOCGH`
 - Skema DB: `user_version` **16** (proyek uji 20 buah)
-- Commit terakhir: `7912064` (26 Des 2026 01:57 WIB) — PRD, data-model, editor-dan-ekspor, keputusan-teknis, masalah-diketahui diselaraskan dengan baked text tipografi; `Home.tsx` tema cerita modal grid 3 kolom + swatch h-24. Commit lokal, **push belum** (remote HTTPS butuh kredensial interaktif di Windows; gua nggak bisa ngetik kredensial elo lewat chat).
+- Commit terakhir: `57e3484` (27 Des 2026) — sudah **di-push** ke `main`; logo PC baru + ikon aplikasi Windows, halaman coming soon Sound to Text / Gudang Ide / Character Sheet Maker, badge "Coming soon" dihapus dari sidebar. Commit sebelumnya `7912064` (PRD + modal tema 3 kolom), `c67c3e9` (tuning tipografi).
 - Nama produk: **PABRIK CERITA** (`Pabrik Cerita`)
 - Repo: `https://github.com/ardan182/story-gen.git` (branch `main`)
 - Folder kerja: `D:\_ARDAN\_project\story generate`
@@ -80,6 +80,11 @@ dengan satu proyek tersimpan, satu timeline, dan hasil ekspor yang konsisten den
 | Pemeran yatim dibersihkan | ✅ selesai | saat naskah disusun ulang: pemeran tanpa lembar yang tidak disebut naskah baru dihapus; yang punya lembar dipertahankan |
 | Kotak "Cari proyek" di beranda | ␡ dihapus 19 Des 2026 | atas keputusan Ardan; filter chip status (`Semua/Draf/Dalam proses/Diekspor`) tetap. Kembalikan bila proyek banyak (cuma di `Home.tsx`) |
 | Tagline logo | ✅ selesai | "by Bang Tutorial" → **"pabrik video AI"** (19 Des 2026) |
+| Logo produk | ✅ selesai | logo PC dari `PS-logo.png` (latar checkerboard dibuang → transparan), `src/renderer/src/assets/logo.png` 256×256 dipakai `Logo.tsx` (`<img>`); teks & tagline tetap (26–27 Des 2026) |
+| Ikon aplikasi Windows | ✅ selesai | `build/icon.ico` multi-size 16–256; `BrowserWindow.icon` (bila file ada) + `electron-builder.yml` `win.icon: build/icon.ico`; sebelumnya ikon default Electron |
+| Menu Sound to Text | ⬜ halaman kosong | menu sidebar di bawah Autoclip; `pages/SoundToText.tsx` "Segera hadir" — fitur belum diimplementasikan |
+| Menu Gudang Ide | ⬜ halaman kosong | menu paling atas group CERITA sebelum Narasi; `pages/GudangIde.tsx` "Segera hadir" — fitur belum diimplementasikan |
+| Menu Character Sheet Maker | ⬜ halaman kosong | menu tepat di atas Video Product; `pages/CharacterSheetMaker.tsx` "Segera hadir" — fitur belum diimplementasikan |
 | Video AI | ⛔ belum tersedia | tombol tetap ada, pesan "belum tersedia"; Nexa/Muse/Flow belum disambungkan (Fase C) |
 | Narasi (TTS) | ⚠️ jalan, **ada PR terbuka** | Gemini TTS (`gemini-3.8-flash-tts`) terbukti; ElevenLabs atau file unggahan sebagai opsi. 25 Des: Ardan bilang "belum beres sih narasi juga" — **detail belum disebut** (lihat §3.18) |
 | Caption (Whisper) | ✅ jalan | whisper.cpp lokal (`timedBy: whisper-dtw`), 44/44 klip ber-audio di dua proyek uji |
@@ -370,8 +375,7 @@ Layar utama dipecah: **menu bar atas** tetap ada di semua halaman dashboard (`Da
 dalam proyek tetap fullscreen tanpa sidebar; Pengaturan tetap memakai sidebar internalnya.
 
 - `components/DashboardLayout.tsx` (baru): grid `[240px_minmax(0,1fr)]`; isi sidebar = label **CERITA**
-  (selalu terbuka, bukan accordion) → **Narasi · Dialog · Motion**, garis pemisah, lalu **Video Product** dan
-  **Autoclip**. Item aktif `bg-ink text-paper`, item lain `hover:bg-sand`, gaya sama dengan nav Pengaturan.
+  (selalu terbuka, bukan accordion) → **Gudang Ide** (ditambah 27 Des, §3.20) · **Narasi · Dialog · Motion**, garis pemisah, lalu **Character Sheet Maker** (27 Des) · **Video Product** · **Autoclip** · **Sound to Text** (27 Des). Item aktif `bg-ink text-paper`, item lain `hover:bg-sand`, gaya sama dengan nav Pengaturan.
 - **Opsi A**: klik Narasi/Dialog/Motion hanya mengganti `storyMode` di store (`useApp.storyMode`, default
   `narasi`) lalu kembali ke Dashboard. Kotak ide di Dashboard berubah judul, placeholder, 3 contoh ide, dan
   judul halaman per mode; tombol **Mulai** membuat proyek dengan `storyMode` tersimpan.
@@ -414,7 +418,29 @@ dalam proyek tetap fullscreen tanpa sidebar; Pengaturan tetap memakai sidebar in
   dan di-resize ke 640×358 lalu disimpan sebagai webp. Isinya scene penuh (CJ + jalanan Los Santos), bukan
   satu tokoh di latar polos seperti 16 preview lain — Ardan menerima itu.
 
-## 4. Backlog berurutan (status per 25 Des 2026)
+### 3.20 Logo baru, ikon aplikasi Windows, tiga menu coming soon (26–27 Des 2026)
+
+- **Logo produk**: `PS-logo.png` (1024×1024, aslinya JPEG dengan latar checkerboard ter-print) diolah: komponen
+  netral-terang (checkerboard) dijadikan transparan, garis putih kontur P dipertahankan → PNG transparan;
+  disimpan `src/renderer/src/assets/logo.png` (256×256). `Logo.tsx` sekarang `import logoUrl` + `<img>`
+  (SVG stickman lama dihapus); teks **Pabrik Cerita** + tagline tidak berubah. `PS-logo.png` tetap di root
+  repo, tidak dihapus.
+- **Ikon aplikasi Windows**: `build/icon.ico` multi-size (16, 24, 32, 48, 64, 128, 256; entri PNG-compressed).
+  `src/main/index.ts` → `BrowserWindow({ icon })` hanya bila `../../build/icon.ico` ada (aman di packaged);
+  `electron-builder.yml` → `win.icon: build/icon.ico`. Sebelumnya app memakai ikon default Electron.
+- **Tiga menu coming soon** (route baru di `store/app.ts`, render di `App.tsx`, tombol di `DashboardLayout.tsx`;
+  prop `section` ditambah `soundtotext`, `gudangide`, `charactersheet`):
+  - **Gudang Ide** — `pages/GudangIde.tsx` — posisi paling atas group **CERITA**, sebelum Narasi.
+  - **Character Sheet Maker** — `pages/CharacterSheetMaker.tsx` — posisi tepat di atas **Video Product**.
+  - **Sound to Text** — `pages/SoundToText.tsx` — posisi di bawah **Autoclip**.
+  - Ketiganya halaman kosong: ikon + judul + deskripsi + kotak "Segera hadir. Halaman ini masih kosong."
+    Fitur aslinya **belum** diimplementasikan.
+  - Badge `Coming soon` di sidebar sempat dipasang di tiga menu itu, lalu **dihapus** atas permintaan Ardan
+    (27 Des) — menu tampil polos seperti item lain.
+- Verifikasi: `typecheck:web` 0, `typecheck:node` 0, `npm run build` lulus, `git diff --check` bersih; push ke
+  `main` di commit `57e3484`, working tree bersih.
+
+## 4. Backlog berurutan (status per 27 Des 2026)
 
 ### Fase A — Sambungkan extension ke aplikasi — ✅ SELESAI
 

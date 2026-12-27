@@ -195,11 +195,9 @@ export function Home() {
       .slice(0, HOME_LIMIT)
   }, [projects, filter])
 
+  // Ganti tema tidak boleh menghapus ide atau menimpa durasi yang sudah dipilih user.
   const pickCategory = (id: StoryCategory): void => {
     setCategory(id)
-    setSynopsis('')
-    const c = categoryOf(id)
-    if (c.usualSec) setDurationSec(c.usualSec)
     setCategoryPickerOpen(false)
   }
 

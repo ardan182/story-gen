@@ -246,12 +246,7 @@ export function IdeaStep() {
                       key={c.id}
                       on={project.category === c.id}
                       title={c.note}
-                      onClick={() => {
-                        updateProject({
-                          category: c.id,
-                          ...(c.usualSec ? { durationSec: c.usualSec } : {}),
-                        })
-                      }}
+                      onClick={() => updateProject({ category: c.id })}
                       className="h-10 px-4"
                     >
                       {c.name}
