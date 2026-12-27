@@ -441,25 +441,6 @@ function ClipPanel({ clip, index, total }: { clip: Clip; index: number; total: n
               <SceneHeadline text={legacyTypographyText} />
             </ClipVisual>
           )}
-          {!image && !isRunning(imageJob) && (
-            <div className="absolute inset-x-0 bottom-6 flex justify-center">
-              {clip.visualPrompt.trim() ? (
-                <Button variant="accent" icon={<Sparkles className="size-4" />} onClick={() => void run(() => window.api.generate.clipImage(clip.id))}>
-                  Generate gambar
-                </Button>
-              ) : (
-                <Button
-                  variant="accent"
-                  icon={<Sparkles className="size-4" />}
-                  title="Prompt visual klip ini belum ada. Susun dulu supaya gambar sesuai naskah."
-                  loading={planning}
-                  onClick={() => void planVisuals()}
-                >
-                  Buat visual dulu
-                </Button>
-              )}
-            </div>
-          )}
           {versions.length > 1 && (
             <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 rounded-[10px] border border-ink bg-surface/95 p-1.5">
               {versions.slice(-5).map((v, i, arr) => (
@@ -486,7 +467,7 @@ function ClipPanel({ clip, index, total }: { clip: Clip; index: number; total: n
 
       <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
         <div className="flex flex-wrap gap-2">
-          {image && (
+          {image ? (
             <Button
               size="sm"
               icon={<RefreshCw className="size-4" />}
@@ -494,6 +475,28 @@ function ClipPanel({ clip, index, total }: { clip: Clip; index: number; total: n
               onClick={() => void run(() => window.api.generate.clipImage(clip.id))}
             >
               Generate ulang
+            </Button>
+          ) : clip.visualPrompt.trim() ? (
+            <Button
+              size="sm"
+              variant="accent"
+              icon={<Sparkles className="size-4" />}
+              loading={isRunning(imageJob)}
+              onClick={() => void run(() => window.api.generate.clipImage(clip.id))}
+            >
+              Generate gambar
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="accent"
+              icon={<Sparkles className="size-4" />}
+              title="Prompt visual klip ini belum ada. Susun dulu supaya gambar sesuai naskah."
+              loading={planning}
+              disabled={isRunning(imageJob)}
+              onClick={() => void planVisuals()}
+            >
+              Buat visual dulu
             </Button>
           )}
           <Button size="sm" icon={<Pencil className="size-4" />} onClick={() => setEditPrompt(!editPrompt)}>
