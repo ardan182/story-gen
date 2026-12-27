@@ -74,7 +74,7 @@ function saveFile(projectId: string, folder: string, ext: string, bytes: Buffer)
 function sheetPrompt(project: Project, c: Character): string {
   const style = getStyle(project.styleId)
   return [
-    style.prompt,
+    style.referencePrompt ?? style.prompt,
     `Character reference sheet for "${c.name}": ${c.description}. The character is ${style.characterHint}.`,
     'Create a clean panoramic character reference sheet in a 19:6 landscape composition with exactly TWO horizontal sections and NINE panels total. TOP SECTION — FULL BODY TURNAROUND: four evenly spaced full-body views of the SAME character, ordered left to right as: front view (facing the viewer), one profile facing the LEFT edge of the image, one profile facing the RIGHT edge of the image (the two profiles face opposite sides), back view (facing away). BOTTOM SECTION — FACE ANGLE TURNAROUND: five evenly spaced close-up head-and-shoulders views of the SAME character. The head turns in one continuous sweep across the row, left to right: panel 1 front face (facing the viewer); panel 2 three-quarter face turned toward the LEFT side of the image; panel 3 full LEFT profile with the nose pointing to the LEFT edge of the image; panel 4 full RIGHT profile with the nose pointing to the RIGHT edge of the image; panel 5 three-quarter face turned toward the RIGHT side of the image. Panels 3 and 4 are the two full profiles and must face OPPOSITE directions: one looks to the left edge, the other looks to the right edge. Panels 2 and 5 are the two three-quarter views and must also face OPPOSITE directions: panel 2 turns left, panel 5 turns right. Never draw two views facing the same way. Every face panel must show a DIFFERENT rotation; never repeat the same angle twice. Keep the two rows clearly separated, aligned, and evenly spaced. Neutral standing pose for full-body views, arms relaxed, identical proportions, face, hairstyle, costume and colours in every panel. Use a plain light neutral background. Do not include any labels, captions, letters, numbers, text, borders, facial-feature breakdown panels, extra views, duplicate panels, or other characters. This is a technical identity reference sheet, not a poster. The same single person must be recognizable across all nine views.'
   ].join('\n\n')
@@ -87,9 +87,10 @@ function sheetPrompt(project: Project, c: Character): string {
 function portraitPrompt(project: Project, c: Character): string {
   const style = getStyle(project.styleId)
   return [
-    style.prompt,
+    style.referencePrompt ?? style.prompt,
     `Head-and-shoulders portrait of ${c.name}: ${c.description}. The character is ${style.characterHint}.`,
-    'Close-up of the face filling most of the frame, looking at the camera, neutral pleasant expression, plain light neutral background, even lighting (this overrides any background instruction above). The face must be sharp and clearly identifiable: every feature — face shape, eyes, nose, mouth, eyebrows, hairline, skin tone — readable.'
+    style.portraitFocus ??
+      'Close-up of the face filling most of the frame, looking at the camera, neutral pleasant expression, plain light neutral background, even lighting (this overrides any background instruction above). The face must be sharp and clearly identifiable: every feature — face shape, eyes, nose, mouth, eyebrows, hairline, skin tone — readable.'
   ].join('\n\n')
 }
 

@@ -23,6 +23,14 @@ export interface VisualStyle {
    * still be recognisable (same eyes, nose, mouth, hairline), only rendered in the style's resolution.
    */
   characterHint: string
+  /**
+   * Optional: rendering text used instead of `prompt` for the character reference sheet and the head
+   * portrait. Needed when the scene rendering (a photo-real environment) would fight the plain light
+   * neutral studio background those two need.
+   */
+  referencePrompt?: string
+  /** Optional: the close-up sentence of the head portrait, when a realistic-face description does not apply. */
+  portraitFocus?: string
 }
 
 export const STYLE_CATEGORIES: { id: StyleCategory | 'all'; label: string }[] = [
@@ -190,6 +198,23 @@ export const VISUAL_STYLES: VisualStyle[] = [
       'Tilt-shift miniature diorama, tiny detailed 3D figures and buildings, shallow depth of field, soft daylight, toy-like scale. ' +
       NO_TEXT,
     characterHint: 'a tiny detailed miniature figurine, figure only'
+  },
+  {
+    id: 'stickmanreal',
+    name: 'Stickman × Realistis',
+    category: 'realistis',
+    niche: 'Komedi',
+    swatch: '#8B8F8A',
+    ink: '#FAF7F2',
+    prompt:
+      'Real-world photograph as the setting: the location, background, props and lighting are photorealistic like a real camera photo (natural light, real textures, true perspective, subtle depth of field), while ALL characters are flat 2D hand-drawn STICKMAN figures composited into the photo: thin black line bodies, arms and legs, plain round white heads with minimal cartoon faces (dot eyes, small eyebrows, simple mouth), no realistic anatomy, flat 2D drawings with no 3D shading — never photorealistic humans. Each stickman wears only small costume pieces that match their role (hat, crown, sash, headcloth, props) while the stick body stays visible, and casts a soft subtle contact shadow on the ground so it sits in the scene. Clean bold outlines, every character in the same consistent stickman style, cinematic composition with depth. ' +
+      NO_TEXT,
+    characterHint: 'a flat 2D hand-drawn stickman figure with a round white head and thin black line limbs, composited into a real photograph',
+    referencePrompt:
+      'Flat 2D hand-drawn stickman character reference on a plain light neutral studio background (no room, no scenery, no photo backdrop): thin black line body, plain round white head, minimal cartoon face (dot eyes, small eyebrows, simple mouth), small costume pieces, clean bold outlines, flat colours, even neutral lighting. ' +
+      NO_TEXT,
+    portraitFocus:
+      'Close-up of the stickman head filling most of the frame, round white head with a minimal cartoon face (dot eyes, small eyebrows, simple mouth), plus any costume hat or headcloth described above, plain light neutral background, even lighting. Keep it a flat 2D stickman drawing — never a realistic human face.'
   },
   {
     id: 'cinematic',
