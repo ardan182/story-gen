@@ -16,7 +16,11 @@ import type {
   Project,
   ProjectBundle,
   ProjectSnapshot,
-  ProjectSummary
+  ProjectSummary,
+  Series,
+  SeriesEpisode,
+  SeriesNotes,
+  SeriesOverview
 } from '@shared/types'
 import { MAX_CHARACTERS } from '@shared/models'
 import { DEFAULT_THUMBNAIL } from '@shared/types'
@@ -24,6 +28,7 @@ import { visualSourceOf } from '@shared/script'
 import { getDb } from './db'
 import { assetUrl, projectDir, projectsRoot } from './paths'
 import { getSettings } from './settings'
+import { assertSnapshotCurrent } from './snapshot-version'
 
 export const DEFAULT_EDITOR: EditorSettings = {
   captionStyle: 'karaoke',
@@ -56,8 +61,12 @@ const toProject = (r: Row): Project => ({
   editor: { ...DEFAULT_EDITOR, ...JSON.parse(r.editor_json || '{}') },
   storyMode: (r.story_mode as Project['storyMode']) ?? 'narasi',
   category: (r.category as Project['category']) ?? 'story',
+  seriesId: r.series_id ?? null,
+  episodeNumber: r.episode_number ?? null,
+  seriesNotes: r.series_json ? { final: false, summary: '', cliffhanger: '', bible: '', ...JSON.parse(r.series_json) } : null,
   createdAt: r.created_at,
-  updatedAt: r.updated_at
+  updatedAt: r.updated_at,
+  contentRevision: r.content_revision ?? 0
 })
 
 const toCharacter = (r: Row): Character => ({
@@ -138,6 +147,55 @@ export const toJob = (r: Row): Job => ({
 
 // ---------- projects ----------
 
+const EMPTY_SERIES_NOTES: SeriesNotes = { final: false, summary: '', cliffhanger: '', bible: '' }
+
+const toSeries = (r: Row): Series => ({
+  id: r.id,
+  title: r.title,
+  premise: r.premise,
+  episodeCount: r.episode_count,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at
+})
+
+function notesOf(r: Row): SeriesNotes {
+  return { ...EMPTY_SERIES_NOTES, ...(r.series_json ? JSON.parse(r.series_json) : {}) }
+}
+
+export function seriesOverview(seriesId: string): SeriesOverview {
+  const db = getDb()
+  const row = db.prepare('SELECT * FROM series WHERE id = ?').get(seriesId) as Row | undefined
+  if (!row) throw new Error('Series tidak ditemukan')
+  const episodes = db.prepare(
+    `SELECT p.*, (SELECT COUNT(*) FROM characters c WHERE c.project_id = p.id AND c.sheet_asset_id IS NULL) AS missing_sheets
+     FROM projects p WHERE p.series_id = ? ORDER BY p.episode_number, p.created_at`
+  ).all(seriesId) as Row[]
+  return {
+    series: toSeries(row),
+    episodes: episodes.map((r): SeriesEpisode => ({
+      id: r.id, title: r.title, status: r.status, step: r.step, updatedAt: r.updated_at,
+      episodeNumber: r.episode_number, notes: notesOf(r), missingSheets: Number(r.missing_sheets ?? 0)
+    }))
+  }
+}
+
+export function createNextEpisode(seriesId: string): ProjectBundle {
+  const db = getDb()
+  const plan = db.prepare('SELECT episode_count FROM series WHERE id = ?').get(seriesId) as Row | undefined
+  if (!plan) throw new Error('Series tidak ditemukan.')
+  const count = db.prepare('SELECT COUNT(*) AS n FROM projects WHERE series_id = ?').get(seriesId) as Row
+  if (count.n >= plan.episode_count) throw new Error('Jumlah episode series sudah sesuai rencana; episode tambahan tidak tersedia.')
+  throw new Error('Episode yang belum ada tidak dapat ditambahkan melalui alur lama.')
+}
+
+export function setSeriesFinal(projectId: string, final: boolean): void {
+  const p = getProject(projectId)
+  if (!p.seriesId) throw new Error('Proyek ini bukan bagian dari series.')
+  const notes = { ...EMPTY_SERIES_NOTES, ...(p.seriesNotes ?? {}), final: !!final }
+  getDb().prepare('UPDATE projects SET series_json = ?, updated_at = MAX(updated_at + 1, ?) WHERE id = ?').run(JSON.stringify(notes), Date.now(), projectId)
+}
+
+
 export function listProjects(): ProjectSummary[] {
   const rows = getDb()
     .prepare(
@@ -208,20 +266,29 @@ export function setProjectFolder(projectId: string, folderId: string | null): vo
 }
 
 export function createProject(input: NewProjectInput): Project {
+  const episodeCount = input.seriesEpisodeCount ?? 3
+  if (input.format === 'series' && (!Number.isInteger(episodeCount) || episodeCount < 1 || episodeCount > 18)) throw new Error('Jumlah episode harus antara 1 dan 18.')
+  if (input.format === 'series' && (input.storyMode ?? 'narasi') !== 'narasi') throw new Error('Series saat ini hanya tersedia untuk Narasi.')
   const s = getSettings()
   const now = Date.now()
   const id = randomUUID()
   const tts = input.ttsProvider ?? s.defaultTtsProvider
-  getDb()
+  const db = getDb()
+  const seriesId = input.format === 'series' ? randomUUID() : null
+  const premise = String(input.seriesPremise ?? input.synopsis ?? '').trim()
+  db.transaction(() => {
+    if (seriesId) db.prepare('INSERT INTO series (id, title, premise, episode_count, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(seriesId, String(input.seriesTitle ?? '').trim() || 'Series tanpa judul', premise, episodeCount, now, now)
+    const insert = db
     .prepare(
       `INSERT INTO projects (id, title, synopsis, duration_sec, language, aspect_ratio, style_id, tts_provider, tts_voice,
-        status, step, editor_json, story_mode, category, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, ?, ?, ?, ?, ?)`
+        status, step, editor_json, story_mode, category, series_id, episode_number, series_json, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(
-      id,
-      'Proyek tanpa judul',
-      input.synopsis ?? '',
+    for (let episode = 1; episode <= (seriesId ? episodeCount : 1); episode++) insert.run(
+      episode === 1 ? id : randomUUID(),
+      seriesId ? `Episode ${episode}` : 'Proyek tanpa judul',
+      seriesId ? premise : (input.synopsis ?? ''),
       input.durationSec ?? 60,
       input.language ?? s.defaultLanguage,
       input.aspectRatio ?? '16:9',
@@ -231,10 +298,13 @@ export function createProject(input: NewProjectInput): Project {
       JSON.stringify({ ...DEFAULT_EDITOR, captionScale: (input.aspectRatio ?? '16:9') === '9:16' ? 0.55 : 1 }),
       input.storyMode ?? 'narasi',
       input.category ?? 'story',
+      seriesId,
+      seriesId ? episode : null,
+      seriesId ? JSON.stringify({ ...EMPTY_SERIES_NOTES, final: episode === episodeCount }) : null,
       now,
       now
     )
-  projectDir(id)
+  })()
   return getProject(id)
 }
 
@@ -274,16 +344,48 @@ export function touchProject(id: string, patch: Partial<Pick<Project, 'status' |
 /** Saves the editable parts of a project. Asset links stay owned by the main process. */
 export function saveSnapshot(snap: ProjectSnapshot): number {
   const db = getDb()
-  const now = Date.now()
+  const revision = Math.max(Date.now(), snap.expectedUpdatedAt + 1)
   const p = snap.project
+  // Main jobs update shared audio-derived clip fields (duration, trims, Tipografi text) without
+  // bumping the renderer content revision. Merge them against the renderer baseline so a local edit
+  // to another field is kept while an untouched local field adopts the fresher main value.
+  const mergeFields: [keyof Clip, string, unknown][] = [
+    ['durationMs', 'duration_ms', undefined],
+    ['voiceInMs', 'voice_in_ms', 0],
+    ['voiceOutMs', 'voice_out_ms', null],
+    ['voiceStartMs', 'voice_start_ms', 0],
+    ['displayText', 'display_text', '']
+  ]
+  const readClip = db.prepare('SELECT * FROM clips WHERE id = ? AND project_id = ?')
+  const mergedClips = snap.clips.map((c) => {
+    const row = readClip.get(c.id, p.id) as Row | undefined
+    if (!row) return c
+    const baseClip = snap.base?.clips.find((b) => b.id === c.id)
+    const out: Record<string, unknown> = { ...c }
+    for (const [key, column, fallback] of mergeFields) {
+      const local = (c as unknown as Row)[key] ?? fallback
+      const stored = row[column] ?? fallback
+      let chosen = stored
+      if (snap.base && baseClip) {
+        const base = (baseClip as unknown as Row)[key] ?? fallback
+        if (local === base) chosen = stored
+        else if (stored === base) chosen = local
+        else if (local === stored) chosen = local
+        else throw new Error('Proyek berubah sejak dibuka; penyimpanan dibatalkan.')
+      }
+      out[key] = chosen
+    }
+    return out as unknown as (typeof snap.clips)[number]
+  })
   db.transaction(() => {
+    assertSnapshotCurrent(db, p.id, snap.expectedUpdatedAt)
     db.prepare(
       `UPDATE projects SET title = @title, synopsis = @synopsis, duration_sec = @durationSec, language = @language,
         aspect_ratio = @aspectRatio, style_id = @styleId, tts_provider = @ttsProvider, tts_voice = @ttsVoice,
         video_resolution = @videoResolution, status = @status, step = @step, editor_json = @editor,
-        thumbnail_json = @thumbnail, category = @category, updated_at = @now
+        thumbnail_json = @thumbnail, category = @category, content_revision = @revision, updated_at = @now
        WHERE id = @id`
-    ).run({ ...p, editor: JSON.stringify(p.editor), thumbnail: JSON.stringify(p.thumbnail ?? DEFAULT_THUMBNAIL), now })
+    ).run({ ...p, editor: JSON.stringify(p.editor), thumbnail: JSON.stringify(p.thumbnail ?? DEFAULT_THUMBNAIL), now: revision, revision })
 
     const charIds = snap.characters.map((c) => c.id)
     db.prepare(
@@ -295,7 +397,7 @@ export function saveSnapshot(snap: ProjectSnapshot): number {
     )
     for (const c of snap.characters) upChar.run({ ...c, projectId: p.id })
 
-    const clipIds = snap.clips.map((c) => c.id)
+    const clipIds = mergedClips.map((c) => c.id)
     db.prepare(`DELETE FROM clips WHERE project_id = ? AND id NOT IN (${clipIds.map(() => '?').join(',') || "''"})`).run(
       p.id,
       ...clipIds
@@ -315,7 +417,7 @@ export function saveSnapshot(snap: ProjectSnapshot): number {
          media_in_ms = excluded.media_in_ms, voice_in_ms = excluded.voice_in_ms, voice_out_ms = excluded.voice_out_ms,
          voice_start_ms = excluded.voice_start_ms, display_text = excluded.display_text`
     )
-    for (const c of snap.clips)
+    for (const c of mergedClips)
       upClip.run({
         ...c,
         displayText: c.displayText ?? '',
@@ -331,7 +433,7 @@ export function saveSnapshot(snap: ProjectSnapshot): number {
         voiceStartMs: Math.round(c.voiceStartMs ?? 0)
       })
   })()
-  return now
+  return (db.prepare('SELECT content_revision FROM projects WHERE id = ?').get(p.id) as Row).content_revision
 }
 
 export function removeProject(id: string): void {

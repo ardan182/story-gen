@@ -24,6 +24,14 @@ const api: StudioApi = {
     duplicate: call('projects:duplicate'),
     setFolder: call('projects:setFolder')
   },
+  series: {
+    run: call('series:run'),
+    progress: call('series:progress'),
+    overview: call('series:overview'),
+    inherit: call('series:inherit'),
+    next: call('series:next'),
+    setFinal: call('series:setFinal')
+  },
   folders: {
     list: call('folders:list'),
     create: call('folders:create'),

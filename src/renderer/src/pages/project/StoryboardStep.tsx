@@ -917,16 +917,18 @@ export function StoryboardStep() {
           {characters.map((c) => {
             const sheet = c.sheetAssetId ? assets[c.sheetAssetId] : null
             const running = isRunning(jobFor(jobs, 'sheet', { characterId: c.id }))
+            const needsSheet = !!project.seriesId && !sheet && !running
             return (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => setOpenChar(c.id)}
-                className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full border border-line-2 bg-surface py-0 pl-1 pr-3 text-[13px] font-medium hover:border-ink-2"
+                title={needsSheet ? 'Karakter episode ini belum punya lembar karakter — generate di episode ini' : undefined}
+                className={cx('inline-flex h-10 shrink-0 items-center gap-2 rounded-full border py-0 pl-1 pr-3 text-[13px] font-medium hover:border-ink-2', needsSheet ? 'border-sun bg-sun-soft text-sun-ink' : 'border-line-2 bg-surface')}
               >
                 <CharacterAvatar name={c.name} sheetUrl={sheet?.url} size={32} busy={running} />
                 {c.name}
-                {!sheet && !running && <span className="size-1.5 rounded-full bg-accent" title="Belum ada lembar karakter" />}
+                {needsSheet && <span className="size-1.5 rounded-full bg-sun" title="Belum ada lembar karakter" />}
               </button>
             )
           })}

@@ -6,10 +6,10 @@ sedang dikerjakan, apa yang belum, dan keputusan yang mengikat. Dibaca oleh manu
 
 - Versi dokumen: 1.3 · 27 Desember 2026
 - Versi aplikasi saat ini: 1.0.0 (belum naik setelah rename)
-- App Canvas Gemini: **v6.0.0** (`https://share.gemini.google/L6RntsdmOCGH`) — mengirim lembar karakter sebagai
+- App Canvas Gemini: **v6.0.0** (`https://share.gemini.google/VfNu3tEJijTh`) — mengirim lembar karakter sebagai
   `inlineData`; file sumber `C:\Users\ardan\Downloads\bq-canvas-v6.html` (`version: '6.0.0'`, `refs: true`).
   Link lama `BVwtQWKD7CDc` (v4.0.0) **jangan dipakai**.
-- Extension "Mesin Video Gen": **v0.7.1**, `SHARE_URL = https://share.gemini.google/L6RntsdmOCGH`
+- Extension "Mesin Video Gen": **v0.7.2**, `SHARE_URL = https://share.gemini.google/VfNu3tEJijTh`
 - Skema DB: `user_version` **16** (proyek uji 20 buah)
 - Commit terakhir: `57e3484` (27 Des 2026) — sudah **di-push** ke `main`; logo PC baru + ikon aplikasi Windows, halaman coming soon Sound to Text / Gudang Ide / Character Sheet Maker, badge "Coming soon" dihapus dari sidebar. Commit sebelumnya `7912064` (PRD + modal tema 3 kolom), `c67c3e9` (tuning tipografi).
 - Nama produk: **PABRIK CERITA** (`Pabrik Cerita`)
@@ -93,7 +93,7 @@ dengan satu proyek tersimpan, satu timeline, dan hasil ekspor yang konsisten den
 | Tema terang/gelap | ✅ selesai | Pengaturan > Umum > Tampilan, tersimpan di localStorage |
 | Nama produk Pabrik Cerita | ✅ selesai | rename menyeluruh, migrasi folder data |
 | Extension "Mesin Video Gen" | ✅ tersambung | WS 47700 + `chrome.alarms` 0,5 menit + ping 20 dtk (pola sama dengan referensi), status di Pengaturan |
-| Canvas Gemini sebagai backend | ✅ jalan | app Canvas **v6.0.0** (`L6RntsdmOCGH`), extension **0.7.1**; lembar karakter dikirim sebagai `inlineData`; WS `maxPayload` 64 MB |
+| Canvas Gemini sebagai backend | ✅ jalan | app Canvas **v6.0.0** (`VfNu3tEJijTh`), extension **0.7.2**; lembar karakter dikirim sebagai `inlineData`; WS `maxPayload` 64 MB |
 | Naskah dan visual lewat Canvas | ✅ selesai | switch `canvasStory` (default nyala) di Pengaturan > Gambar dan video |
 | ffmpeg-static | ✅ diperbaiki | biner rusak menyebabkan `spawn EFTYPE` di semua job narasi; unduh ulang lewat `node install.js` |
 | Jalur video tanpa API | ⛔ belum | Nexa/Muse/Flow belum diimplementasikan (satu-satunya fitur inti yang tersisa) |
@@ -153,7 +153,7 @@ App desktop ←→ (nanti) WebSocket lokal ←→ Extension Chrome MV3 ←→ fr
 Fakta teknis yang sudah terverifikasi (jangan diubah tanpa alasan kuat):
 
 - App Canvas di-host di Gemini, dibagikan sebagai link publik:
-  **`https://share.gemini.google/L6RntsdmOCGH` — app Canvas v6.0.0**, menampilkan status bar + riwayat panggilan
+  **`https://share.gemini.google/VfNu3tEJijTh` — app Canvas v6.0.0**, menampilkan status bar + riwayat panggilan
   supaya permintaan dari ekstensi terlihat di tab Canvas. File sumber (yang di-paste ke Canvas):
   `C:\Users\ardan\Downloads\bq-canvas-v6.html`; penanda `version: '6.0.0'` dan `refs: true`.
 - Link lama `BVwtQWKD7CDc` (v4.0.0, membuang `refs`) **jangan dipakai**; `OUaPo8VACIyG` rusak (script tidak parse).
@@ -439,6 +439,17 @@ dalam proyek tetap fullscreen tanpa sidebar; Pengaturan tetap memakai sidebar in
     (27 Des) — menu tampil polos seperti item lain.
 - Verifikasi: `typecheck:web` 0, `typecheck:node` 0, `npm run build` lulus, `git diff --check` bersih; push ke
   `main` di commit `57e3484`, working tree bersih.
+
+### 3.21 Series / Episode untuk Narasi (28 Des 2026)
+
+- **Cakupan awal:** hanya mode **Narasi**. Semua tema Narasi termasuk Tipografi boleh dipakai. Dialog dan Motion belum mendukung series.
+- **Model data:** `projects` tetap satu unit video/episode yang bisa diedit, diekspor, dan dipublish sendiri. Migration DB menambah tabel `series` (`title`, `premise`, timestamp) serta `projects.series_id`, `episode_number`, `series_json`. Proyek lama tetap one-off (`series_id = null`).
+- **Dashboard:** mode Narasi mendapat pilihan **Satu video** atau **Series / Episode**. Series membuat Series + Episode 1 langsung, memakai premis dan durasi per episode. Episode tidak fixed jumlahnya.
+- **Ide Cerita:** episode menampilkan strip Series dan switch **Episode terakhir / Tamat**. Non-final diwajibkan berakhir cliffhanger; final diwajibkan menutup konflik utama.
+- **Episode lanjut:** pita Series di workspace menyediakan **Buat Episode berikutnya** hanya pada episode terakhir yang sudah memiliki naskah dan belum tamat. Konfirmasi menjelaskan yang dibawa dan yang tidak.
+- **Kesinambungan:** episode baru membawa style, tema, durasi, bahasa, rasio, TTS, karakter, character sheet/portrait/reference, musik, overlay dan file pendukung. Naskah/scene/audio/video lama tidak disalin. Generate naskah membaca premis, bible, ringkasan, dan cliffhanger episode sebelumnya; context dibatasi, bukan seluruh naskah serial.
+- **Catatan UI sementara:** `Lihat episode` sekarang menampilkan daftar episode ringkas sebagai toast. Modal/halaman daftar episode penuh belum dibuat.
+- **Verifikasi kode:** `npm run typecheck` 0, `npm run build` 0, `git diff --check` 0; `series-contract-test.cjs` dan `series-migration-test.cjs` lulus. Belum ada uji GUI/live generation atau approval visual pengguna.
 
 ## 4. Backlog berurutan (status per 27 Des 2026)
 

@@ -53,7 +53,8 @@ import {
 import { cancelJob } from './jobs'
 import { generateNarration, syncCaptions, translateCaptions } from './narration'
 import { cancelDownload, downloadModel, openModelFolder, removeModel, whisperStatus } from './whisper'
-import { assetAbsPath } from './paths'
+import { assetAbsPath, projectsRoot } from './paths'
+import { inheritPreviousSeriesReferences } from './series-inherit'
 import { detachVoice, splitClip } from './editing'
 import { emit } from './events'
 import {
@@ -72,6 +73,9 @@ import {
   removeProject,
   renameFolder,
   saveSnapshot,
+  seriesOverview,
+  createNextEpisode,
+  setSeriesFinal,
   setCharacterPortrait,
   setProjectFolder,
   touchProject,
@@ -85,6 +89,10 @@ import * as eleven from './services/elevenlabs'
 import * as gemini from './services/gemini'
 import * as llm from './services/llm'
 import { generateScript, generateVisuals, generateMusicPrompt, generateThumbnailIdea } from './story'
+import { getDb } from './db'
+import { runSeries } from './series-runner'
+
+const seriesProgress = new Map<string, string>()
 
 /** Batas ukuran gambar lembar karakter yang diunggah (dikirim ke Canvas sebagai data URL). */
 const MAX_SHEET_BYTES = 6 * 1024 * 1024
@@ -119,6 +127,31 @@ export function registerIpc(): void {
   handle('projects:save', (snap: ProjectSnapshot) => ({ updatedAt: saveSnapshot(snap) }))
   handle('projects:remove', (id: string) => removeProject(id))
   handle('projects:duplicate', (id: string) => duplicateProject(id))
+  handle('series:run', async (seriesId: string) => {
+    if (seriesProgress.has(seriesId)) throw new Error('Antrean series sedang berjalan.')
+    seriesProgress.set(seriesId, 'Memulai…')
+    try {
+    await runSeries(seriesId, {
+      db: getDb(),
+      generateBlueprint: (prompt) => llm.generateJson({
+        system: 'Plan a coherent episodic story. Return JSON only.', prompt, name: 'series_blueprint',
+        schema: { type: 'object', additionalProperties: false, properties: { episodes: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { number: { type: 'integer' }, outline: { type: 'string' } }, required: ['number', 'outline'] } } }, required: ['episodes'] }
+      }),
+      generateScript,
+      syncReferences: (id) => inheritPreviousSeriesReferences(getDb(), projectsRoot(), id, getProject(id).updatedAt),
+      progress: (text) => seriesProgress.set(seriesId, text)
+    })
+    return seriesOverview(seriesId)
+    } finally { seriesProgress.delete(seriesId) }
+  })
+  handle('series:progress', (seriesId: string) => seriesProgress.get(seriesId) ?? null)
+  handle('series:overview', (seriesId: string) => seriesOverview(seriesId))
+  handle('series:inherit', (targetId: string, expectedUpdatedAt: number) => {
+    inheritPreviousSeriesReferences(getDb(), projectsRoot(), targetId, expectedUpdatedAt)
+    return getBundle(targetId)
+  })
+  handle('series:next', (seriesId: string) => createNextEpisode(seriesId))
+  handle('series:setFinal', (projectId: string, final: boolean) => setSeriesFinal(projectId, !!final))
 
   handle('folders:list', () => listFolders())
   handle('folders:create', (name: string) => createFolder(name))

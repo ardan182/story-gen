@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --bg:#0b1220; --panel:#111a2e; --line:#2a3a5c; --dim:#8ea0c4; --txt:#e8eefb;
+          --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; }
+  * { box-sizing: border-box; }
+  body { width: 320px; margin: 0; padding: 16px; background: var(--bg); color: var(--txt);
+         font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 13px; }
+  h1 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--dim);
+       margin: 0 0 12px; font-weight: 600; }
+
+  /* ==== scene: dua node + kabel ==== */
+  .scene { position: relative; height: 96px; margin: 4px 0 2px; }
+  .node { position: absolute; top: 18px; width: 44px; height: 44px; border-radius: 50%;
+          border: 2px solid var(--line); background: var(--panel); display: flex; align-items: center;
+          justify-content: center; transition: border-color .25s, box-shadow .25s; }
+  .node svg { width: 22px; height: 22px; fill: none; stroke: var(--dim); stroke-width: 1.8;
+              stroke-linecap: round; stroke-linejoin: round; transition: stroke .25s; }
+  .node.left { left: 26px; }
+  .node.right { right: 26px; }
+  .node-label { position: absolute; top: 68px; width: 80px; text-align: center; font-size: 10px;
+                color: var(--dim); }
+  .node-label.left { left: 8px; }
+  .node-label.right { right: 8px; }
+
+  .wire { position: absolute; top: 39px; left: 70px; right: 70px; height: 2px;
+          background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 12px);
+          transition: background .3s; }
+  .plugbox { position: absolute; top: 33px; left: 70px; right: 70px; height: 14px;
+             display: flex; align-items: center; justify-content: center; gap: 2px; }
+  .half { width: 10px; height: 14px; border: 2px solid var(--line); background: var(--panel);
+          border-radius: 3px; transition: transform .25s, border-color .25s, background .25s; }
+  .half.l { transform: translateX(-10px); }
+  .half.r { transform: translateX(10px); }
+
+  body[data-state="on"] .node { border-color: var(--ok); box-shadow: 0 0 14px rgba(34,197,94,.25); }
+  body[data-state="on"] .node svg { stroke: var(--ok); }
+  body[data-state="on"] .wire { background: var(--ok); height: 2px; }
+  body[data-state="on"] .half { transform: translateX(0); border-color: var(--ok); background: var(--ok); }
+  body[data-state="on"] .node-label { color: var(--ok); }
+
+  body[data-state="try"] .wire { background: repeating-linear-gradient(90deg, var(--warn) 0 6px, transparent 6px 12px);
+                                 animation: flow .5s linear infinite; }
+  body[data-state="try"] .node { border-color: var(--warn); }
+  body[data-state="try"] .node svg { stroke: var(--warn); }
+  body[data-state="try"] .half { animation: nudge 1s ease-in-out infinite; border-color: var(--warn); }
+  @keyframes flow { to { background-position: 12px 0; } }
+  @keyframes nudge { 50% { transform: translateX(±3px); } }
+
+  /* ==== state text ==== */
+  #state { text-align: center; margin: 6px 0 2px; line-height: 1.4; }
+  #title { display: block; font-size: 14px; font-weight: 600; }
+  body[data-state="on"] #title { color: var(--ok); }
+  body[data-state="try"] #title { color: var(--warn); }
+  body[data-state="off"] #title { color: var(--bad); }
+  #detail { display: block; font-size: 11px; color: var(--dim); margin-top: 4px; min-height: 26px; }
+
+  button { width: 100%; margin-top: 12px; padding: 9px; border-radius: 7px; border: 1px solid var(--line);
+           background: var(--panel); color: var(--txt); font-size: 13px; cursor: pointer; }
+  button:hover { background: #16223a; }
+  button:disabled { opacity: .5; cursor: default; }
+
+  .note { margin-top: 10px; font-size: 10px; color: var(--dim); line-height: 1.45; }
+  #detail.err { color: #fca5a5; word-break: break-word; }
+
+  .row { display: flex; gap: 8px; }
+  .row button { margin-top: 8px; }
+  button.ghost { font-size: 12px; padding: 7px 6px; }
+  #canvasBox { margin-top: 10px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--line);
+               background: var(--panel); font-size: 11px; line-height: 1.4; color: var(--dim); }
+  #canvasBox[data-state="ok"] { border-color: rgba(34,197,94,.5); color: #86efac; }
+  #canvasBox[data-state="warn"] { border-color: rgba(245,158,11,.5); color: #fcd34d; }
+  #canvasBox[data-state="bad"] { border-color: rgba(239,68,68,.45); color: #fca5a5; }
+</style>
+</head>
+<body data-state="off">
+<h1>Mesin Video Gen</h1>
+
+<div class="scene" aria-hidden="true">
+  <div class="node left">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/></svg>
+  </div>
+  <div class="node-label left">Aplikasi</div>
+  <div class="wire"></div>
+  <div class="plugbox"><div class="half l"></div><div class="half r"></div></div>
+  <div class="node right">
+    <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 13l3 3 5-6"/></svg>
+  </div>
+  <div class="node-label right">Canvas</div>
+</div>
+
+<div id="state" role="status">
+  <b id="title">Buka aplikasi Pabrik Cerita</b>
+  <span id="detail">App akan tersambung sendiri di komputer ini.</span>
+</div>
+
+<div id="canvasBox" data-state="bad"><span id="canvas">Canvas: memeriksa…</span></div>
+
+<button id="connect" type="button">Sambungkan</button>
+<div class="row">
+  <button id="open" type="button" class="ghost">Buka Canvas</button>
+  <button id="copy" type="button" class="ghost">Salin detail</button>
+</div>
+
+<div class="note">Biarkan tab app Canvas Gemini tetap terbuka dan sudah login Google. Kalau status Canvas tetap merah, tekan Sambungkan sekali lagi.</div>
+
+<script src="popup.js"></script>
+</body>
+</html>

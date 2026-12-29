@@ -108,9 +108,9 @@ function SaveStatus() {
   )
 }
 
-export function ProjectHeader({ doneSteps, right }: { doneSteps: Step[]; right?: ReactNode }) {
+export function ProjectHeader({ doneSteps, right, activeStep, onActiveStepChange }: { doneSteps: Step[]; right?: ReactNode; activeStep?: Step; onActiveStepChange?: (step: Step) => void }) {
   const { project, updateProject, save, flush } = useProject()
-  const { go } = useApp()
+  const { go, toast } = useApp()
   const [editing, setEditing] = useState(false)
   if (!project) return null
 
@@ -119,6 +119,7 @@ export function ProjectHeader({ doneSteps, right }: { doneSteps: Step[]; right?:
     const status =
       n === 4 && s !== 'exported' ? 'editing' : n === 3 && (s === 'draft' || s === 'script') ? 'storyboard' : n === 2 && s === 'draft' ? 'script' : s
     updateProject({ step: n, status })
+    onActiveStepChange?.(n)
   }
 
   return (
@@ -127,7 +128,11 @@ export function ProjectHeader({ doneSteps, right }: { doneSteps: Step[]; right?:
         <IconButton
           label="Kembali ke beranda"
           onClick={async () => {
-            await flush()
+            try {
+              await flush()
+            } catch (e) {
+              toast('error', `Perubahan belum tersimpan: ${errorText(e)}`)
+            }
             go({ name: 'home' })
           }}
         >
@@ -170,7 +175,7 @@ export function ProjectHeader({ doneSteps, right }: { doneSteps: Step[]; right?:
 
       <nav aria-label="Langkah pembuatan" className="flex items-center gap-1 rounded-full border border-line bg-sand p-1">
         {STEPS.map((s) => {
-          const active = project.step === s.n
+          const active = (activeStep ?? project.step) === s.n
           const done = doneSteps.includes(s.n) && !active
           return (
             <button
@@ -206,7 +211,11 @@ export function ProjectHeader({ doneSteps, right }: { doneSteps: Step[]; right?:
         <IconButton
           label="Pengaturan"
           onClick={async () => {
-            await flush()
+            try {
+              await flush()
+            } catch (e) {
+              toast('error', `Perubahan belum tersimpan: ${errorText(e)}`)
+            }
             go({ name: 'settings', back: { name: 'project', id: project.id } })
           }}
         >

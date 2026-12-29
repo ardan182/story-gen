@@ -4,6 +4,8 @@ import { errorText } from '../lib/format'
 
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error'
 
+type SnapshotContent = NonNullable<ProjectSnapshot['base']>
+
 interface ProjectState {
   loaded: boolean
   project: Project | null
@@ -14,10 +16,12 @@ interface ProjectState {
   saveState: SaveState
   saveError: string | null
   savedAt: number | null
+  savedRevision: number | null
+  base: SnapshotContent | null
   selectedClipId: string | null
 
   load(bundle: ProjectBundle): void
-  unload(): void
+  unload(expectedId?: string): void
   select(clipId: string | null): void
   updateProject(patch: Partial<Project>): void
   updateEditor(patch: Partial<Project['editor']>): void
@@ -38,17 +42,43 @@ interface ProjectState {
   upsertJob(job: Job): void
 }
 
+interface DraftState {
+  project: Project
+  characters: Character[]
+  clips: Clip[]
+  assets: Record<string, Asset>
+  jobs: Record<string, Job>
+  selectedClipId: string | null
+  saveState: SaveState
+  saveError: string | null
+  savedAt: number | null
+  savedRevision: number | null
+  base: SnapshotContent | null
+}
+
 const AUTOSAVE_MS = 1200
 let timer: ReturnType<typeof setTimeout> | null = null
 let inFlight: Promise<void> | null = null
 let changedDuringSave = false
+/** Unsaved local edits per project, kept in memory when navigation leaves a project that could not save. */
+const drafts = new Map<string, DraftState>()
 
-function snapshot(s: ProjectState): ProjectSnapshot {
-  const { createdAt: _c, updatedAt: _u, coverAssetId: _cv, ...project } = s.project!
+function contentOf(s: Pick<ProjectState, 'project' | 'characters' | 'clips'>): SnapshotContent {
+  const { createdAt: _c, updatedAt: _u, contentRevision: _r, coverAssetId: _cv, thumbnailAssetId: _t, ...project } = s.project!
   return {
     project,
-    characters: s.characters.map(({ sheetAssetId: _s, ...c }) => c),
+    characters: s.characters.map(({ sheetAssetId: _s, portraitAssetId: _p, ...c }) => c),
     clips: s.clips.map(({ imageAssetId: _i, videoAssetId: _v, audioAssetId: _a, ...c }) => c)
+  }
+}
+
+function snapshot(s: ProjectState): ProjectSnapshot {
+  const expected = typeof s.savedRevision === 'number' ? s.savedRevision : s.savedAt
+  if (typeof expected !== 'number') throw new Error('Versi proyek tidak tersedia.')
+  return {
+    expectedUpdatedAt: expected,
+    ...contentOf(s),
+    ...(s.base ? { base: s.base } : {})
   }
 }
 
@@ -73,24 +103,67 @@ export const useProject = create<ProjectState>((set, get) => {
     saveState: 'saved',
     saveError: null,
     savedAt: null,
+    savedRevision: null,
+    base: null,
     selectedClipId: null,
 
-    load: (b) =>
-      set({
+    load: (b) => {
+      const draft = drafts.get(b.project.id)
+      if (draft) {
+        drafts.delete(b.project.id)
+        set({ loaded: true, ...draft })
+        return
+      }
+      const next = {
         loaded: true,
         project: b.project,
         characters: b.characters,
         clips: b.clips,
         assets: Object.fromEntries(b.assets.map((a) => [a.id, a])),
         jobs: Object.fromEntries(b.jobs.map((j) => [j.id, j])),
-        saveState: 'saved',
+        saveState: 'saved' as SaveState,
         saveError: null,
         savedAt: b.project.updatedAt,
+        savedRevision: typeof b.project.contentRevision === 'number' ? b.project.contentRevision : b.project.updatedAt,
         selectedClipId: get().selectedClipId && b.clips.some((c) => c.id === get().selectedClipId) ? get().selectedClipId : (b.clips[0]?.id ?? null)
-      }),
-    unload: () => {
+      }
+      set({ ...next, base: contentOf(next) })
+    },
+    unload: (expectedId) => {
+      const s = get()
+      if (expectedId && s.project?.id !== expectedId) return
+      if (s.project && s.saveState !== 'saved') {
+        drafts.set(s.project.id, {
+          project: s.project,
+          characters: s.characters,
+          clips: s.clips,
+          assets: s.assets,
+          jobs: s.jobs,
+          selectedClipId: s.selectedClipId,
+          saveState: s.saveState,
+          saveError: s.saveError,
+          savedAt: s.savedAt,
+          savedRevision: s.savedRevision,
+          base: s.base
+        })
+      } else if (s.project) {
+        drafts.delete(s.project.id)
+      }
       if (timer) clearTimeout(timer)
-      set({ loaded: false, project: null, characters: [], clips: [], assets: {}, jobs: {}, selectedClipId: null, saveState: 'saved' })
+      set({
+        loaded: false,
+        project: null,
+        characters: [],
+        clips: [],
+        assets: {},
+        jobs: {},
+        selectedClipId: null,
+        saveState: 'saved',
+        saveError: null,
+        savedAt: null,
+        savedRevision: null,
+        base: null
+      })
     },
     select: (clipId) => set({ selectedClipId: clipId }),
 
@@ -203,8 +276,15 @@ export const useProject = create<ProjectState>((set, get) => {
       set({ saveState: 'saving', saveError: null })
       inFlight = (async () => {
         try {
-          const { updatedAt } = await window.api.projects.save(snapshot(get()))
-          set({ savedAt: updatedAt, saveState: changedDuringSave ? 'dirty' : 'saved' })
+          const sent = snapshot(get())
+          const { updatedAt } = await window.api.projects.save(sent)
+          drafts.delete(sent.project.id)
+          set({
+            savedAt: Date.now(),
+            savedRevision: updatedAt,
+            saveState: changedDuringSave ? 'dirty' : 'saved',
+            base: { project: sent.project, characters: sent.characters, clips: sent.clips }
+          })
         } catch (e) {
           set({ saveState: 'error', saveError: errorText(e) })
         } finally {
@@ -218,17 +298,53 @@ export const useProject = create<ProjectState>((set, get) => {
       return inFlight
     },
     flush: async () => {
-      if (inFlight) await inFlight
-      if (get().saveState === 'dirty' || get().saveState === 'error') await get().save()
+      const id = get().project?.id
+      if (!id) return
+      if (get().saveState === 'error') await get().save()
+      if (get().saveState === 'saved') {
+        // Main-owned writes bump updated_at and may rewrite main-only fields without invalidating the
+        // renderer revision. Refresh the stored revision/time so the next edit starts from current data.
+        const { project } = await window.api.projects.get(id)
+        const revision = typeof project.contentRevision === 'number' ? project.contentRevision : project.updatedAt
+        if (get().project?.id === id && get().saveState === 'saved' && (project.updatedAt !== get().savedAt || revision !== get().savedRevision)) {
+          set({ savedAt: project.updatedAt, savedRevision: revision })
+        }
+        return
+      }
+      for (;;) {
+        if (inFlight) await inFlight
+        if (get().project?.id !== id) throw new Error('Proyek berubah sebelum penyimpanan selesai.')
+        if (get().saveState === 'saved') return
+        if (get().saveState === 'error') throw new Error(get().saveError || 'Penyimpanan gagal.')
+        await get().save()
+      }
     },
 
     applyProject: (patch) => {
       if (!get().project) return
-      set({ project: { ...get().project!, ...patch } })
+      const base = get().base
+      const { createdAt: _c, updatedAt: _u, contentRevision: _r, coverAssetId: _cv, thumbnailAssetId: _t, ...editable } = patch as Partial<Project>
+      set({
+        project: { ...get().project!, ...patch },
+        base: base ? { ...base, project: { ...base.project, ...editable } } : base
+      })
     },
-    applyClip: (clipId, patch) => set({ clips: get().clips.map((c) => (c.id === clipId ? { ...c, ...patch } : c)) }),
-    applyCharacter: (characterId, patch) =>
-      set({ characters: get().characters.map((c) => (c.id === characterId ? { ...c, ...patch } : c)) }),
+    applyClip: (clipId, patch) => {
+      const base = get().base
+      const { imageAssetId: _i, videoAssetId: _v, audioAssetId: _a, ...editable } = patch
+      set({
+        clips: get().clips.map((c) => (c.id === clipId ? { ...c, ...patch } : c)),
+        base: base ? { ...base, clips: base.clips.map((c) => (c.id === clipId ? { ...c, ...editable } : c)) } : base
+      })
+    },
+    applyCharacter: (characterId, patch) => {
+      const base = get().base
+      const { sheetAssetId: _s, portraitAssetId: _p, ...editable } = patch
+      set({
+        characters: get().characters.map((c) => (c.id === characterId ? { ...c, ...patch } : c)),
+        base: base ? { ...base, characters: base.characters.map((c) => (c.id === characterId ? { ...c, ...editable } : c)) } : base
+      })
+    },
     addAsset: (asset) => {
       if (asset.projectId !== get().project?.id) return
       set({ assets: { ...get().assets, [asset.id]: asset } })

@@ -147,12 +147,25 @@ function VoicePicker({ provider, value, onChange }: { provider: TtsProvider; val
   )
 }
 
-export function IdeaStep() {
+export function IdeaStep({ previousCliffhanger }: { previousCliffhanger?: string }) {
   const { project, clips, updateProject, flush, load } = useProject()
   const { toast, go } = useApp()
   const [busy, setBusy] = useState(false)
   const [writer, setWriter] = useState<{ provider: LlmProvider; model: string } | null>(null)
   const [keys, setKeys] = useState<KeyStatus[]>([])
+  const [finalBusy, setFinalBusy] = useState(false)
+  const [seriesBusy, setSeriesBusy] = useState(false)
+  const [seriesProgress, setSeriesProgress] = useState<string | null>(null)
+  const [seriesError, setSeriesError] = useState<string | null>(null)
+  const seriesId = project?.seriesId
+  useEffect(() => {
+    if (!seriesId) return
+    let alive = true
+    const poll = (): void => { void window.api.series.progress(seriesId).then((text) => { if (alive) setSeriesProgress(text) }).catch(() => { if (alive) setSeriesProgress(null) }) }
+    poll()
+    const timer = setInterval(poll, 1500)
+    return () => { alive = false; clearInterval(timer) }
+  }, [seriesId])
 
   useEffect(() => {
     void window.api.settings.get().then((s) => setWriter({ provider: s.llmProvider, model: s.llmModels[s.llmProvider] }))
@@ -162,7 +175,7 @@ export function IdeaStep() {
   // Before any narration exists, move to a narrator service that has a working key.
   const hasVoice = clips.some((c) => c.audioAssetId)
   useEffect(() => {
-    if (!project || !keys.length || hasVoice) return
+    if (!project || !keys.length || hasVoice || useApp.getState().seriesOperation) return
     const use = usableTts(project.ttsProvider, keys)
     if (use !== project.ttsProvider) updateProject({ ttsProvider: use, ttsVoice: use === 'gemini' ? 'Charon' : '' })
   }, [keys, project?.id])
@@ -171,13 +184,40 @@ export function IdeaStep() {
   const ready = ttsReadiness(keys)
   const blocked = keys.length ? (['gemini', 'elevenlabs'] as const).filter((p) => !ready[p].ok) : []
   const openSettings = async (): Promise<void> => {
-    await flush()
+    try {
+      await flush()
+    } catch (e) {
+      toast('error', `Perubahan belum tersimpan: ${errorText(e)}`)
+    }
     go({ name: 'settings', back: { name: 'project', id: project.id } })
   }
 
   const cat = categoryOf(project.category)
   const clipCount = clipCountFor(project.durationSec, cat.sceneSec)
   const perClip = Math.round(project.durationSec / clipCount)
+
+  const runAll = async (): Promise<void> => {
+    if (!project.seriesId || (project.episodeNumber ?? 1) !== 1 || seriesBusy || seriesProgress || !useApp.getState().beginSeriesOperation(project.id)) return
+    setSeriesBusy(true)
+    setSeriesError(null)
+    try {
+      await flush()
+      const version = useProject.getState().savedAt
+      try { await window.api.series.run(project.seriesId) } finally {
+        const bundle = await window.api.projects.get(project.id)
+        const current = useProject.getState()
+        if (current.project?.id === project.id && current.saveState === 'saved' && current.savedAt === version) load(bundle)
+        else if (current.project?.id === project.id) toast('error', 'Perubahan lokal belum dimuat ulang. Simpan perubahan dan buka ulang episode.')
+      }
+      toast('success', 'Antrean series selesai.')
+    } catch (e) {
+      setSeriesError(errorText(e))
+    } finally {
+      useApp.getState().endSeriesOperation(project.id)
+      setSeriesBusy(false)
+      void window.api.series.progress(project.seriesId).then(setSeriesProgress).catch(() => setSeriesProgress(null))
+    }
+  }
 
   const compose = async (): Promise<void> => {
     if (!project.synopsis.trim()) {
@@ -217,6 +257,24 @@ export function IdeaStep() {
                 Sebut tokoh, tempat, dan akhir ceritanya. Makin jelas, makin rapi susunan klip dari AI.
               </p>
             </div>
+
+            {project.seriesId && (
+              <div className="flex flex-col gap-2 rounded-2xl border border-accent/40 bg-accent-soft px-4 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div><p className="text-[11px] font-bold uppercase tracking-wide text-accent-dark">Series · Episode {project.episodeNumber ?? 1}</p><p className="mt-0.5 text-sm font-semibold">{project.title}</p></div>
+                  <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={!!project.seriesNotes?.final} disabled={finalBusy || seriesBusy || !!seriesProgress} onChange={async (e) => { const final = e.target.checked; if (!useApp.getState().beginSeriesOperation(project.id)) return; setFinalBusy(true); try { await flush(); const state = useProject.getState(); const version = state.savedAt; await window.api.series.setFinal(project.id, final); const bundle = await window.api.projects.get(project.id); const current = useProject.getState(); if (current.project?.id === project.id && current.saveState === 'saved' && current.savedAt === version) load(bundle); else toast('error', 'Episode berubah saat menyimpan. Simpan perubahan lalu buka ulang episode.') } catch (err) { toast('error', errorText(err)) } finally { useApp.getState().endSeriesOperation(project.id); setFinalBusy(false) } }} /> Episode terakhir / Tamat</label>
+                </div>
+                {(project.episodeNumber ?? 1) > 1 && previousCliffhanger && <p className="text-[12.5px] leading-relaxed text-ink-2"><b>Dari episode sebelumnya:</b> {previousCliffhanger}</p>}
+                <p className="text-[12px] text-muted">{project.seriesNotes?.final ? 'Naskah wajib menutup konflik utama.' : 'Naskah wajib berakhir dengan cliffhanger untuk episode berikutnya.'}</p>
+                {(project.episodeNumber ?? 1) === 1 && <div className="flex flex-wrap items-center gap-2 border-t border-accent/20 pt-2">
+                  <Button size="sm" variant="primary" loading={seriesBusy} disabled={!!seriesProgress || finalBusy} icon={!seriesBusy && <Sparkles className="size-4" />} onClick={() => void runAll()}>
+                    {seriesProgress ? 'Antrean berjalan…' : seriesError ? 'Lanjutkan episode yang belum selesai' : 'Generate semua episode'}
+                  </Button>
+                  {seriesProgress && <span className="text-[12.5px] font-medium text-accent-dark" role="status">{seriesProgress}</span>}
+                  {seriesError && <span className="text-[12.5px] text-bad-ink" role="alert">{seriesError}</span>}
+                </div>}
+              </div>
+            )}
 
             <div className="flex flex-col gap-2 rounded-2xl border-[1.5px] border-ink bg-surface px-[18px] pb-3 pt-4 shadow-ink-md">
               <label htmlFor="sinopsis" className="text-[13px] font-semibold text-ink-2">

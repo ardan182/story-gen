@@ -46,7 +46,7 @@ async function addDemoSpeech(projectId: string): Promise<void> {
     patchClip(c.id, { audioAssetId: asset.id, durationMs: ms + 400 })
   }
   const fresh = getBundle(projectId)
-  saveSnapshot({ project: fresh.project, characters: fresh.characters, clips: fresh.clips.map((c, i) => ({ ...c, narration: lines[i % lines.length] })) })
+  saveSnapshot({ expectedUpdatedAt: fresh.project.contentRevision, project: fresh.project, characters: fresh.characters, clips: fresh.clips.map((c, i) => ({ ...c, narration: lines[i % lines.length] })) })
 }
 
 /** A flat test logo and a two-line caption, to check overlay placement in the preview and in the export. */
@@ -58,6 +58,7 @@ function addDemoOverlays(projectId: string): void {
   const logo = insertAsset({ projectId, kind: 'overlay', provider: 'demo', prompt: 'logo-demo.png', localPath: rel, width: 360, height: 120 })
   const b = getBundle(projectId)
   saveSnapshot({
+    expectedUpdatedAt: b.project.contentRevision,
     project: {
       ...b.project,
       editor: {
@@ -158,6 +159,7 @@ function seedDemo(): string {
   const m = insertAsset({ projectId: p.id, kind: 'music', provider: 'demo', prompt: 'demo-musik.wav', localPath: music, durationMs: 30000 })
   const fresh = getBundle(p.id)
   saveSnapshot({
+    expectedUpdatedAt: fresh.project.contentRevision,
     project: { ...fresh.project, step: 4, status: 'editing', editor: { ...fresh.project.editor, musicAssetId: m.id } },
     characters: fresh.characters,
     clips: fresh.clips

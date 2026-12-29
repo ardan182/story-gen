@@ -1,0 +1,6 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),Database=require('better-sqlite3'),path=require('node:path')
+const src=fs.readFileSync(path.join(__dirname,'../src/main/series-queue.ts'),'utf8'), ctx={exports:{}}
+vm.runInNewContext(ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,ctx)
+const db=new Database(':memory:');db.exec("CREATE TABLE series(id TEXT, blueprint_json TEXT); INSERT INTO series VALUES('s','{\"episodes\":[{\"number\":1,\"outline\":\"a\"}]}'); CREATE TABLE projects(id TEXT,series_id TEXT,episode_number INTEGER,series_json TEXT,script_completed INTEGER DEFAULT 0); INSERT INTO projects VALUES('p','s',1,'{}',0); CREATE TABLE clips(id TEXT,project_id TEXT); INSERT INTO clips VALUES('manual','p');")
+let calls=0
+;(async()=>{await assert.rejects(ctx.exports.runSeriesQueue(db,'s',{blueprint:async()=>{throw Error('unexpected')},script:async()=>{calls++}}),/manual|naskah/i);assert.equal(calls,0);assert.equal(db.prepare('SELECT count(*) n FROM clips').get().n,1);console.log('manual clips preserved: ok')})().catch(e=>{console.error(e);process.exitCode=1})

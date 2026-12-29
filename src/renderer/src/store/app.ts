@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { StoryMode } from '@shared/types'
+import type { Step, StoryMode } from '@shared/types'
 
 export type Route =
   | { name: 'home' }
@@ -25,7 +25,14 @@ interface AppState {
   /** Mode cerita yang sedang aktif di Dashboard (dipilih dari sidebar: Narasi / Dialog / Motion). */
   storyMode: StoryMode
   toasts: Toast[]
+  /** Project id whose series operation (run/setFinal) currently holds the UI. */
+  seriesOperation: string | null
+  /** Tahap kerja yang sedang dibuka per series; tetap sama saat ganti tab episode. */
+  seriesSteps: Record<string, Step>
+  setSeriesStep(seriesId: string, step: Step): void
   go(route: Route): void
+  beginSeriesOperation(projectId: string): boolean
+  endSeriesOperation(projectId: string): void
   setStoryMode(mode: StoryMode): void
   toast(kind: Toast['kind'], text: string, action?: Toast['action']): void
   dismiss(id: number): void
@@ -37,7 +44,23 @@ export const useApp = create<AppState>((set, get) => ({
   route: { name: 'home' },
   storyMode: 'narasi',
   toasts: [],
-  go: (route) => set({ route }),
+  seriesOperation: null,
+  seriesSteps: {},
+  setSeriesStep: (seriesId, step) => set({ seriesSteps: { ...get().seriesSteps, [seriesId]: step } }),
+  go: (route) => {
+    if (get().seriesOperation) return
+    set({ route })
+  },
+  beginSeriesOperation: (projectId) => {
+    if (get().seriesOperation) return false
+    const route = get().route
+    if (route.name !== 'project' || route.id !== projectId) return false
+    set({ seriesOperation: projectId })
+    return true
+  },
+  endSeriesOperation: (projectId) => {
+    if (get().seriesOperation === projectId) set({ seriesOperation: null })
+  },
   setStoryMode: (storyMode) => set({ storyMode }),
   toast: (kind, text, action) => {
     const id = nextId++

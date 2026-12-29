@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, ArrowRight, Copy, FolderKanban, FolderOpen, LayoutGrid, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import { DURATIONS, LANGUAGES, STORY_CATEGORIES, categoryOf, llmName } from '@shared/models'
 import { getStyle } from '@shared/styles'
-import type { ApiProvider, AppSettings, AspectRatio, KeyStatus, ProjectStatus, ProjectSummary, StoryCategory, StoryMode, TtsProvider } from '@shared/types'
+import type { ApiProvider, AppSettings, AspectRatio, KeyStatus, ProjectFormat, ProjectStatus, ProjectSummary, StoryCategory, StoryMode, TtsProvider } from '@shared/types'
 import { AppHeader } from '../components/AppHeader'
 import { DashboardLayout } from '../components/DashboardLayout'
 import { Select, type SelectOption } from '../components/Select'
@@ -121,6 +121,9 @@ export function Home() {
   const [appSettings, setAppSettings] = useState<AppSettings | null>(null)
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all')
   const [synopsis, setSynopsis] = useState('')
+  const [format, setFormat] = useState<ProjectFormat>('video')
+  const [seriesTitle, setSeriesTitle] = useState('')
+  const [seriesEpisodeCount, setSeriesEpisodeCount] = useState(3)
   const [durationSec, setDurationSec] = useState(60)
   const [language, setLanguage] = useState('id')
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9')
@@ -204,7 +207,7 @@ export function Home() {
   const start = async (): Promise<void> => {
     setCreating(true)
     try {
-      const b = await window.api.projects.create({ synopsis, durationSec, language, aspectRatio, styleId, ttsProvider: tts, storyMode, category: storyMode === 'narasi' ? category : undefined })
+      const b = await window.api.projects.create({ synopsis, durationSec, language, aspectRatio, styleId, ttsProvider: tts, storyMode, category: storyMode === 'narasi' ? category : undefined, format: storyMode === 'narasi' ? format : 'video', seriesTitle: storyMode === 'narasi' && format === 'series' ? seriesTitle : undefined, seriesPremise: storyMode === 'narasi' && format === 'series' ? synopsis : undefined, seriesEpisodeCount: storyMode === 'narasi' && format === 'series' ? seriesEpisodeCount : undefined })
       go({ name: 'project', id: b.project.id })
     } catch (e) {
       toast('error', errorText(e))
@@ -262,10 +265,19 @@ export function Home() {
               Tulis idenya. AI menyusun klip, naskah, dan suaranya, lalu kamu tinggal merapikan di editor.
             </p>
           </div>
+          {storyMode === 'narasi' && (
+            <div className="flex items-center gap-1 rounded-xl border border-line bg-sand p-1 self-start" role="tablist" aria-label="Jenis video">
+              {([{ id: 'video', label: 'Satu video' }, { id: 'series', label: 'Series / Episode' }] as const).map((o) => (
+                <button key={o.id} type="button" role="tab" aria-selected={format === o.id} onClick={() => setFormat(o.id)} className={cx('rounded-lg px-4 py-2 text-sm font-semibold', format === o.id ? 'bg-ink text-paper shadow-sm' : 'text-ink-2 hover:text-ink')}>
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="flex flex-col gap-3 rounded-[18px] border-[1.5px] border-ink bg-surface py-5 pl-6 pr-5 shadow-ink-lg">
             <div className="flex items-center gap-2">
               <label htmlFor="ide" className="text-[13px] font-semibold text-ink-2">
-                {mode.label}
+                {storyMode === 'narasi' && format === 'series' ? 'Premis utama series' : mode.label}
               </label>
               <span className="rounded-full bg-sand px-2 py-0.5 text-[11px] font-semibold text-ink-2">
                 {storyMode === 'narasi' ? 'Narasi' : storyMode === 'dialog' ? 'Dialog' : 'Motion'}
@@ -284,6 +296,9 @@ export function Home() {
                 {storyMode === 'narasi' ? cat.name : 'Bisa dipakai saat narasi'}
               </Button>
             </div>
+            {storyMode === 'narasi' && format === 'series' && (
+              <input value={seriesTitle} onChange={(e) => setSeriesTitle(e.target.value)} placeholder="Judul series, misalnya Misteri Surat dari Pasar Tua" className="h-11 rounded-xl border border-line-2 bg-transparent px-3 text-base outline-none focus:border-ink" />
+            )}
             <textarea
               id="ide"
               rows={3}
@@ -293,9 +308,11 @@ export function Home() {
               className="resize-none bg-transparent text-lg leading-relaxed outline-none placeholder:text-muted/70"
             />
             <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3.5">
+              {storyMode === 'narasi' && format === 'series' && <Select variant="pill" label="Jumlah episode" value={seriesEpisodeCount} onChange={setSeriesEpisodeCount} options={Array.from({ length: 18 }, (_, i) => ({ value: i + 1, label: `${i + 1} episode` }))} />}
+              {storyMode === 'narasi' && format === 'series' && <span className="text-xs text-ink-2">Semua draft episode dibuat dengan durasi yang dipilih.</span>}
               <Select
                 variant="pill"
-                label="Durasi"
+                label={storyMode === 'narasi' && format === 'series' ? 'Durasi per episode' : 'Durasi'}
                 value={durationSec}
                 onChange={setDurationSec}
                 options={DURATIONS.map((d) => ({

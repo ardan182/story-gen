@@ -2,6 +2,8 @@ export type ProjectStatus = 'draft' | 'script' | 'storyboard' | 'editing' | 'exp
 export type AspectRatio = '16:9' | '9:16'
 /** Jenis cerita di sidebar Dashboard: cerita bernarasi, dialog, atau motion grafis. */
 export type StoryMode = 'narasi' | 'dialog' | 'motion'
+/** Wadah proyek Narasi: satu video lepas atau satu episode dari sebuah series. */
+export type ProjectFormat = 'video' | 'series'
 /** Tema cerita di dalam mode Narasi (id sama dengan Planet Story). */
 export type StoryCategory = 'story' | 'pov' | 'sejarah' | 'tipografi' | 'ensiklopedia' | 'bisnis'
 export type TtsProvider = 'gemini' | 'elevenlabs'
@@ -136,6 +138,34 @@ export interface ThumbnailIdea {
   side: 'left' | 'right'
 }
 
+export interface Series {
+  id: string
+  title: string
+  premise: string
+  episodeCount: number
+  createdAt: number
+  updatedAt: number
+}
+
+export interface SeriesNotes {
+  final: boolean
+  summary: string
+  cliffhanger: string
+  bible: string
+}
+
+export interface SeriesEpisode extends Pick<Project, 'id' | 'title' | 'status' | 'step' | 'updatedAt'> {
+  episodeNumber: number
+  notes: SeriesNotes
+  /** Jumlah pemeran episode ini yang belum punya lembar karakter. */
+  missingSheets: number
+}
+
+export interface SeriesOverview {
+  series: Series
+  episodes: SeriesEpisode[]
+}
+
 export interface Project {
   id: string
   title: string
@@ -157,8 +187,13 @@ export interface Project {
   editor: EditorSettings
   storyMode: StoryMode
   category: StoryCategory
+  seriesId: string | null
+  episodeNumber: number | null
+  seriesNotes: SeriesNotes | null
   createdAt: number
   updatedAt: number
+  /** Renderer-editable content revision; separate from main-process activity in updatedAt. */
+  contentRevision: number
 }
 
 export interface Character {
@@ -297,11 +332,23 @@ export interface Folder {
   projectCount: number
 }
 
-/** What the renderer sends on save. Asset links are owned by the main process and never overwritten by a save. */
+/** Editable parts of a project sent by the renderer. Asset links are owned by the main process and never overwritten by a save. */
+export type SnapshotProject = Omit<Project, 'createdAt' | 'updatedAt' | 'contentRevision' | 'coverAssetId' | 'thumbnailAssetId'>
+export type SnapshotCharacter = Omit<Character, 'sheetAssetId' | 'portraitAssetId'>
+export type SnapshotClip = Omit<Clip, 'imageAssetId' | 'videoAssetId' | 'audioAssetId'>
+
+/** What the renderer sends on save. */
 export interface ProjectSnapshot {
-  project: Omit<Project, 'createdAt' | 'updatedAt' | 'coverAssetId' | 'thumbnailAssetId'>
-  characters: Omit<Character, 'sheetAssetId'>[]
-  clips: Omit<Clip, 'imageAssetId' | 'videoAssetId' | 'audioAssetId'>[]
+  expectedUpdatedAt: number
+  project: SnapshotProject
+  characters: SnapshotCharacter[]
+  clips: SnapshotClip[]
+  /** Editable content as last synced with main, used to merge main-owned updates to shared fields. */
+  base?: {
+    project: SnapshotProject
+    characters: SnapshotCharacter[]
+    clips: SnapshotClip[]
+  }
 }
 
 export interface NewProjectInput {
@@ -313,6 +360,11 @@ export interface NewProjectInput {
   ttsProvider?: TtsProvider
   storyMode?: StoryMode
   category?: StoryCategory
+  /** Series creates Episode 1; only valid for mode Narasi. */
+  format?: ProjectFormat
+  seriesTitle?: string
+  seriesPremise?: string
+  seriesEpisodeCount?: number
 }
 
 export interface KeyStatus {

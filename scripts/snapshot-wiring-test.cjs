@@ -1,0 +1,6 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),Database=require('better-sqlite3'),path=require('node:path')
+const root=path.join(__dirname,'..'), src=fs.readFileSync(path.join(root,'src/main/repo.ts'),'utf8')
+assert.match(src,/assertSnapshotCurrent\(db, p\.id, snap\.expectedUpdatedAt\)/)
+const store=fs.readFileSync(path.join(root,'src/renderer/src/store/project.ts'),'utf8')
+assert.match(store,/expectedUpdatedAt: expected/)
+console.log('snapshot wiring: ok')

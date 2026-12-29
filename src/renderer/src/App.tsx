@@ -74,7 +74,7 @@ export function App() {
       {route.name === 'gudangide' && <GudangIde />}
       {route.name === 'charactersheet' && <CharacterSheetMaker />}
       {route.name === 'settings' && <Settings />}
-      {route.name === 'project' && <ProjectPage key={route.id} id={route.id} />}
+      {route.name === 'project' && <ProjectPage id={route.id} />}
       <Toasts />
       <ConfirmHost />
     </>

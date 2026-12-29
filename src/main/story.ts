@@ -12,10 +12,13 @@ import {
   clipsOf,
   getBundle,
   getProject,
+  seriesOverview,
   replaceScript,
   type SceneVisual
 } from './repo'
 import { generateJson } from './services/llm'
+import { getDb } from './db'
+import { commitScriptIfUnchanged, scriptSnapshot } from './script-guard'
 
 const CAMERA_IDS = CAMERA_PRESETS.map((c) => c.id)
 const STRENGTH_IDS = MOTION_STRENGTHS.map((m) => m.id)
@@ -59,6 +62,21 @@ function categorySystem(category: Project['category']): string {
   }
 }
 
+function seriesContext(project: Project): string {
+  if (!project.seriesId || !project.episodeNumber) return ''
+  const overview = seriesOverview(project.seriesId)
+  const previous = overview.episodes.find((e) => e.episodeNumber === project.episodeNumber! - 1)
+  return [
+    `This is Episode ${project.episodeNumber} of the series "${overview.series.title}".`,
+    `Series premise: ${overview.series.premise}`,
+    previous?.notes.bible ? `Continuity bible (facts, cast, relationships, places — preserve all): ${previous.notes.bible}` : '',
+    previous?.notes.summary ? `Previous episode summary: ${previous.notes.summary}` : '',
+    previous?.notes.cliffhanger ? `Continue this cliffhanger: ${previous.notes.cliffhanger}` : '',
+    previous ? 'Continue naturally from the prior episode. Keep all character names, identities, outfits, relationships and facts unchanged.' : 'Episode 1: introduce the core conflict and leave a compelling cliffhanger unless this is final.',
+    project.seriesNotes?.final ? 'This is the FINAL episode: resolve the central conflict with a satisfying ending. Do not end on a cliffhanger.' : 'This is NOT the final episode: end with a clear cliffhanger that makes viewers want the next episode.'
+  ].filter(Boolean).join('\n')
+}
+
 function languageOf(code: string): string {
   return LANGUAGES.find((l) => l.code === code)?.english ?? 'Indonesian'
 }
@@ -73,7 +91,7 @@ const SCRIPT_SCHEMA = {
     title: { type: 'string', description: 'Short catchy video title in the target language, max 60 characters.' },
     characters: {
       type: 'array',
-      description: `The recurring cast of the whole video, main character first, at most ${MAX_CHARACTERS}. Only the people the story really needs. Everyone else is an extra and must not be listed here. Empty for a video with no people.`,
+      description: 'The recurring cast of the whole video, main character first. Only the people the story really needs. Everyone else is an extra and must not be listed here. Empty for a video with no people.',
       items: {
         type: 'object',
         additionalProperties: false,
@@ -123,8 +141,10 @@ interface ScriptPlan {
 }
 
 /** Writes the scene-by-scene script (story and voice-over) that the user reviews before any visuals exist. */
-export async function generateScript(projectId: string): Promise<ProjectBundle> {
+export async function generateScript(projectId: string, seriesOutline?: string): Promise<ProjectBundle> {
   const project = getProject(projectId)
+  if (seriesOutline && clipsOf(projectId).length) throw new Error('Episode sudah memiliki naskah; tidak ditimpa.')
+  const snapshot = scriptSnapshot(getDb(), projectId)
   if (!project.synopsis.trim()) throw new Error('Tulis ide cerita atau sinopsis dulu.')
   const lang = languageOf(project.language)
   const cat = categoryOf(project.category)
@@ -138,17 +158,20 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
       ? 'Every scene narration is one compact sentence, 5 to 9 spoken words, because a short 1–6-word phrase from it is rendered as large lettering inside the corresponding picture. Never add a second thought to a scene.'
       : `Every scene is one short line, ${cat.sceneSec <= 4 ? '8 to 14' : '12 to 20'} spoken words (about ${cat.sceneSec} seconds of speech, never over 24 words = 10 seconds). Write more scenes instead of a longer line: one image is drawn for each scene, so a scene that runs long wastes a picture.`,
     categorySystem(cat.id),
+    seriesContext(project),
     'Keep facts accurate for history and science topics, and always call each character by the same name.',
     'Choose character names that fit the story: match the setting, region and era, and vary them from story to story. Never fall back to stock placeholder names (Budi, Siti, Andi, Joko, Amin, Ujang, Asep) unless the synopsis already uses them. When the synopsis gives a name, keep it exactly; when it does not, invent a fresh, natural name that belongs to the story.',
-    `The cast is small: at most ${MAX_CHARACTERS} people carry the story, and only they go in "characters" (main character first). Everyone else is an extra: someone the story mentions in passing, never named, never listed as a character.`,
+    project.seriesId ? 'Include every recurring named character the story genuinely needs in "characters" (main character first). The cast count follows the story — there is no fixed cap. Unnamed background people stay extras and must not be listed here.' : `The cast is small: at most ${MAX_CHARACTERS} people carry the story, and only they go in "characters" (main character first). Everyone else is an extra: someone the story mentions in passing, never named, never listed as a character.`,
     'Give every character an outfit that matches what they actually do in the story: sportswear with colours for a running story, office clothes for an office story. Always name garment types and colours, never bare words like casual, shirt or shorts.', 
     'The narration is voiced by an expressive text-to-speech model. Where it helps the delivery, add a few English vocal tags in angle brackets inside the narration, such as <short pause>, <long pause>, <chuckles>, <sigh>, <gasp> or <whispers>. Use them sparingly, at most one or two per scene, and never other markup.',
     `Write everything in ${lang}, except the vocal tags, which stay in English.`
   ].join(' ')
   const known = charactersOf(projectId)
-  const room = Math.max(0, MAX_CHARACTERS - known.length)
+  const castLimit = project.seriesId ? Infinity : MAX_CHARACTERS
+  const room = Math.max(0, castLimit - known.length)
   const prompt = [
     `Idea / synopsis:\n${project.synopsis}`,
+    seriesOutline ? `Episode outline: ${seriesOutline}` : '',
     `Theme: ${cat.name} — ${cat.note}`,
     `Target video length: about ${project.durationSec} seconds.`,
     `Write exactly ${count} scenes, about ${Math.round(project.durationSec / count)} seconds of speech each (${cat.sceneSec <= 4 ? '8 to 14 words' : '12 to 20 words'}).`,
@@ -158,7 +181,7 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
           .join('\n')}`
       : 'This project has no characters yet.',
     room > 0
-      ? `Name at most ${MAX_CHARACTERS} recurring characters in "characters", main character first. You may add up to ${room} new one${room === 1 ? '' : 's'} on top of the existing ones.`
+      ? project.seriesId ? 'List all recurring named characters in "characters", main character first, including any new recurring characters this story genuinely needs. No fixed cap.' : `Name at most ${MAX_CHARACTERS} recurring characters in "characters", main character first. You may add up to ${room} new one${room === 1 ? '' : 's'} on top of the existing ones.`
       : `All ${MAX_CHARACTERS} character slots are taken by the existing characters: do not add new ones, and write the story with them.`
   ].join('\n\n')
 
@@ -194,6 +217,7 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
     .filter((c) => str(c.name))
     .map((c) => ({ name: str(c.name), description: characterLook(c) }))
 
+  commitScriptIfUnchanged(getDb(), projectId, snapshot, () => {
   replaceScript(
     projectId,
     str(plan.title) || project.title,
@@ -206,7 +230,16 @@ export async function generateScript(projectId: string): Promise<ProjectBundle> 
     cast.map((c) => c.name)
   )
   // The cast is born with the script, so the storyboard already knows who is in it.
-  applyScriptCharacters(projectId, cast, MAX_CHARACTERS)
+  applyScriptCharacters(projectId, cast, project.seriesId ? cast.length : MAX_CHARACTERS)
+  if (project.seriesId) {
+    const summary = scenes.map((c) => `${str(c.title)}: ${str(c.story || c.narration)}`).join(' ').slice(0, 1400)
+    const cliffhanger = project.seriesNotes?.final ? '' : str(scenes.at(-1)?.story || scenes.at(-1)?.narration).slice(0, 500)
+    const bible = cast.map((c) => `${c.name}: ${c.description}`).join('\n').slice(0, 2400)
+    const notes = { ...(project.seriesNotes ?? { final: false, summary: '', cliffhanger: '', bible: '' }), summary, cliffhanger, bible }
+    getDb().prepare('UPDATE projects SET series_json = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(notes), Date.now(), projectId)
+  }
+  if (seriesOutline) getDb().prepare('UPDATE projects SET script_completed = 1 WHERE id = ?').run(projectId)
+  })
   return getBundle(projectId)
 }
 
@@ -435,7 +468,7 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     '2b. Keep the place the same as the script says. If the story happens in an office, the setting must name that office interior (desks, computers, partitions, fluorescent lights, office windows); do not replace an indoor place with a street, a landscape or an outdoor scene unless the script moves there.',
     '3. Describe people plainly as humans. Do not use words an image model may read literally or as fantasy, such as Martian, alien, native, creature, mutant, hybrid or "-born", unless they really are not human; describe the difference concretely instead ("a human teenager, about 2.1 m tall, very slender, long limbs, normal human face").',
     '4. Clothing must suit the place and action: no spacesuits or helmets inside a pressurized room, a spacesuit outside on an airless surface, period clothing for history. A recurring character keeps their default outfit (source "reference") unless the scene needs something else; then use "custom" and describe the new outfit in full. Describe the clothing of every extra too.',
-    `5. Keep every recurring character visually consistent: reuse the existing characters exactly as given (same name, identity and outfit) and only add characters that are missing. The video has at most ${MAX_CHARACTERS} recurring characters in total; everyone else is an extra (figuran): describe them inside the scene's action, never name them in "characters" and NEVER add them to "wardrobe" — the Wardrobe array is only for the recurring characters.`,
+    `5. Keep every recurring character visually consistent: reuse the existing characters exactly as given (same name, identity and outfit) and only add characters that are missing. The video has ${project.seriesId ? 'no fixed cap on recurring named characters; cast follows the story' : `at most ${MAX_CHARACTERS} recurring characters in total`}; everyone else is an extra (figuran): describe them inside the scene's action, never name them in "characters" and NEVER add them to "wardrobe" — the Wardrobe array is only for the recurring characters.`,
     '5a. Wear the default outfit from the character card ONLY in scenes where the character does the same main activity as the story (a trail runner on a run). When a scene puts the character in another activity or role (the same runner teaching a class, at a wedding, sleeping, in the office, in the rain), the wardrobe entry MUST be source "custom" with the outfit that fits that scene, written with colours (e.g. light blue long-sleeve button-up shirt, dark trousers, black leather shoes). For an unchanged scene use source "reference" and copy the card outfit word for word.',
     '5b. Never describe clothes in "action" or "story". Action says what the person does and where they look; the outfit belongs in "wardrobe" only, so there is exactly one place that decides clothing.',
     project.category === 'tipografi'
@@ -455,7 +488,7 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     `Frame format: ${project.aspectRatio === '9:16' ? 'vertical 9:16' : 'horizontal 16:9'}.`,
     `Idea of the video: ${project.synopsis}`,
     known.length ? `Existing characters (keep them exactly):\n${known.map((c) => `- ${c.name}: ${c.description}`).join('\n')}` : 'There are no existing characters yet.',
-    `Character budget: ${known.length} of ${MAX_CHARACTERS} recurring characters are already taken, so you may add ${Math.max(0, MAX_CHARACTERS - known.length)} more. Do not repeat the existing ones in "characters".`,
+    project.seriesId ? `Existing recurring characters: ${known.length}. You may add new recurring characters if the story needs them — no fixed cap. Do not repeat the existing ones in "characters".` : `Character budget: ${known.length} of ${MAX_CHARACTERS} recurring characters are already taken, so you may add ${Math.max(0, MAX_CHARACTERS - known.length)} more. Do not repeat the existing ones in "characters".`,
     `Full script:\n${script}`,
     `Write visuals for these scenes only: ${targets.map((t) => t.n).join(', ')}.`,
     `Allowed camera values: ${CAMERA_IDS.join(', ')}. Allowed strength values: ${STRENGTH_IDS.join(', ')}. Allowed transition values: ${TRANSITION_IDS.join(', ')}.`
@@ -528,7 +561,7 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
   const fresh = proposed
     .filter((c) => !existingKeys.has(str(c.name).trim().toLowerCase()))
     .sort((a, b) => (seenIn.get(str(b.name).trim().toLowerCase()) ?? 0) - (seenIn.get(str(a.name).trim().toLowerCase()) ?? 0))
-    .slice(0, Math.max(0, MAX_CHARACTERS - known.length))
+    .slice(0, project.seriesId ? undefined : Math.max(0, MAX_CHARACTERS - known.length))
 
   applyVisuals(
     projectId,

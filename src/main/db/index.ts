@@ -227,6 +227,71 @@ const MIGRATIONS: string[] = [
   `,
   // One shared display sentence per clip for the Tipografi theme; legacy clips start empty.
   `ALTER TABLE clips ADD COLUMN display_text TEXT NOT NULL DEFAULT '';
+  `,
+  // Series: each project remains one independently rendered episode. Series only owns continuity metadata.
+  `
+  CREATE TABLE series (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    premise TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  ALTER TABLE projects ADD COLUMN series_id TEXT REFERENCES series(id) ON DELETE SET NULL;
+  ALTER TABLE projects ADD COLUMN episode_number INTEGER;
+  ALTER TABLE projects ADD COLUMN series_json TEXT;
+  CREATE INDEX projects_series ON projects(series_id, episode_number);
+  `,
+  // Series planned episode count.
+  `ALTER TABLE series ADD COLUMN episode_count INTEGER NOT NULL DEFAULT 3 CHECK(typeof(episode_count) = 'integer' AND episode_count BETWEEN 1 AND 18);`,
+  // Series blueprint is reused on retry.
+  `ALTER TABLE series ADD COLUMN blueprint_json TEXT;`,
+  // Only successfully committed queue scripts count as completed.
+  `ALTER TABLE projects ADD COLUMN script_completed INTEGER NOT NULL DEFAULT 0;`,
+  // Every write that changes saved content bumps projects.updated_at, so a stale renderer snapshot is rejected.
+  `
+  CREATE TRIGGER projects_touch AFTER UPDATE ON projects WHEN NEW.updated_at <= OLD.updated_at
+  BEGIN UPDATE projects SET updated_at = OLD.updated_at + 1 WHERE id = NEW.id; END;
+  CREATE TRIGGER characters_insert_touch AFTER INSERT ON characters
+  BEGIN UPDATE projects SET updated_at = updated_at + 1 WHERE id = NEW.project_id; END;
+  CREATE TRIGGER characters_update_touch AFTER UPDATE ON characters
+  BEGIN UPDATE projects SET updated_at = updated_at + 1 WHERE id = NEW.project_id; END;
+  CREATE TRIGGER characters_delete_touch AFTER DELETE ON characters
+  BEGIN UPDATE projects SET updated_at = updated_at + 1 WHERE id = OLD.project_id; END;
+  CREATE TRIGGER clips_insert_touch AFTER INSERT ON clips
+  BEGIN UPDATE projects SET updated_at = updated_at + 1 WHERE id = NEW.project_id; END;
+  CREATE TRIGGER clips_update_touch AFTER UPDATE ON clips
+  BEGIN UPDATE projects SET updated_at = updated_at + 1 WHERE id = NEW.project_id; END;
+  CREATE TRIGGER clips_delete_touch AFTER DELETE ON clips
+  BEGIN UPDATE projects SET updated_at = updated_at + 1 WHERE id = OLD.project_id; END;
+  `,
+  // Renderer content revision, separate from projects.updated_at (activity timestamp). Main-owned
+  // writes (jobs, series notes, asset links, audio duration/voice trims) bump updated_at without
+  // invalidating an unsaved renderer edit; only renderer-editable content changes bump this token.
+  `
+  ALTER TABLE projects ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 0;
+  CREATE TRIGGER projects_content_touch AFTER UPDATE OF title, synopsis, duration_sec, language, aspect_ratio, style_id, tts_provider, tts_voice, video_resolution, status, step, editor_json, thumbnail_json, category ON projects
+  WHEN NEW.content_revision <= OLD.content_revision
+  BEGIN UPDATE projects SET content_revision = OLD.content_revision + 1 WHERE id = NEW.id; END;
+  CREATE TRIGGER characters_insert_content AFTER INSERT ON characters
+  BEGIN UPDATE projects SET content_revision = content_revision + 1 WHERE id = NEW.project_id; END;
+  CREATE TRIGGER characters_update_content AFTER UPDATE OF name, description, sort ON characters
+  WHEN NEW.name IS NOT OLD.name OR NEW.description IS NOT OLD.description OR NEW.sort IS NOT OLD.sort
+  BEGIN UPDATE projects SET content_revision = content_revision + 1 WHERE id = NEW.project_id; END;
+  CREATE TRIGGER characters_delete_content AFTER DELETE ON characters
+  BEGIN UPDATE projects SET content_revision = content_revision + 1 WHERE id = OLD.project_id; END;
+  CREATE TRIGGER clips_insert_content AFTER INSERT ON clips
+  BEGIN UPDATE projects SET content_revision = content_revision + 1 WHERE id = NEW.project_id; END;
+  CREATE TRIGGER clips_update_content AFTER UPDATE OF sort, title, story, visual_prompt, narration, character_ids, motion_type,
+    camera_preset, motion_strength, video_prompt, transition, video_camera, video_strength, transition_ms, voice_gain_db, media_in_ms ON clips
+  WHEN NEW.sort IS NOT OLD.sort OR NEW.title IS NOT OLD.title OR NEW.story IS NOT OLD.story OR NEW.visual_prompt IS NOT OLD.visual_prompt
+    OR NEW.narration IS NOT OLD.narration OR NEW.character_ids IS NOT OLD.character_ids OR NEW.motion_type IS NOT OLD.motion_type
+    OR NEW.camera_preset IS NOT OLD.camera_preset OR NEW.motion_strength IS NOT OLD.motion_strength OR NEW.video_prompt IS NOT OLD.video_prompt
+    OR NEW.transition IS NOT OLD.transition OR NEW.video_camera IS NOT OLD.video_camera OR NEW.video_strength IS NOT OLD.video_strength
+    OR NEW.transition_ms IS NOT OLD.transition_ms OR NEW.voice_gain_db IS NOT OLD.voice_gain_db OR NEW.media_in_ms IS NOT OLD.media_in_ms
+  BEGIN UPDATE projects SET content_revision = content_revision + 1 WHERE id = NEW.project_id; END;
+  CREATE TRIGGER clips_delete_content AFTER DELETE ON clips
+  BEGIN UPDATE projects SET content_revision = content_revision + 1 WHERE id = OLD.project_id; END;
   `
 ]
 

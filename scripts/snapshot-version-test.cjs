@@ -1,0 +1,6 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),Database=require('better-sqlite3'),path=require('node:path')
+const src=fs.readFileSync(path.join(__dirname,'../src/main/snapshot-version.ts'),'utf8'),c={exports:{}};vm.runInNewContext(ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,c)
+const db=new Database(':memory:');db.exec("CREATE TABLE projects(id TEXT,content_revision INTEGER); INSERT INTO projects VALUES('p',20)")
+assert.throws(()=>c.exports.assertSnapshotCurrent(db,'p',10),/berubah/i)
+c.exports.assertSnapshotCurrent(db,'p',20)
+console.log('snapshot version: ok')

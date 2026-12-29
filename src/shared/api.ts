@@ -28,6 +28,7 @@ import type {
   ProjectBundle,
   ProjectSnapshot,
   ProjectSummary,
+  SeriesOverview,
   TtsProvider,
   VoiceOption
 } from './types'
@@ -43,6 +44,14 @@ export interface StudioApi {
     duplicate(id: string): Promise<ProjectSummary>
     /** Moves a project into a folder, or out of every folder with `null`. */
     setFolder(id: string, folderId: string | null): Promise<void>
+  }
+  series: {
+    run(seriesId: string): Promise<SeriesOverview>
+    progress(seriesId: string): Promise<string | null>
+    overview(seriesId: string): Promise<SeriesOverview>
+    inherit(targetId: string, expectedUpdatedAt: number): Promise<ProjectBundle>
+    next(seriesId: string): Promise<ProjectBundle>
+    setFinal(projectId: string, final: boolean): Promise<void>
   }
   folders: {
     list(): Promise<Folder[]>

@@ -258,7 +258,7 @@ export function ScriptStep() {
                   {c.name}
                 </span>
               ))}
-              <span className="text-muted">Maksimal {MAX_CHARACTERS} pemeran berulang — orang lain jadi figuran tanpa nama.</span>
+              {project.seriesId ? <span className="text-muted">Pemeran berulang mengikuti kebutuhan cerita — orang tak bernama jadi figuran.</span> : <span className="text-muted">Maksimal {MAX_CHARACTERS} pemeran berulang — orang lain jadi figuran tanpa nama.</span>}
             </div>
           )}
 

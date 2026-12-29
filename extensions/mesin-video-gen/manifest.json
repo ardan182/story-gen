@@ -1,0 +1,27 @@
+﻿{
+    "manifest_version":  3,
+    "name":  "Mesin Video Gen",
+    "short_name":  "MesinVG",
+    "version":  "0.7.2",
+    "description":  "Konektor aplikasi Pabrik Cerita dengan app Canvas Gemini di Chrome: status sambungan, buka tab Canvas, dan laporan detail.",
+    "minimum_chrome_version":  "116",
+    "permissions":  [
+                        "scripting",
+                        "tabs",
+                        "storage",
+                        "alarms"
+                    ],
+    "host_permissions":  [
+                             "https://share.gemini.google/*",
+                             "https://gemini.google.com/*",
+                             "https://*.scf.usercontent.goog/*",
+                             "https://*.usercontent.goog/*"
+                         ],
+    "background":  {
+                       "service_worker":  "background.js"
+                   },
+    "action":  {
+                   "default_title":  "Mesin Video Gen",
+                   "default_popup":  "popup.html"
+               }
+}
