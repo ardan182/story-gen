@@ -71,7 +71,10 @@ function createWindow(): void {
     }
   })
 
-  win.once('ready-to-show', () => win.show())
+  win.once('ready-to-show', () => {
+    win.maximize()
+    win.show()
+  })
   identifyToYouTube()
   attachDevHarness(win)
 
