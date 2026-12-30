@@ -52,6 +52,9 @@ export interface StudioApi {
     inherit(targetId: string, expectedUpdatedAt: number): Promise<ProjectBundle>
     next(seriesId: string): Promise<ProjectBundle>
     setFinal(projectId: string, final: boolean): Promise<void>
+    rename(seriesId: string, title: string): Promise<void>
+    remove(seriesId: string): Promise<void>
+    setFolder(seriesId: string, folderId: string | null): Promise<void>
   }
   folders: {
     list(): Promise<Folder[]>

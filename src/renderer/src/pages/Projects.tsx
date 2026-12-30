@@ -1,42 +1,29 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronRight, Copy, FolderInput, FolderKanban, FolderOpen, FolderPlus, MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-react'
-import { getStyle } from '@shared/styles'
-import type { Folder, ProjectStatus, ProjectSummary } from '@shared/types'
+import { ChevronRight, Copy, FolderInput, FolderKanban, FolderOpen, FolderPlus, MoreHorizontal, Pencil, Search, Trash2 } from 'lucide-react'
+import type { Folder, ProjectSummary } from '@shared/types'
 import { AppHeader } from '../components/AppHeader'
-import { StyleSwatch } from '../components/StyleArt'
-import { Badge, Button, Chip, IconButton, Menu, Modal, confirmDialog, cx, inputCls } from '../components/ui'
-import { errorText, mmss, relativeTime } from '../lib/format'
+import { Button, Chip, IconButton, Menu, Modal, confirmDialog, cx, inputCls } from '../components/ui'
+import { errorText } from '../lib/format'
+import { LIBRARY_FILTERS, buildUnits, type LibraryUnit } from '../lib/library'
+import { NewUnitCard, UnitCard } from '../components/LibraryCards'
+import { RenameSeriesModal } from '../components/RenameSeriesModal'
 import { useApp } from '../store/app'
-
-const STATUS: Record<ProjectStatus, { label: string; tone: 'draft' | 'info' | 'warn' | 'ok' }> = {
-  draft: { label: 'Draf', tone: 'draft' },
-  script: { label: 'Naskah', tone: 'info' },
-  storyboard: { label: 'Storyboard', tone: 'info' },
-  editing: { label: 'Editing', tone: 'warn' },
-  exported: { label: 'Diekspor', tone: 'ok' }
-}
-
-const FILTERS: { id: 'all' | 'draft' | 'progress' | 'exported'; label: string; match: (s: ProjectStatus) => boolean }[] = [
-  { id: 'all', label: 'Semua', match: () => true },
-  { id: 'draft', label: 'Draf', match: (s) => s === 'draft' },
-  { id: 'progress', label: 'Dalam proses', match: (s) => s === 'script' || s === 'storyboard' || s === 'editing' },
-  { id: 'exported', label: 'Diekspor', match: (s) => s === 'exported' }
-]
 
 /**
  * The library page: every project, grouped into folders by hand. Folders are shelves only — deleting
  * one never deletes its projects, they drop back into "Proyek di luar folder".
  */
 export function Projects() {
-  const { go, toast } = useApp()
+  const { go, toast, startProject } = useApp()
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null)
   const [folders, setFolders] = useState<Folder[] | null>(null)
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all')
+  const [filter, setFilter] = useState<(typeof LIBRARY_FILTERS)[number]['id']>('all')
   const [query, setQuery] = useState('')
   const [openFolder, setOpenFolder] = useState<string | null>(null)
   // Folder name dialog: null while closed, '' for a new one, or the folder being renamed.
   const [nameDialog, setNameDialog] = useState<{ id: string | null; name: string } | null>(null)
-  const [moving, setMoving] = useState<ProjectSummary | null>(null)
+  const [moving, setMoving] = useState<LibraryUnit | null>(null)
+  const [renamingSeries, setRenamingSeries] = useState<LibraryUnit | null>(null)
 
   const refresh = (): void => {
     void window.api.projects
@@ -57,13 +44,19 @@ export function Projects() {
     return m
   }, [folders])
 
-  const visible = useMemo(() => {
-    const f = FILTERS.find((x) => x.id === filter)!
+  const units = useMemo(() => buildUnits(projects ?? []), [projects])
+  const visibleUnits = useMemo(() => {
+    const f = LIBRARY_FILTERS.find((x) => x.id === filter)!
     const q = query.trim().toLowerCase()
-    return (projects ?? []).filter(
-      (p) => f.match(p.status) && (!openFolder || p.folderId === openFolder) && (!q || p.title.toLowerCase().includes(q))
+    return units.filter(
+      (u) =>
+        f.match(u.status) &&
+        (!openFolder || u.folderId === openFolder) &&
+        (!q || u.title.toLowerCase().includes(q) || u.episodes.some((e) => e.title.toLowerCase().includes(q)))
     )
-  }, [projects, filter, query, openFolder])
+  }, [units, filter, query, openFolder])
+  const seriesUnits = useMemo(() => visibleUnits.filter((u) => u.kind === 'series'), [visibleUnits])
+  const videoUnits = useMemo(() => visibleUnits.filter((u) => u.kind === 'video'), [visibleUnits])
 
   const current = openFolder ? folders?.find((f) => f.id === openFolder) ?? null : null
 
@@ -89,7 +82,7 @@ export function Projects() {
       title: `Hapus folder “${f.name}”?`,
       body:
         f.projectCount > 0
-          ? `Folder ini kosong setelah dihapus, tapi ${f.projectCount} proyek di dalamnya tetap aman — semuanya pindah ke “Proyek di luar folder”.`
+          ? `Folder ini kosong setelah dihapus, tapi ${f.projectCount} item di dalamnya tetap aman — semuanya pindah ke “Proyek di luar folder”.`
           : 'Folder ini kosong. Tidak ada proyek yang terhapus.',
       confirm: 'Hapus folder',
       danger: true
@@ -104,9 +97,10 @@ export function Projects() {
     }
   }
 
-  const move = async (p: ProjectSummary, folderId: string | null): Promise<void> => {
+  const move = async (u: LibraryUnit, folderId: string | null): Promise<void> => {
     try {
-      await window.api.projects.setFolder(p.id, folderId)
+      if (u.kind === 'series') await window.api.series.setFolder(u.id, folderId)
+      else await window.api.projects.setFolder(u.id, folderId)
       setMoving(null)
       refresh()
       toast('success', folderId ? `Dipindah ke “${folderName.get(folderId) ?? 'folder'}”.` : 'Dipindah ke luar folder.')
@@ -131,6 +125,22 @@ export function Projects() {
     }
   }
 
+  const removeSeries = async (u: LibraryUnit): Promise<void> => {
+    const ok = await confirmDialog({
+      title: 'Hapus series?',
+      body: `“${u.title}” beserta ${u.episodeCount ?? u.episodes.length} episode dan semua gambar, video, serta suaranya akan dihapus dari komputer ini. Tindakan ini tidak bisa dibatalkan.`,
+      confirm: 'Hapus series',
+      danger: true
+    })
+    if (!ok) return
+    try {
+      await window.api.series.remove(u.id)
+      refresh()
+    } catch (e) {
+      toast('error', errorText(e))
+    }
+  }
+
   const duplicate = async (p: ProjectSummary): Promise<void> => {
     try {
       await window.api.projects.duplicate(p.id)
@@ -149,7 +159,7 @@ export function Projects() {
             <div className="flex-1">
               <h1 className="font-display text-[38px] font-bold leading-tight tracking-[-0.02em]">Proyek kamu</h1>
               <p className="mt-1.5 text-[15px] text-ink-2">
-                {projects?.length ?? 0} proyek · {folders?.length ?? 0} folder. Kelompokkan sesuka kamu, hapus folder tidak
+                {units.length} item · {folders?.length ?? 0} folder. Series dan video tunggal dipisah supaya rapi; hapus folder tidak
                 menghapus video.
               </p>
             </div>
@@ -159,8 +169,8 @@ export function Projects() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={current ? `Cari di ${current.name}` : 'Cari proyek'}
-                aria-label="Cari proyek"
+                placeholder={current ? `Cari di ${current.name}` : 'Cari series atau video'}
+                aria-label="Cari series atau video"
                 className="flex-1 bg-transparent text-sm text-ink outline-none"
               />
             </label>
@@ -178,7 +188,7 @@ export function Projects() {
               <FolderKanban className={cx('size-[18px]', openFolder === null ? 'text-paper' : 'text-ink-2')} />
               <span>
                 <span className="block text-sm font-semibold">Semua proyek</span>
-                <span className={cx('text-xs', openFolder === null ? 'text-line-2' : 'text-muted')}>{projects?.length ?? 0} proyek</span>
+                <span className={cx('text-xs', openFolder === null ? 'text-line-2' : 'text-muted')}>{units.length} item</span>
               </span>
             </button>
 
@@ -196,7 +206,7 @@ export function Projects() {
                     <FolderOpen className={cx('size-[18px]', on ? 'text-paper' : 'text-ink-2')} />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold">{f.name}</span>
-                      <span className={cx('text-xs', on ? 'text-line-2' : 'text-muted')}>{f.projectCount} proyek</span>
+                      <span className={cx('text-xs', on ? 'text-line-2' : 'text-muted')}>{f.projectCount} item</span>
                     </span>
                   </button>
                   <Menu
@@ -231,9 +241,9 @@ export function Projects() {
 
           <div className="flex items-center gap-4">
             <div className="flex gap-1.5">
-              {FILTERS.map((f) => {
-                const pool = (projects ?? []).filter((p) => !openFolder || p.folderId === openFolder)
-                const count = pool.filter((p) => f.match(p.status)).length
+              {LIBRARY_FILTERS.map((f) => {
+                const pool = units.filter((u) => !openFolder || u.folderId === openFolder)
+                const count = pool.filter((u) => f.match(u.status)).length
                 return (
                   <Chip key={f.id} on={filter === f.id} onClick={() => setFilter(f.id)}>
                     {f.label}
@@ -256,80 +266,70 @@ export function Projects() {
             )}
           </div>
 
-          <div className="grid grid-cols-4 gap-5">
-            <button
-              type="button"
-              onClick={() => go({ name: 'home' })}
-              className="flex min-h-[248px] flex-col items-center justify-center gap-2.5 rounded-2xl border-[1.5px] border-dashed border-line-3 text-ink-2 hover:border-ink-2 hover:bg-surface"
-            >
-              <span className="flex size-[54px] items-center justify-center rounded-full border-[1.5px] border-ink bg-accent text-white shadow-ink">
-                <Plus className="size-6" strokeWidth={2.2} />
-              </span>
-              <span className="text-base font-semibold text-ink">Proyek baru</span>
-              <span className="text-center text-[13px] leading-snug">Mulai dari ide di beranda</span>
-            </button>
+          <div className="flex flex-col gap-8">
+            <section className="flex flex-col gap-3.5">
+              <div className="flex items-center gap-2.5">
+                <h2 className="font-display text-[22px] font-bold tracking-[-0.01em]">Series</h2>
+                <span className="text-sm text-muted">{seriesUnits.length}</span>
+              </div>
+              <div className="grid grid-cols-4 gap-5">
+                <NewUnitCard label="Buat Series" hint="Cerita multi-episode dengan karakter yang nyambung" onClick={() => startProject('series')} />
+                {seriesUnits.length === 0 && (
+                  <div className="col-span-3 flex min-h-[236px] items-center justify-center rounded-2xl border border-dashed border-line-2 px-6 text-center text-sm text-muted">
+                    {query.trim() ? 'Tidak ada series yang cocok dengan pencarian.' : 'Belum ada series di sini.'}
+                  </div>
+                )}
+                {seriesUnits.map((u) => (
+                  <UnitCard
+                    key={u.id}
+                    unit={u}
+                    showFolder={!openFolder}
+                    folderName={u.folderId ? folderName.get(u.folderId) ?? null : null}
+                    onOpen={() => go({ name: 'series', id: u.id })}
+                    menuItems={[
+                      { label: 'Buka series', icon: <FolderOpen className="size-4" />, run: () => go({ name: 'series', id: u.id }) },
+                      { label: 'Pindahkan ke folder', icon: <FolderInput className="size-4" />, run: () => setMoving(u) },
+                      { label: 'Ganti nama', icon: <Pencil className="size-4" />, run: () => setRenamingSeries(u) },
+                      { label: 'Hapus series', icon: <Trash2 className="size-4" />, danger: true, run: () => void removeSeries(u) }
+                    ]}
+                  />
+                ))}
+              </div>
+            </section>
 
-            {visible.map((p) => {
-              const st = STATUS[p.status]
-              const inFolder = p.folderId ? folderName.get(p.folderId) : null
-              return (
-                <article key={p.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface">
-                  <button type="button" onClick={() => go({ name: 'project', id: p.id })} className="text-left">
-                    <div className="relative aspect-video w-full overflow-hidden border-b border-line">
-                      {p.coverUrl ? (
-                        <img src={p.coverUrl} alt="" className="size-full object-cover" />
-                      ) : (
-                        <StyleSwatch styleId={p.styleId} className="size-full" iconSize={40} />
-                      )}
-                      <span className="absolute left-2.5 top-2.5 rounded-full border border-ink bg-surface px-2.5 py-[3px] text-xs font-semibold">
-                        {getStyle(p.styleId).name}
-                      </span>
-                      {p.totalMs > 0 && (
-                        <span className="absolute bottom-2.5 right-2.5 rounded-md bg-ink px-2 py-[3px] font-mono text-xs text-paper">
-                          {mmss(p.totalMs)}
-                        </span>
-                      )}
-                    </div>
-                    <div className="line-clamp-2 min-h-[46px] px-4 pb-0.5 pt-3.5 text-base font-semibold leading-snug">{p.title}</div>
-                  </button>
-                  <div className="flex items-center gap-2 py-2 pl-4 pr-2">
-                    <Badge tone={st.tone}>{st.label}</Badge>
-                    {!openFolder && inFolder && (
-                      <span className="flex min-w-0 items-center gap-1 truncate text-[13px] text-muted">
-                        <FolderOpen className="size-3.5 shrink-0" />
-                        <span className="truncate">{inFolder}</span>
-                      </span>
-                    )}
-                    <span className="truncate text-[13px] text-muted">{relativeTime(p.updatedAt)}</span>
-                    <div className="flex-1" />
-                    <Menu
-                      trigger={(open) => (
-                        <IconButton label="Opsi proyek" onClick={open} className="border-transparent" size={36}>
-                          <MoreHorizontal className="size-[18px]" />
-                        </IconButton>
-                      )}
-                      items={[
+            <section className="flex flex-col gap-3.5">
+              <div className="flex items-center gap-2.5">
+                <h2 className="font-display text-[22px] font-bold tracking-[-0.01em]">Video tunggal</h2>
+                <span className="text-sm text-muted">{videoUnits.length}</span>
+              </div>
+              <div className="grid grid-cols-4 gap-5">
+                <NewUnitCard label="Buat 1 Video" hint="Video satuan dari ide atau sinopsis" onClick={() => startProject('video')} />
+                {videoUnits.length === 0 && (
+                  <div className="col-span-3 flex min-h-[236px] items-center justify-center rounded-2xl border border-dashed border-line-2 px-6 text-center text-sm text-muted">
+                    {query.trim() ? 'Tidak ada video yang cocok dengan pencarian.' : 'Belum ada video tunggal di sini.'}
+                  </div>
+                )}
+                {videoUnits.map((u) => {
+                  const p = u.episodes[0]
+                  return (
+                    <UnitCard
+                      key={u.id}
+                      unit={u}
+                      showFolder={!openFolder}
+                      folderName={u.folderId ? folderName.get(u.folderId) ?? null : null}
+                      onOpen={() => go({ name: 'project', id: p.id })}
+                      menuItems={[
                         { label: 'Buka', icon: <FolderOpen className="size-4" />, run: () => go({ name: 'project', id: p.id }) },
-                        { label: 'Pindahkan ke folder', icon: <FolderInput className="size-4" />, run: () => setMoving(p) },
+                        { label: 'Pindahkan ke folder', icon: <FolderInput className="size-4" />, run: () => setMoving(u) },
                         { label: 'Duplikat', icon: <Copy className="size-4" />, run: () => void duplicate(p) },
                         { label: 'Hapus', icon: <Trash2 className="size-4" />, danger: true, run: () => void remove(p) }
                       ]}
                     />
-                  </div>
-                </article>
-              )
-            })}
+                  )
+                })}
+              </div>
+            </section>
           </div>
-
-          {projects && visible.length === 0 && (
-            <p className="text-sm text-muted">
-              {openFolder
-                ? 'Folder ini masih kosong. Pindahkan proyek ke sini lewat menu ⋮ › Pindahkan ke folder.'
-                : query.trim()
-                  ? 'Tidak ada proyek yang cocok dengan pencarian.'
-                  : 'Belum ada proyek.'}
-            </p>
-          )}
         </div>
       </main>
 
@@ -361,11 +361,13 @@ export function Projects() {
         </div>
       </Modal>
 
+      <RenameSeriesModal unit={renamingSeries} onClose={() => setRenamingSeries(null)} onSaved={refresh} />
+
       <Modal
         open={moving !== null}
         onClose={() => setMoving(null)}
         title="Pindahkan ke folder"
-        subtitle={moving ? `“${moving.title}”` : undefined}
+        subtitle={moving ? `“${moving.title}”${moving.kind === 'series' ? ' · semua episode ikut pindah' : ''}` : undefined}
         width={460}
       >
         <div className="flex flex-col gap-1.5">
@@ -383,7 +385,7 @@ export function Projects() {
               >
                 <FolderOpen className="size-[18px] text-ink-2" />
                 <span className="flex-1 truncate">{f.name}</span>
-                <span className="text-xs text-muted">{f.projectCount} proyek</span>
+                <span className="text-xs text-muted">{f.projectCount} item</span>
               </button>
             )
           })}

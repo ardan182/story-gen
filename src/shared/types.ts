@@ -159,6 +159,10 @@ export interface SeriesEpisode extends Pick<Project, 'id' | 'title' | 'status' |
   notes: SeriesNotes
   /** Jumlah pemeran episode ini yang belum punya lembar karakter. */
   missingSheets: number
+  styleId: string
+  coverUrl: string | null
+  clipCount: number
+  totalMs: number
 }
 
 export interface SeriesOverview {
@@ -322,6 +326,13 @@ export interface ProjectSummary {
   updatedAt: number
   /** Folder on the Proyek page; null means "Proyek di luar folder". */
   folderId: string | null
+  /** Series grouping: null for a single video. */
+  seriesId: string | null
+  seriesTitle: string | null
+  episodeNumber: number | null
+  seriesEpisodeCount: number | null
+  /** Characters in this episode that do not have a character sheet yet. */
+  missingSheets: number
 }
 
 /** A shelf on the Proyek page. Deleting one keeps its projects. */

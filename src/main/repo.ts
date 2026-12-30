@@ -167,15 +167,58 @@ export function seriesOverview(seriesId: string): SeriesOverview {
   const row = db.prepare('SELECT * FROM series WHERE id = ?').get(seriesId) as Row | undefined
   if (!row) throw new Error('Series tidak ditemukan')
   const episodes = db.prepare(
-    `SELECT p.*, (SELECT COUNT(*) FROM characters c WHERE c.project_id = p.id AND c.sheet_asset_id IS NULL) AS missing_sheets
+    `SELECT p.*,
+      (SELECT COUNT(*) FROM characters c WHERE c.project_id = p.id AND c.sheet_asset_id IS NULL) AS missing_sheets,
+      (SELECT COUNT(*) FROM clips c WHERE c.project_id = p.id) AS clip_count,
+      (SELECT COALESCE(SUM(duration_ms), 0) FROM clips c WHERE c.project_id = p.id) AS total_ms,
+      (SELECT a.local_path FROM assets a WHERE a.id = p.cover_asset_id) AS cover_path
      FROM projects p WHERE p.series_id = ? ORDER BY p.episode_number, p.created_at`
   ).all(seriesId) as Row[]
   return {
     series: toSeries(row),
     episodes: episodes.map((r): SeriesEpisode => ({
       id: r.id, title: r.title, status: r.status, step: r.step, updatedAt: r.updated_at,
-      episodeNumber: r.episode_number, notes: notesOf(r), missingSheets: Number(r.missing_sheets ?? 0)
+      episodeNumber: r.episode_number, notes: notesOf(r), missingSheets: Number(r.missing_sheets ?? 0),
+      styleId: r.style_id, coverUrl: r.cover_path ? assetUrl(r.id, r.cover_path) : null,
+      clipCount: Number(r.clip_count ?? 0), totalMs: Number(r.total_ms ?? 0)
     }))
+  }
+}
+
+export function renameSeries(seriesId: string, title: string): void {
+  const name = String(title ?? '').replace(/\s+/g, ' ').trim().slice(0, 120)
+  if (!name) throw new Error('Isi judul seriesnya dulu.')
+  const db = getDb()
+  const exists = db.prepare('SELECT 1 FROM series WHERE id = ?').get(seriesId)
+  if (!exists) throw new Error('Series tidak ditemukan')
+  db.transaction(() => {
+    db.prepare('UPDATE series SET title = ?, updated_at = ? WHERE id = ?').run(name, Date.now(), seriesId)
+  })()
+}
+
+export function setSeriesFolder(seriesId: string, folderId: string | null): void {
+  const db = getDb()
+  if (folderId && !db.prepare('SELECT 1 FROM folders WHERE id = ?').get(folderId)) {
+    throw new Error('Folder tidak ditemukan')
+  }
+  const exists = db.prepare('SELECT 1 FROM series WHERE id = ?').get(seriesId)
+  if (!exists) throw new Error('Series tidak ditemukan')
+  db.prepare('UPDATE projects SET folder_id = ? WHERE series_id = ?').run(folderId, seriesId)
+}
+
+export function removeSeries(seriesId: string): void {
+  const db = getDb()
+  const rows = db.prepare('SELECT id FROM projects WHERE series_id = ?').all(seriesId) as Row[]
+  if (!rows.length && !db.prepare('SELECT 1 FROM series WHERE id = ?').get(seriesId)) {
+    throw new Error('Series tidak ditemukan')
+  }
+  db.transaction(() => {
+    db.prepare('DELETE FROM projects WHERE series_id = ?').run(seriesId)
+    db.prepare('DELETE FROM series WHERE id = ?').run(seriesId)
+  })()
+  for (const r of rows) {
+    const dir = join(projectsRoot(), r.id)
+    if (existsSync(dir)) rmSync(dir, { recursive: true, force: true })
   }
 }
 
@@ -202,8 +245,10 @@ export function listProjects(): ProjectSummary[] {
       `SELECT p.*,
         (SELECT COUNT(*) FROM clips c WHERE c.project_id = p.id) AS clip_count,
         (SELECT COALESCE(SUM(duration_ms), 0) FROM clips c WHERE c.project_id = p.id) AS total_ms,
-        (SELECT a.local_path FROM assets a WHERE a.id = p.cover_asset_id) AS cover_path
-       FROM projects p ORDER BY p.updated_at DESC`
+        (SELECT a.local_path FROM assets a WHERE a.id = p.cover_asset_id) AS cover_path,
+        (SELECT COUNT(*) FROM characters ch WHERE ch.project_id = p.id AND ch.sheet_asset_id IS NULL) AS missing_sheets,
+        s.title AS series_title, s.episode_count AS series_episode_count
+       FROM projects p LEFT JOIN series s ON s.id = p.series_id ORDER BY p.updated_at DESC`
     )
     .all() as Row[]
   return rows.map((r) => ({
@@ -216,7 +261,12 @@ export function listProjects(): ProjectSummary[] {
     totalMs: r.total_ms,
     coverUrl: r.cover_path ? assetUrl(r.id, r.cover_path) : null,
     updatedAt: r.updated_at,
-    folderId: r.folder_id ?? null
+    folderId: r.folder_id ?? null,
+    seriesId: r.series_id ?? null,
+    seriesTitle: r.series_title ?? null,
+    episodeNumber: r.episode_number ?? null,
+    seriesEpisodeCount: r.series_episode_count ?? null,
+    missingSheets: Number(r.missing_sheets ?? 0)
   }))
 }
 
@@ -224,7 +274,7 @@ export function listFolders(): Folder[] {
   const rows = getDb()
     .prepare(
       `SELECT f.id, f.name, f.created_at,
-        (SELECT COUNT(*) FROM projects p WHERE p.folder_id = f.id) AS project_count
+        (SELECT COUNT(*) FROM projects p WHERE p.folder_id = f.id AND (p.series_id IS NULL OR p.episode_number = 1)) AS project_count
        FROM folders f ORDER BY f.name COLLATE NOCASE`
     )
     .all() as Row[]

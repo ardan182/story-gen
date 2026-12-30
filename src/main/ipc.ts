@@ -71,13 +71,16 @@ import {
   listProjects,
   removeFolder,
   removeProject,
+  removeSeries,
   renameFolder,
+  renameSeries,
   saveSnapshot,
   seriesOverview,
   createNextEpisode,
   setSeriesFinal,
   setCharacterPortrait,
   setProjectFolder,
+  setSeriesFolder,
   touchProject,
   setCharacterSheet,
   updateAssetMeta
@@ -146,6 +149,9 @@ export function registerIpc(): void {
   })
   handle('series:progress', (seriesId: string) => seriesProgress.get(seriesId) ?? null)
   handle('series:overview', (seriesId: string) => seriesOverview(seriesId))
+  handle('series:rename', (seriesId: string, title: string) => renameSeries(seriesId, title))
+  handle('series:remove', (seriesId: string) => removeSeries(seriesId))
+  handle('series:setFolder', (seriesId: string, folderId: string | null) => setSeriesFolder(seriesId, folderId))
   handle('series:inherit', (targetId: string, expectedUpdatedAt: number) => {
     inheritPreviousSeriesReferences(getDb(), projectsRoot(), targetId, expectedUpdatedAt)
     return getBundle(targetId)

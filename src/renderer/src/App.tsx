@@ -9,6 +9,7 @@ import { GudangIde } from './pages/GudangIde'
 import { CharacterSheetMaker } from './pages/CharacterSheetMaker'
 import { Product } from './pages/Product'
 import { Projects } from './pages/Projects'
+import { SeriesDetail } from './pages/SeriesDetail'
 import { ProjectPage } from './pages/project/ProjectPage'
 import { Settings } from './pages/Settings'
 import { useApp } from './store/app'
@@ -74,6 +75,7 @@ export function App() {
       {route.name === 'gudangide' && <GudangIde />}
       {route.name === 'charactersheet' && <CharacterSheetMaker />}
       {route.name === 'settings' && <Settings />}
+      {route.name === 'series' && <SeriesDetail id={route.id} />}
       {route.name === 'project' && <ProjectPage id={route.id} />}
       <Toasts />
       <ConfirmHost />

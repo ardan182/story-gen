@@ -1,35 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ArrowRight, Copy, FolderKanban, FolderOpen, LayoutGrid, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Copy, FolderKanban, FolderOpen, LayoutGrid, Pencil, Trash2 } from 'lucide-react'
 import { DURATIONS, LANGUAGES, STORY_CATEGORIES, categoryOf, llmName } from '@shared/models'
-import { getStyle } from '@shared/styles'
-import type { ApiProvider, AppSettings, AspectRatio, KeyStatus, ProjectFormat, ProjectStatus, ProjectSummary, StoryCategory, StoryMode, TtsProvider } from '@shared/types'
+import type { ApiProvider, AppSettings, AspectRatio, KeyStatus, ProjectSummary, StoryCategory, StoryMode, TtsProvider } from '@shared/types'
 import { AppHeader } from '../components/AppHeader'
 import { DashboardLayout } from '../components/DashboardLayout'
 import { Select, type SelectOption } from '../components/Select'
-import { StyleSwatch } from '../components/StyleArt'
 import { StyleMenu } from '../components/StyleMenu'
-import { Badge, Button, Chip, IconButton, Menu, Modal, confirmDialog, cx } from '../components/ui'
-import { errorText, mmss, relativeTime } from '../lib/format'
+import { StyleSwatch } from '../components/StyleArt'
+import { Button, Chip, Modal, confirmDialog, cx } from '../components/ui'
+import { errorText } from '../lib/format'
+import { LIBRARY_FILTERS, buildUnits, type LibraryUnit } from '../lib/library'
+import { NewUnitCard, UnitCard } from '../components/LibraryCards'
+import { RenameSeriesModal } from '../components/RenameSeriesModal'
 import { TTS_NAMES, ttsReadiness, usableTts } from '../lib/keys'
 import { useCanvasStatus } from '../lib/useCanvas'
 import { useApp } from '../store/app'
 
-const STATUS: Record<ProjectStatus, { label: string; tone: 'draft' | 'info' | 'warn' | 'ok' }> = {
-  draft: { label: 'Draf', tone: 'draft' },
-  script: { label: 'Naskah', tone: 'info' },
-  storyboard: { label: 'Storyboard', tone: 'info' },
-  editing: { label: 'Editing', tone: 'warn' },
-  exported: { label: 'Diekspor', tone: 'ok' }
-}
-
-const FILTERS: { id: 'all' | 'draft' | 'progress' | 'exported'; label: string; match: (s: ProjectStatus) => boolean }[] = [
-  { id: 'all', label: 'Semua', match: () => true },
-  { id: 'draft', label: 'Draf', match: (s) => s === 'draft' },
-  { id: 'progress', label: 'Dalam proses', match: (s) => s === 'script' || s === 'storyboard' || s === 'editing' },
-  { id: 'exported', label: 'Diekspor', match: (s) => s === 'exported' }
-]
-
-const HOME_LIMIT = 6
+const HOME_LIMIT = 3
 
 /** Per-mode copy for the idea box: Narasi (cerita), Dialog (tokoh bicara), Motion (teks/grafik bergerak). */
 const MODES: Record<
@@ -114,14 +101,13 @@ function ThemePicker({ onPick }: { onPick: (id: StoryCategory) => void }) {
 }
 
 export function Home() {
-  const { go, toast, storyMode } = useApp()
+  const { go, toast, storyMode, projectFormat: format, setProjectFormat: setFormat, startProject } = useApp()
   const mode = MODES[storyMode]
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null)
   const [keys, setKeys] = useState<KeyStatus[]>([])
   const [appSettings, setAppSettings] = useState<AppSettings | null>(null)
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all')
+  const [filter, setFilter] = useState<(typeof LIBRARY_FILTERS)[number]['id']>('all')
   const [synopsis, setSynopsis] = useState('')
-  const [format, setFormat] = useState<ProjectFormat>('video')
   const [seriesTitle, setSeriesTitle] = useState('')
   const [seriesEpisodeCount, setSeriesEpisodeCount] = useState(3)
   const [durationSec, setDurationSec] = useState(60)
@@ -134,6 +120,7 @@ export function Home() {
   const [categoryPickerOpen, setCategoryPickerOpen] = useState(false)
   const cat = categoryOf(category)
   const [creating, setCreating] = useState(false)
+  const [renamingSeries, setRenamingSeries] = useState<LibraryUnit | null>(null)
   const canvas = useCanvasStatus()
 
   // Copy suggestions belong to one mode; a new mode starts with an empty box.
@@ -190,13 +177,13 @@ export function Home() {
   }, [keys, appSettings, canvas.connected])
 
   // Beranda hanya menampilkan ringkasan; seluruh katalog (dan folder) ada di halaman Proyek.
-  const visible = useMemo(() => {
-    const f = FILTERS.find((x) => x.id === filter)!
-    return (projects ?? [])
-      .filter((p) => f.match(p.status))
-      .sort((a, b) => b.updatedAt - a.updatedAt)
-      .slice(0, HOME_LIMIT)
-  }, [projects, filter])
+  const units = useMemo(() => buildUnits(projects ?? []), [projects])
+  const filteredUnits = useMemo(() => {
+    const f = LIBRARY_FILTERS.find((x) => x.id === filter)!
+    return units.filter((u) => f.match(u.status))
+  }, [units, filter])
+  const seriesUnits = useMemo(() => filteredUnits.filter((u) => u.kind === 'series').slice(0, HOME_LIMIT), [filteredUnits])
+  const videoUnits = useMemo(() => filteredUnits.filter((u) => u.kind === 'video').slice(0, HOME_LIMIT), [filteredUnits])
 
   // Ganti tema tidak boleh menghapus ide atau menimpa durasi yang sudah dipilih user.
   const pickCategory = (id: StoryCategory): void => {
@@ -230,6 +217,22 @@ export function Home() {
   const duplicate = async (p: ProjectSummary): Promise<void> => {
     try {
       await window.api.projects.duplicate(p.id)
+      refresh()
+    } catch (e) {
+      toast('error', errorText(e))
+    }
+  }
+
+  const removeSeries = async (u: LibraryUnit): Promise<void> => {
+    const ok = await confirmDialog({
+      title: 'Hapus series?',
+      body: `“${u.title}” beserta ${u.episodeCount ?? u.episodes.length} episode dan semua gambar, video, serta suaranya akan dihapus dari komputer ini. Tindakan ini tidak bisa dibatalkan.`,
+      confirm: 'Hapus series',
+      danger: true
+    })
+    if (!ok) return
+    try {
+      await window.api.series.remove(u.id)
       refresh()
     } catch (e) {
       toast('error', errorText(e))
@@ -355,7 +358,7 @@ export function Home() {
           </div>
         </div>
 
-        <section className="mx-auto flex max-w-[1280px] flex-col gap-[18px] px-12 pb-12 pt-11">
+        <section className="mx-auto flex max-w-[1280px] flex-col gap-7 px-12 pb-12 pt-11">
           <div className="flex items-center gap-4">
             <h2 className="font-display text-[27px] font-bold tracking-[-0.015em]">Proyek kamu</h2>
             <div className="flex-1" />
@@ -368,8 +371,8 @@ export function Home() {
               Lihat semua
             </Button>
             <div className="ml-2 flex gap-1.5">
-              {FILTERS.map((f) => {
-                const count = (projects ?? []).filter((p) => f.match(p.status)).length
+              {LIBRARY_FILTERS.map((f) => {
+                const count = units.filter((u) => f.match(u.status)).length
                 return (
                   <Chip key={f.id} on={filter === f.id} onClick={() => setFilter(f.id)}>
                     {f.label}
@@ -380,68 +383,67 @@ export function Home() {
             </div>
           </div>
 
-          <div className="grid grid-cols-4 gap-5">
-            <button
-              type="button"
-              onClick={() => void start()}
-              className="flex min-h-[262px] flex-col items-center justify-center gap-2.5 rounded-2xl border-[1.5px] border-dashed border-line-3 text-ink-2 hover:border-ink-2 hover:bg-surface"
-            >
-              <span className="flex size-[54px] items-center justify-center rounded-full border-[1.5px] border-ink bg-accent text-white shadow-ink">
-                <Plus className="size-6" strokeWidth={2.2} />
-              </span>
-              <span className="text-base font-semibold text-ink">Proyek baru</span>
-              <span className="text-[13px]">Mulai dari ide atau sinopsis</span>
-            </button>
-
-            {visible.map((p) => {
-              const st = STATUS[p.status]
-              return (
-                <article key={p.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface">
-                  <button type="button" onClick={() => go({ name: 'project', id: p.id })} className="text-left">
-                    <div className="relative aspect-video w-full overflow-hidden border-b border-line">
-                      {p.coverUrl ? (
-                        <img src={p.coverUrl} alt="" className="size-full object-cover" />
-                      ) : (
-                        <StyleSwatch styleId={p.styleId} className="size-full" iconSize={40} />
-                      )}
-                      <span className="absolute left-2.5 top-2.5 rounded-full border border-ink bg-surface px-2.5 py-[3px] text-xs font-semibold">
-                        {getStyle(p.styleId).name}
-                      </span>
-                      {p.totalMs > 0 && (
-                        <span className="absolute bottom-2.5 right-2.5 rounded-md bg-ink px-2 py-[3px] font-mono text-xs text-paper">
-                          {mmss(p.totalMs)}
-                        </span>
-                      )}
-                    </div>
-                    <div className="line-clamp-2 min-h-[46px] px-4 pb-0.5 pt-3.5 text-base font-semibold leading-snug">{p.title}</div>
-                  </button>
-                  <div className="flex items-center gap-2 py-2 pl-4 pr-2">
-                    <Badge tone={st.tone}>{st.label}</Badge>
-                    <span className="truncate text-[13px] text-muted">{relativeTime(p.updatedAt)}</span>
-                    <div className="flex-1" />
-                    <Menu
-                      trigger={(open) => (
-                        <IconButton label="Opsi proyek" onClick={open} className="border-transparent" size={36}>
-                          <MoreHorizontal className="size-[18px]" />
-                        </IconButton>
-                      )}
-                      items={[
-                        { label: 'Buka', icon: <FolderOpen className="size-4" />, run: () => go({ name: 'project', id: p.id }) },
-                        { label: 'Duplikat', icon: <Copy className="size-4" />, run: () => void duplicate(p) },
-                        { label: 'Hapus', icon: <Trash2 className="size-4" />, danger: true, run: () => void remove(p) }
-                      ]}
-                    />
-                  </div>
-                </article>
-              )
-            })}
+          <div className="flex flex-col gap-3.5">
+            <div className="flex items-center gap-2.5">
+              <h3 className="font-display text-[21px] font-bold tracking-[-0.01em]">Series</h3>
+              <span className="text-sm text-muted">{units.filter((u) => u.kind === 'series').length}</span>
+            </div>
+            <div className="grid grid-cols-4 gap-5">
+              <NewUnitCard label="Buat Series" hint="Cerita multi-episode dengan karakter yang nyambung" onClick={() => startProject('series')} />
+              {seriesUnits.length === 0 && (
+                <div className="col-span-3 flex min-h-[236px] items-center justify-center rounded-2xl border border-dashed border-line-2 px-6 text-center text-sm text-muted">
+                  Belum ada series. Mulai dari ide series di atas lalu pilih jumlah episode.
+                </div>
+              )}
+              {seriesUnits.map((u) => (
+                <UnitCard
+                  key={u.id}
+                  unit={u}
+                  onOpen={() => go({ name: 'series', id: u.id })}
+                  menuItems={[
+                    { label: 'Buka series', icon: <FolderOpen className="size-4" />, run: () => go({ name: 'series', id: u.id }) },
+                    { label: 'Ganti nama', icon: <Pencil className="size-4" />, run: () => setRenamingSeries(u) },
+                    { label: 'Hapus series', icon: <Trash2 className="size-4" />, danger: true, run: () => void removeSeries(u) }
+                  ]}
+                />
+              ))}
+            </div>
           </div>
-          {projects && projects.length === 0 && (
-            <p className="text-sm text-muted">Belum ada proyek. Tulis ide di atas lalu klik Mulai.</p>
-          )}
+
+          <div className="flex flex-col gap-3.5">
+            <div className="flex items-center gap-2.5">
+              <h3 className="font-display text-[21px] font-bold tracking-[-0.01em]">Video tunggal</h3>
+              <span className="text-sm text-muted">{units.filter((u) => u.kind === 'video').length}</span>
+            </div>
+            <div className="grid grid-cols-4 gap-5">
+              <NewUnitCard label="Buat 1 Video" hint="Video satuan dari ide atau sinopsis" onClick={() => startProject('video')} />
+              {videoUnits.length === 0 && (
+                <div className="col-span-3 flex min-h-[236px] items-center justify-center rounded-2xl border border-dashed border-line-2 px-6 text-center text-sm text-muted">
+                  Belum ada video tunggal. Tulis ide di atas lalu klik Mulai.
+                </div>
+              )}
+              {videoUnits.map((u) => {
+                const p = u.episodes[0]
+                return (
+                  <UnitCard
+                    key={u.id}
+                    unit={u}
+                    onOpen={() => go({ name: 'project', id: p.id })}
+                    menuItems={[
+                      { label: 'Buka', icon: <FolderOpen className="size-4" />, run: () => go({ name: 'project', id: p.id }) },
+                      { label: 'Duplikat', icon: <Copy className="size-4" />, run: () => void duplicate(p) },
+                      { label: 'Hapus', icon: <Trash2 className="size-4" />, danger: true, run: () => void remove(p) }
+                    ]}
+                  />
+                )
+              })}
+            </div>
+          </div>
         </section>
       </main>
       </DashboardLayout>
+
+      <RenameSeriesModal unit={renamingSeries} onClose={() => setRenamingSeries(null)} onSaved={refresh} />
 
       <Modal
         open={categoryPickerOpen && storyMode === 'narasi'}

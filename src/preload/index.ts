@@ -30,7 +30,10 @@ const api: StudioApi = {
     overview: call('series:overview'),
     inherit: call('series:inherit'),
     next: call('series:next'),
-    setFinal: call('series:setFinal')
+    setFinal: call('series:setFinal'),
+    rename: call('series:rename'),
+    remove: call('series:remove'),
+    setFolder: call('series:setFolder')
   },
   folders: {
     list: call('folders:list'),
