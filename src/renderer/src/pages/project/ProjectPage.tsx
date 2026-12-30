@@ -123,13 +123,17 @@ export function ProjectPage({ id }: { id: string }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  if (!loaded || !project || project.id !== id)
+  if (!loaded || !project)
     return (
       <div className="flex h-full items-center justify-center gap-2 text-ink-2">
         <Spinner />
         Membuka proyek…
       </div>
     )
+
+  // Keep the previous episode on screen while the next one loads; a full-screen spinner here
+  // caused a distracting ~1s flash on episode switches.
+  const switchingEpisode = project.id !== id
 
   const done: Step[] = []
   if (clips.length) done.push(1)
@@ -138,7 +142,7 @@ export function ProjectPage({ id }: { id: string }) {
 
   return (
     <div className="relative flex h-full flex-col">
-      <div className="flex h-full flex-col" inert={!!seriesOperation}>
+      <div className="flex h-full flex-col" inert={!!seriesOperation || switchingEpisode}>
       <ProjectHeader
         doneSteps={done}
         activeStep={activeStep}
@@ -160,6 +164,7 @@ export function ProjectPage({ id }: { id: string }) {
       </div>
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
       </div>
+      {switchingEpisode && <div role="status" aria-live="polite" className="pointer-events-none absolute inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-surface"><div className="h-full w-1/2 animate-pulse bg-accent" /></div>}
       {seriesOperation && <div role="status" aria-live="polite" className="absolute inset-0 z-50 flex items-center justify-center bg-surface/70 text-sm font-semibold"><Spinner />&nbsp; Operasi series berjalan. Mohon tunggu…</div>}
     </div>
   )

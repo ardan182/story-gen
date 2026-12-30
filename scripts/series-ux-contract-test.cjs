@@ -13,4 +13,6 @@ if (!page.includes('missingSheets')) throw new Error('episode tab must show ambe
 const app = fs.readFileSync('src/renderer/src/App.tsx', 'utf8')
 if (!app.includes('<ProjectPage id={route.id} />')) throw new Error('episode switch must not remount ProjectPage')
 if (!/unload\(previous\.id\)[\s\S]{0,120}load\(b\)/.test(page)) throw new Error('unload must happen after bundle loads to avoid spinner flash')
+if (!page.includes('const switchingEpisode = project.id !== id')) throw new Error('episode switch must keep old page mounted instead of full spinner')
+if (page.includes('if (!loaded || !project || project.id !== id)')) throw new Error('spinner gate must not compare project id')
 console.log('series-ux contract: ok')
