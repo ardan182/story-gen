@@ -583,3 +583,28 @@ export interface PickedVideo {
   durationMs: number
   sizeBytes: number
 }
+
+/** Global character asset saved from the Character Sheet Maker menu. */
+export interface CharacterAsset {
+  id: string
+  name: string
+  prompt: string
+  styleId: string
+  sheetUrl: string
+  portraitUrl: string | null
+  photoUrls: string[]
+  createdAt: number
+  updatedAt: number
+}
+
+export interface CharacterAssetDraft {
+  draftId: string
+  sheetUrl: string
+  portraitUrl: string | null
+}
+
+export interface CharacterAssetProgress {
+  requestId: string
+  progress: number
+  message: string
+}

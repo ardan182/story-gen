@@ -90,6 +90,17 @@ export function runJob(job: Job, queue: QueueName, task: Task): Job {
   return job
 }
 
+/** Runs a one-off task through the shared queue without a jobs-table row (Character Sheet Maker). */
+export async function withQueueSlot<T>(queue: QueueName, fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const ctrl = new AbortController()
+  await acquire(queue)
+  try {
+    return await fn(ctrl.signal)
+  } finally {
+    release(queue)
+  }
+}
+
 export async function cancelJob(id: string): Promise<void> {
   const raw = getJobRaw(id)
   if (!raw) return

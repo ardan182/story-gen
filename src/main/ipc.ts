@@ -51,12 +51,22 @@ import {
   startPublisher
 } from './content'
 import { cancelJob } from './jobs'
+import {
+  duplicateCharacterAsset,
+  generateCharacterAssetDraft,
+  generateCharacterAssetDraftFromSaved,
+  listCharacterAssets,
+  removeCharacterAsset,
+  replaceCharacterAssetSheet,
+  saveNewCharacterAsset
+} from './character-library'
 import { generateNarration, syncCaptions, translateCaptions } from './narration'
 import { cancelDownload, downloadModel, openModelFolder, removeModel, whisperStatus } from './whisper'
 import { assetAbsPath, projectsRoot } from './paths'
 import { inheritPreviousSeriesReferences } from './series-inherit'
 import { detachVoice, splitClip } from './editing'
 import { emit } from './events'
+import { EVENTS } from '@shared/api'
 import {
   createFolder,
   createProject,
@@ -424,6 +434,37 @@ export function registerIpc(): void {
   handle('content:disconnect', (accountId: string) => disconnectAccount(accountId))
   startPublisher()
 
+  handle('characterAssets:list', () => listCharacterAssets())
+  handle('characterAssets:saveNew', (input: { draftId: string; name: string; prompt: string; styleId: string; photos: string[] }) =>
+    saveNewCharacterAsset(input)
+  )
+  handle('characterAssets:replaceSheet', (input: { assetId: string; draftId: string }) => replaceCharacterAssetSheet(input))
+  handle('characterAssets:duplicate', (id: string) => duplicateCharacterAsset(id))
+  handle('characterAssets:remove', (id: string) => removeCharacterAsset(id))
+  const libraryProgress = (
+    e: Electron.IpcMainInvokeEvent,
+    requestId: string,
+    progress: number,
+    message: string
+  ): void => {
+    if (!e.sender.isDestroyed()) e.sender.send(EVENTS.characterAssets, { requestId, progress, message })
+  }
+  ipcMain.handle('characterAssets:generate', async (e, input: { requestId: string; name: string; prompt: string; styleId: string; photos: string[] }) => {
+    try {
+      return await generateCharacterAssetDraft(input, (progress, message) => libraryProgress(e, input.requestId, progress, message))
+    } catch (err) {
+      throw new Error((err as Error)?.message ?? String(err))
+    }
+  })
+  ipcMain.handle('characterAssets:generateSaved', async (e, input: { requestId: string; assetId: string }) => {
+    try {
+      return await generateCharacterAssetDraftFromSaved(input.assetId, (progress, message) =>
+        libraryProgress(e, input.requestId, progress, message)
+      )
+    } catch (err) {
+      throw new Error((err as Error)?.message ?? String(err))
+    }
+  })
   handle('canvas:status', () => canvasStatus())
   handle('canvas:focusTab', () => canvasFocusTab())
 

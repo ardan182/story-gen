@@ -35,6 +35,15 @@ const api: StudioApi = {
     remove: call('series:remove'),
     setFolder: call('series:setFolder')
   },
+  characterAssets: {
+    list: call('characterAssets:list'),
+    generate: call('characterAssets:generate'),
+    generateSaved: call('characterAssets:generateSaved'),
+    saveNew: call('characterAssets:saveNew'),
+    replaceSheet: call('characterAssets:replaceSheet'),
+    duplicate: call('characterAssets:duplicate'),
+    remove: call('characterAssets:remove')
+  },
   folders: {
     list: call('folders:list'),
     create: call('folders:create'),
@@ -145,7 +154,8 @@ const api: StudioApi = {
     project: listen(EVENTS.project),
     character: listen(EVENTS.character),
     asset: listen(EVENTS.asset),
-    canvas: listen(EVENTS.canvas)
+    canvas: listen(EVENTS.canvas),
+    characterAssets: listen(EVENTS.characterAssets)
   }
 }
 

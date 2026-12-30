@@ -292,6 +292,21 @@ const MIGRATIONS: string[] = [
   BEGIN UPDATE projects SET content_revision = content_revision + 1 WHERE id = NEW.project_id; END;
   CREATE TRIGGER clips_delete_content AFTER DELETE ON clips
   BEGIN UPDATE projects SET content_revision = content_revision + 1 WHERE id = OLD.project_id; END;
+  `,
+  // Character Sheet Maker: global character assets, independent of projects.
+  `
+  CREATE TABLE character_assets (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    prompt TEXT NOT NULL DEFAULT '',
+    style_id TEXT NOT NULL,
+    sheet_path TEXT NOT NULL,
+    portrait_path TEXT,
+    photos_json TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX character_assets_updated ON character_assets(updated_at);
   `
 ]
 

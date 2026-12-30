@@ -16,6 +16,19 @@ export function projectsRoot(): string {
   return dir
 }
 
+/** Global character assets from the Character Sheet Maker menu. */
+export function characterLibraryRoot(): string {
+  const dir = join(dataDir(), 'character-assets')
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+/** URL for a file stored relative to characterLibraryRoot(), served by studio://charlib/... */
+export function characterLibraryUrl(relPath: string): string {
+  const rel = relPath.split(/[\\/]/).map(encodeURIComponent).join('/')
+  return `studio://charlib/${rel}`
+}
+
 export function projectDir(projectId: string): string {
   const dir = join(projectsRoot(), projectId)
   mkdirSync(dir, { recursive: true })

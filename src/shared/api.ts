@@ -2,6 +2,9 @@ import type {
   ApiProvider,
   AppSettings,
   Asset,
+  CharacterAsset,
+  CharacterAssetDraft,
+  CharacterAssetProgress,
   CharacterPatchEvent,
   ClipPatchEvent,
   ProjectPatchEvent,
@@ -55,6 +58,15 @@ export interface StudioApi {
     rename(seriesId: string, title: string): Promise<void>
     remove(seriesId: string): Promise<void>
     setFolder(seriesId: string, folderId: string | null): Promise<void>
+  }
+  characterAssets: {
+    list(): Promise<CharacterAsset[]>
+    generate(input: { requestId: string; name: string; prompt: string; styleId: string; photos: string[] }): Promise<CharacterAssetDraft>
+    generateSaved(input: { requestId: string; assetId: string }): Promise<CharacterAssetDraft>
+    saveNew(input: { draftId: string; name: string; prompt: string; styleId: string; photos: string[] }): Promise<CharacterAsset>
+    replaceSheet(input: { assetId: string; draftId: string }): Promise<CharacterAsset>
+    duplicate(id: string): Promise<CharacterAsset>
+    remove(id: string): Promise<void>
   }
   folders: {
     list(): Promise<Folder[]>
@@ -193,6 +205,7 @@ export interface StudioApi {
     character(cb: (e: CharacterPatchEvent) => void): () => void
     asset(cb: (asset: Asset) => void): () => void
     canvas(cb: (status: { connected: boolean; extensionVersion: string | null; since: number | null; refs: boolean | null }) => void): () => void
+    characterAssets(cb: (e: CharacterAssetProgress) => void): () => void
   }
 }
 
@@ -204,5 +217,6 @@ export const EVENTS = {
   asset: 'event:asset',
   whisper: 'event:whisper',
   content: 'event:content',
-  canvas: 'event:canvas'
+  canvas: 'event:canvas',
+  characterAssets: 'event:characterAssets'
 } as const

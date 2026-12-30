@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { extname, join, normalize, sep } from 'node:path'
 import { Readable } from 'node:stream'
 import { protocol } from 'electron'
-import { dataDir, fontsDir, projectsRoot } from './paths'
+import { characterLibraryRoot, dataDir, fontsDir, projectsRoot } from './paths'
 
 const TYPES: Record<string, string> = {
   '.png': 'image/png',
@@ -69,7 +69,7 @@ export function handleStudioProtocol(): void {
     }
     const covers = join(dataDir(), 'content-covers')
     if (url.hostname === 'content') mkdirSync(covers, { recursive: true })
-    const root = url.hostname === 'fonts' ? fontsDir() : url.hostname === 'asset' ? projectsRoot() : url.hostname === 'content' ? covers : null
+    const root = url.hostname === 'fonts' ? fontsDir() : url.hostname === 'asset' ? projectsRoot() : url.hostname === 'charlib' ? characterLibraryRoot() : url.hostname === 'content' ? covers : null
     if (!root) return new Response('Not found', { status: 404 })
     const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '')
     const abs = normalize(join(root, rel))
