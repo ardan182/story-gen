@@ -307,6 +307,10 @@ const MIGRATIONS: string[] = [
     updated_at INTEGER NOT NULL
   );
   CREATE INDEX character_assets_updated ON character_assets(updated_at);
+  `,
+  // Character assets: favorite flag + rename/download support.
+  `
+  ALTER TABLE character_assets ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;
   `
 ]
 

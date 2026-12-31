@@ -42,7 +42,10 @@ const api: StudioApi = {
     saveNew: call('characterAssets:saveNew'),
     replaceSheet: call('characterAssets:replaceSheet'),
     duplicate: call('characterAssets:duplicate'),
-    remove: call('characterAssets:remove')
+    remove: call('characterAssets:remove'),
+    setFavorite: call('characterAssets:setFavorite'),
+    rename: call('characterAssets:rename'),
+    download: call('characterAssets:download')
   },
   folders: {
     list: call('folders:list'),
@@ -75,7 +78,8 @@ const api: StudioApi = {
     detachVoice: call('clips:detachVoice')
   },
   characters: {
-    setSheetFromFile: call('characters:setSheetFromFile')
+    setSheetFromFile: call('characters:setSheetFromFile'),
+    setSheetFromAsset: call('characters:setSheetFromAsset')
   },
   thumbnails: {
     setFromFile: call('thumbnails:setFromFile'),

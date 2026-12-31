@@ -177,7 +177,7 @@ export function buildClipPrompt(
   if (refNames.length)
     parts.push(
       `Reference images are character sheets, in this order: ${refNames.join(', ')}. They are the authority for face, body, hair and skin${custom.size ? ' ONLY — the clothes in this scene are the ones named above, not the ones on the sheets' : ' AND clothes (copy each outfit from its sheet)'}. ` +
-        'Do not copy the sheet layout, poses, neutral stance or plain background.'
+        'Do not copy the sheet layout, poses, neutral stance or plain background; instead use the faces and body views inside the reference panels as the identity source, even if the written description is less specific.'
     )
   parts.push(`Use this visual style throughout. ${stylePrompt}`)
   if (style.environment && isOutdoor(`${scene}\n${clip.visualPrompt}`))

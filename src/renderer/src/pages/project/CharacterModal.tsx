@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { RefreshCw, Sparkles, Trash2, Upload, UserPlus } from 'lucide-react'
-import { Button, Field, Modal, Progress, confirmDialog, cx, inputCls } from '../../components/ui'
+import { FolderOpen, RefreshCw, Search, Sparkles, Trash2, Upload, UserPlus } from 'lucide-react'
+import type { CharacterAsset } from '@shared/types'
+import { getStyle } from '@shared/styles'
+import { Button, Field, Modal, Progress, Spinner, confirmDialog, cx, inputCls } from '../../components/ui'
 import { errorText } from '../../lib/format'
 import { useApp } from '../../store/app'
 import { isRunning, jobFor, useProject } from '../../store/project'
@@ -99,6 +101,14 @@ function NewCharacter({ onClose, onCreated }: { onClose: () => void; onCreated?:
 function EditCharacter({ characterId, onClose }: { characterId: string | null; onClose: () => void }) {
   const { characters, assets, jobs, updateCharacter, removeCharacter, flush, clips } = useProject()
   const { toast } = useApp()
+  // Hooks must run before any early return: CharacterModal stays mounted with characterId=null and
+  // only renders the editor later when a card is clicked. Putting useState below the empty-character
+  // early return changes the hook count between renders and blanks the modal with a React hooks error.
+  const [picking, setPicking] = useState(false)
+  const [libAssets, setLibAssets] = useState<CharacterAsset[]>([])
+  const [libLoading, setLibLoading] = useState(false)
+  const [libQuery, setLibQuery] = useState('')
+  const [attachingId, setAttachingId] = useState<string | null>(null)
   const c = characters.find((x) => x.id === characterId)
   if (!c) return null
   const sheet = c.sheetAssetId ? assets[c.sheetAssetId] : null
@@ -126,6 +136,42 @@ function EditCharacter({ characterId, onClose }: { characterId: string | null; o
     }
   }
 
+  const openPicker = async (): Promise<void> => {
+    setPicking(true)
+    setLibQuery('')
+    setLibLoading(true)
+    try {
+      setLibAssets(await window.api.characterAssets.list())
+    } catch (e) {
+      toast('error', errorText(e))
+    } finally {
+      setLibLoading(false)
+    }
+  }
+
+  const attachAsset = async (asset: CharacterAsset): Promise<void> => {
+    if (sheet) {
+      const ok = await confirmDialog({
+        title: 'Ganti lembar karakter?',
+        body: `Lembar ${c.name} akan diganti dengan asset “${asset.name}” beserta portrait-nya. Lembar lama tetap tersimpan sebagai aset proyek, tapi tidak dipakai pemeran ini lagi.`,
+        confirm: 'Ganti lembar',
+        danger: true
+      })
+      if (!ok) return
+    }
+    setAttachingId(asset.id)
+    try {
+      await flush()
+      await window.api.characters.setSheetFromAsset(c.id, asset.id)
+      toast('success', `Lembar karakter ${c.name} diambil dari Asset Karakter.`)
+      setPicking(false)
+    } catch (e) {
+      toast('error', errorText(e))
+    } finally {
+      setAttachingId(null)
+    }
+  }
+
   const remove = async (): Promise<void> => {
     const ok = await confirmDialog({
       title: `Hapus pemeran ${c.name}?`,
@@ -136,6 +182,83 @@ function EditCharacter({ characterId, onClose }: { characterId: string | null; o
     if (!ok) return
     removeCharacter(c.id)
     onClose()
+  }
+
+  if (picking) {
+    const q = libQuery.trim().toLowerCase()
+    const list = libAssets.filter((a) => !q || a.name.toLowerCase().includes(q))
+    return (
+      <Modal
+        open
+        onClose={() => setPicking(false)}
+        title="Ambil dari Asset Karakter"
+        subtitle={`Pilih sheet untuk ${c.name}. Sheet dan portrait disalin ke aset proyek.`}
+        width={820}
+      >
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+            <input
+              autoFocus
+              value={libQuery}
+              onChange={(e) => setLibQuery(e.target.value)}
+              placeholder="Cari nama karakter"
+              aria-label="Cari nama karakter"
+              className={cx(inputCls, 'h-10 pl-9')}
+            />
+          </div>
+          <Button variant="ghost" onClick={() => setPicking(false)}>
+            Batal
+          </Button>
+        </div>
+        {libLoading ? (
+          <div className="flex min-h-[220px] items-center justify-center gap-2 text-sm text-muted">
+            <Spinner /> Memuat Asset Karakter…
+          </div>
+        ) : list.length === 0 ? (
+          <div className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-2 px-6 text-center text-sm text-muted">
+            {libAssets.length === 0
+              ? 'Belum ada Asset Karakter. Buat dulu di menu Character Sheet Maker.'
+              : 'Tidak ada asset yang cocok dengan pencarian.'}
+          </div>
+        ) : (
+          <div className="grid max-h-[56vh] grid-cols-3 gap-3 overflow-y-auto pr-1">
+            {list.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                disabled={attachingId !== null}
+                onClick={() => void attachAsset(a)}
+                className="group relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface text-left transition-shadow hover:shadow-ink-md disabled:opacity-60"
+              >
+                <div className="relative aspect-video w-full overflow-hidden border-b border-line bg-paper">
+                  <img src={a.sheetUrl} alt={`Lembar ${a.name}`} className="size-full object-cover" />
+                  {a.portraitUrl && (
+                    <img
+                      src={a.portraitUrl}
+                      alt=""
+                      className="absolute bottom-2 right-2 size-10 rounded-lg border-2 border-surface object-cover"
+                    />
+                  )}
+                  <span className="absolute left-2 top-2 rounded-full border border-ink/20 bg-surface/95 px-2 py-[2px] text-[11px] font-semibold">
+                    {getStyle(a.styleId).name}
+                  </span>
+                  {attachingId === a.id && (
+                    <div className="absolute inset-0 flex items-center justify-center gap-2 bg-paper/80 text-sm font-semibold">
+                      <Spinner /> Memasang…
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-0.5 px-3 py-2">
+                  <span className="line-clamp-2 text-sm font-semibold leading-snug">{a.name}</span>
+                  <span className="text-[11px] text-muted">Klik untuk pakai sheet ini</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </Modal>
+    )
   }
 
   return (
@@ -152,6 +275,9 @@ function EditCharacter({ characterId, onClose }: { characterId: string | null; o
               </Button>
               <Button icon={<Upload className="size-4" />} onClick={() => void upload()}>
                 Unggah gambar
+              </Button>
+              <Button icon={<FolderOpen className="size-4" />} onClick={() => void openPicker()}>
+                Ambil dari Asset
               </Button>
             </div>
             <span className="text-xs text-muted">PNG, JPG, atau WebP — maksimal 6 MB.</span>
@@ -189,6 +315,11 @@ function EditCharacter({ characterId, onClose }: { characterId: string | null; o
           Hapus pemeran
         </Button>
         <div className="flex-1" />
+        {sheet && (
+          <Button icon={<FolderOpen className="size-4" />} onClick={() => void openPicker()}>
+            Ambil dari Asset
+          </Button>
+        )}
         {sheet && (
           <Button icon={<Upload className="size-4" />} onClick={() => void upload()}>
             Ganti dengan unggahan

@@ -4,14 +4,14 @@ Dokumen ini adalah **sumber kebenaran tunggal** untuk status produk: apa yang su
 sedang dikerjakan, apa yang belum, dan keputusan yang mengikat. Dibaca oleh manusia dan AI agent
 (Dadang/Hermes, opencode, Claude Code) sebelum menyentuh kode, supaya konteks tidak hilang antar sesi.
 
-- Versi dokumen: 1.3 · 27 Desember 2026
+- Versi dokumen: 1.4 · 31 Desember 2026
 - Versi aplikasi saat ini: 1.0.0 (belum naik setelah rename)
 - App Canvas Gemini: **v6.0.0** (`https://share.gemini.google/VfNu3tEJijTh`) — mengirim lembar karakter sebagai
   `inlineData`; file sumber `C:\Users\ardan\Downloads\bq-canvas-v6.html` (`version: '6.0.0'`, `refs: true`).
   Link lama `BVwtQWKD7CDc` (v4.0.0) **jangan dipakai**.
 - Extension "Mesin Video Gen": **v0.7.2**, `SHARE_URL = https://share.gemini.google/VfNu3tEJijTh`
-- Skema DB: `user_version` **16** (proyek uji 20 buah)
-- Commit terakhir: `57e3484` (27 Des 2026) — sudah **di-push** ke `main`; logo PC baru + ikon aplikasi Windows, halaman coming soon Sound to Text / Gudang Ide / Character Sheet Maker, badge "Coming soon" dihapus dari sidebar. Commit sebelumnya `7912064` (PRD + modal tema 3 kolom), `c67c3e9` (tuning tipografi).
+- Skema DB: `user_version` **23** (migrasi additive; tabel baru `character_assets` untuk Asset Karakter)
+- Commit terakhir: `87dbd75` (31 Des 2026) — sudah **di-push** ke `main`; Home tanpa card buat di Proyek kamu, guard ide kosong, ikon tab format. Rangkaian sebelumnya: `881a9d7` (UI Character Sheet Maker: 6 kolom, sidebar tunggal, filter sejajar), `8c6654b` (Character Sheet Maker + Asset Karakter global), `4c14d2d` (pustaka Series/Video tunggal + halaman detail Series), `77e1a57` (window maximize), `6fd0261` (fix kedip pindah episode), `7e21a17` (Series Narasi + ekstensi Chrome v0.7.2).
 - Nama produk: **PABRIK CERITA** (`Pabrik Cerita`)
 - Repo: `https://github.com/ardan182/story-gen.git` (branch `main`)
 - Folder kerja: `D:\_ARDAN\_project\story generate`
@@ -68,15 +68,15 @@ dengan satu proyek tersimpan, satu timeline, dan hasil ekspor yang konsisten den
 | Tampilan Ide & Storyboard | ✅ selesai | kartu Canvas/Video AI di tab Ide **dibuang** (24 Des); diganti kartu **Naskah read-only** (ADEGAN/ALUR/NARASI per adegan); status Canvas jadi **badge Connected/Not connected di header** sebelum Simpan |
 | Lembar karakter dari file sendiri | ✅ selesai | tiap pemeran (1, 2, dst.) bisa **generate** lewat Canvas atau **unggah** PNG/JPG/WebP maks 6 MB; hasilnya `provider: local`, `kind: image`, mengisi `sheet_asset_id` |
 | Pemeran lahir dari naskah | ✅ selesai | `SCRIPT_SCHEMA.characters` (nama, identity, outfit); pemeran disimpan sebelum storyboard, muncul di langkah Naskah |
-| Lembar karakter 6 tampak + potret | ✅ selesai | `sheetPrompt` 2 baris × 3 tampak; `portraitPrompt` 1:1 close-up (`characters.portrait_asset_id`); referensi dikirim berurutan potret lalu lembar |
+| Lembar karakter 9 panel + potret | ✅ selesai | `sheetPrompt` 2 section: 4 full-body (atas) + 5 close-up fan sweep (bawah); `portraitPrompt` 1:1 close-up (`characters.portrait_asset_id`); referensi dikirim berurutan potret lalu lembar |
 | Pakaian ikut adegan | ✅ selesai | identitas (wajah/rambut/kulit) dikunci lembar; baju dari baris `Wardrobe` adegan (`custom outfit` menang); gaya tanpa baju/pose |
 | Durasi & panjang adegan | ✅ selesai | `DURATIONS` 30d·1·1.5·2·3·5·7·10 mnt + 20 mnt `soon`; `SCENE_SECONDS = 7` (12–20 kata), koreksi sekali >10 dtk, `clipCountFor` cap 120 |
-| Gaya visual | 17 gaya | grid 4 kolom di tab Ide; NPC Game punya gambar contoh `assets/styles/npcgame.webp` (640×358) |
+| Gaya visual | 18 gaya | grid 4 kolom di tab Ide; grid 6 kolom kompak di Character Sheet Maker; NPC Game punya gambar contoh `assets/styles/npcgame.webp` (640×358); daftar satu sumber `VISUAL_STYLES` |
 | Tema Tipografi | ✅ selesai | `Clip.displayText` menyimpan TEKS 1–6 kata persis dari narasi; gambar baru diminta menanamkannya ke ilustrasi dengan gaya pilihan pengguna (termasuk Stickman); banner aplikasi hanya untuk aset lama yang prompt-nya menandai banner lawas; ejaan hasil model tetap perlu cek visual live |
 | Thumbnail (sampul YouTube) | ✅ selesai | kartu THUMB pertama di grid + panel kanan; `thumbnail_json` + `thumbnail_asset_id`; 8 jenis; headline dicetak di gambar; tombol **Ide dari AI**; Unggah / Pakai gambar klip |
 | Tombol generate semua lembar | ✅ selesai | `generate:characterSheets(projectId, 'missing' \| 'all')`; unggahan sendiri (`meta.imported`) tidak ditimpa |
 | Grid storyboard | ✅ selesai | 9:16 → 8 kolom (`gap-2.5`), 16:9 → 4 kolom (`gap-3`), panel kanan 540 px |
-| Batas 5 pemeran berulang | ✅ selesai | `MAX_CHARACTERS = 5` di `shared/models.ts`; sisanya **figuran** (disebut dalam aksi adegan, tanpa nama, tanpa lembar) |
+| Batas pemeran | ✅ dinamis | Video tunggal tetap `MAX_CHARACTERS = 5`; Series memakai batas dinamis mengikuti cerita (semua tema Narasi; figuran tanpa nama tanpa lembar) |
 | Pemeran yatim dibersihkan | ✅ selesai | saat naskah disusun ulang: pemeran tanpa lembar yang tidak disebut naskah baru dihapus; yang punya lembar dipertahankan |
 | Kotak "Cari proyek" di beranda | ␡ dihapus 19 Des 2026 | atas keputusan Ardan; filter chip status (`Semua/Draf/Dalam proses/Diekspor`) tetap. Kembalikan bila proyek banyak (cuma di `Home.tsx`) |
 | Tagline logo | ✅ selesai | "by Bang Tutorial" → **"pabrik video AI"** (19 Des 2026) |
@@ -84,7 +84,10 @@ dengan satu proyek tersimpan, satu timeline, dan hasil ekspor yang konsisten den
 | Ikon aplikasi Windows | ✅ selesai | `build/icon.ico` multi-size 16–256; `BrowserWindow.icon` (bila file ada) + `electron-builder.yml` `win.icon: build/icon.ico`; sebelumnya ikon default Electron |
 | Menu Sound to Text | ⬜ halaman kosong | menu sidebar di bawah Autoclip; `pages/SoundToText.tsx` "Segera hadir" — fitur belum diimplementasikan |
 | Menu Gudang Ide | ⬜ halaman kosong | menu paling atas group CERITA sebelum Narasi; `pages/GudangIde.tsx` "Segera hadir" — fitur belum diimplementasikan |
-| Menu Character Sheet Maker | ⬜ halaman kosong | menu tepat di atas Video Product; `pages/CharacterSheetMaker.tsx` "Segera hadir" — fitur belum diimplementasikan |
+| Menu Character Sheet Maker | ✅ selesai (uji live belum tercatat) | dua tab: **Buat Sheet** (upload 1–5 foto JPG/PNG/WebP maks 6 MB, prompt, template `VISUAL_STYLES` 6 kolom, generate sheet 9 panel + portrait via Canvas) dan **Asset Karakter** (grid, search, filter template, detail, generate ulang, duplikat, hapus); tabel `character_assets`, folder `character-assets/`, protokol `studio://charlib/`; belum tersambung ke menu lain |
+| Pustaka Series & Video tunggal | ✅ selesai | Dashboard “Proyek kamu” dan tab Proyek punya section **Series** dan **Video tunggal**; satu series = satu card berbadge `Series · N episode`, video berbadge `1 Video`; folder menghitung series satu item; `Buat Series`/`Buat 1 Video` hanya di tab Proyek (di Home memakai tab format atas) |
+| Halaman detail Series | ✅ selesai | klik card series membuka `pages/SeriesDetail.tsx` (route `series`): ringkasan, tombol Lanjutkan Episode N, tabel episode (status, adegan, durasi, karakter kurang, ubah, buka), ganti nama & hapus series |
+| Guard ide kosong | ✅ selesai | tombol `Mulai` disabled bila `synopsis.trim()` kosong; `start()` menolak dengan toast; `createProject` menolak premis/sinopsis kosong sebelum insert (berlaku Narasi/Dialog/Motion, single & series) |
 | Video AI | ⛔ belum tersedia | tombol tetap ada, pesan "belum tersedia"; Nexa/Muse/Flow belum disambungkan (Fase C) |
 | Narasi (TTS) | ⚠️ jalan, **ada PR terbuka** | Gemini TTS (`gemini-3.8-flash-tts`) terbukti; ElevenLabs atau file unggahan sebagai opsi. 25 Des: Ardan bilang "belum beres sih narasi juga" — **detail belum disebut** (lihat §3.18) |
 | Caption (Whisper) | ✅ jalan | whisper.cpp lokal (`timedBy: whisper-dtw`), 44/44 klip ber-audio di dua proyek uji |
@@ -444,14 +447,36 @@ dalam proyek tetap fullscreen tanpa sidebar; Pengaturan tetap memakai sidebar in
 
 - **Cakupan awal:** hanya mode **Narasi**. Semua tema Narasi termasuk Tipografi boleh dipakai. Dialog dan Motion belum mendukung series.
 - **Model data:** `projects` tetap satu unit video/episode yang bisa diedit, diekspor, dan dipublish sendiri. Migration DB menambah tabel `series` (`title`, `premise`, timestamp) serta `projects.series_id`, `episode_number`, `series_json`. Proyek lama tetap one-off (`series_id = null`).
-- **Dashboard:** mode Narasi mendapat pilihan **Satu video** atau **Series / Episode**. Series membuat Series + Episode 1 langsung, memakai premis dan durasi per episode. Episode tidak fixed jumlahnya.
+- **Dashboard:** mode Narasi mendapat pilihan **Satu video** atau **Series / Episode** (dengan ikon Film/Layers). Series membuat Series + seluruh draft episode sesuai pilihan **jumlah episode 1–18** dan durasi per episode; pilihan itu ditentukan di awal.
 - **Ide Cerita:** episode menampilkan strip Series dan switch **Episode terakhir / Tamat**. Non-final diwajibkan berakhir cliffhanger; final diwajibkan menutup konflik utama.
 - **Episode lanjut:** pita Series di workspace menyediakan **Buat Episode berikutnya** hanya pada episode terakhir yang sudah memiliki naskah dan belum tamat. Konfirmasi menjelaskan yang dibawa dan yang tidak.
 - **Kesinambungan:** episode baru membawa style, tema, durasi, bahasa, rasio, TTS, karakter, character sheet/portrait/reference, musik, overlay dan file pendukung. Naskah/scene/audio/video lama tidak disalin. Generate naskah membaca premis, bible, ringkasan, dan cliffhanger episode sebelumnya; context dibatasi, bukan seluruh naskah serial.
-- **Catatan UI sementara:** `Lihat episode` sekarang menampilkan daftar episode ringkas sebagai toast. Modal/halaman daftar episode penuh belum dibuat.
+- **Catatan UI:** daftar episode kini punya halaman khusus **Series detail** (lihat §3.22); toast ringkas sudah diganti halaman penuh.
 - **Verifikasi kode:** `npm run typecheck` 0, `npm run build` 0, `git diff --check` 0; `series-contract-test.cjs` dan `series-migration-test.cjs` lulus. Belum ada uji GUI/live generation atau approval visual pengguna.
 
-## 4. Backlog berurutan (status per 27 Des 2026)
+### 3.22 Series lanjutan, pustaka, dan perbaikan UX (28–31 Des 2026)
+
+- **Series rencana dibuat di awal:** user memilih jumlah episode 1–18 di Dashboard; semua draft episode dibuat sekaligus dengan `blueprint_json`, `script_completed`, antrean naskah tersimpan; generate massal hanya dari Episode 1 dan episode berikutnya bisa generate naskah sendiri. Continuity memakai bible/premis/ringkasan episode sebelumnya, bukan seluruh naskah.
+- **Pustaka Series/Video tunggal:** `listProjects()` membawa `seriesId`, `seriesTitle`, `episodeNumber`, `seriesEpisodeCount`, `missingSheets`; `lib/library.ts` mengelompokkan satu card per series. Card seragam `aspect-video` dengan badge `Series · N episode` / `1 Video` + badge gaya visual; status series diagregasi dari episode (`exported > editing > storyboard > script > draft`).
+- **Home “Proyek kamu”:** section Series dan Video tunggal; `HOME_LIMIT = 4`; card `Buat Series`/`Buat 1 Video` dihapus karena sudah ada tab format di atas (card buat tetap di tab Proyek). Empty state mengarahkan ke tab format. Tab format memakai ikon Film (Satu video) dan Layers (Series / Episode).
+- **Halaman detail Series:** route `series`, daftar/table episode, ringkasan, tombol Lanjutkan Episode terakhir; `series:rename`, `series:remove`, `series:setFolder`; pindah folder series memindahkan semua episodenya; `folders.list` menghitung series satu unit. Hapus series menghapus seluruh project/asetnya dengan konfirmasi.
+- **Guard ide kosong:** frontend + backend menolak synopsis/premis kosong atau hanya spasi sebelum `projects.create`/`project/series` dibuat.
+- **Perbaikan lain:** probe `flush()`/`content_revision` untuk konflik simpan setelah audio; pindah tab episode tidak menampilkan spinner penuh (konten lama dipertahankan + indikator tipis); jendela default maximize saat dibuka.
+- **Ekstensi Chrome:** v0.7.2 memakai canvas link `https://share.gemini.google/VfNu3tEJijTh`; folder ekstensi ikut repo di `extensions/mesin-video-gen/`.
+- **Verifikasi:** `npm run typecheck` dan `npm run build` lulus; seluruh `scripts/*test*.cjs` lulus (termasuk `series-library-test.cjs`, `narasi-start-guard-test.cjs`, `character-assets-test.cjs`); `git diff --check` bersih. Uji GUI end-to-end tetap dilakukan Ardan.
+
+### 3.23 Character Sheet Maker (menu global, 30–31 Des 2026)
+
+- **Scope:** hanya menu Character Sheet Maker. Fitur “ambil dari Asset Karakter” di Narasi/Storyboard belum dibuat dan menunggu instruksi Ardan.
+- **Tab:** **Buat Sheet** dan **Asset Karakter**. Tidak ada tab Template terpisah; template dipilih di dalam Buat Sheet.
+- **Buat Sheet:** upload 1–5 foto JPG/PNG/WebP (maks 6 MB/foto, foto pertama acuan utama, bisa dipindah/dihapus), field nama karakter (wajib saat simpan), textarea prompt opsional (wajib jika tanpa foto), pilih template dari `VISUAL_STYLES` lewat `StylePicker` dengan `columns={6}` (18 gaya → 3 baris; kompak). Status Canvas + tombol buka tab Canvas tampil di halaman.
+- **Generate:** `characterAssets:generate` mengirim foto referensi (CanvasRef `inlineData`, dikompres maks 1024 px) + prompt + template ke Canvas lewat antrean `withQueueSlot('canvas')`; hasil lembar 9 panel + portrait 1:1; progress event `event:characterAssets`; input dipertahankan saat gagal. Jika foto/prompt/template berubah setelah generate, hasil ditandai basi dan tombol Simpan dinonaktifkan sampai Generate ulang.
+- **Simpan:** hasil baru tersimpan setelah `Simpan ke Asset Karakter`; tabel baru `character_assets` (id, name, prompt, style_id, sheet_path, portrait_path, photos_json, created_at, updated_at); file di folder global `character-assets/<id>/` (sheet, portrait, photos terkompresi maks 1600 px), di luar folder proyek; protokol `studio://charlib/...`; API `characterAssets:*` + preload.
+- **Asset Karakter:** grid kartu seragam (cover sheet 16:9, portrait, nama, badge template, waktu), search + filter template memakai komponen `Select` aplikasi dan sejajar dengan input pencarian; detail modal berisi preview, portrait, prompt, foto sumber, tombol Generate ulang (pakai foto/prompt/template tersimpan, hasil menggantikan sheet setelah konfirmasi), Duplikat, Hapus.
+- **UI/UX lain:** `DashboardLayout` memperbaiki sidebar dobel — tombol Narasi/Dialog/Motion hanya aktif saat `!section`; di halaman tool hanya item tool yang aktif. AppHeader `active="home"` tetap menandai Dashboard sebagai parent.
+- **Belum terbukti di PRD ini:** alur live upload foto → Canvas → sheet di Electron/Canvas; implementasi, typecheck, build, dan test kontrak lulus.
+
+## 4. Backlog berurutan (status per 31 Des 2026)
 
 ### Fase A — Sambungkan extension ke aplikasi — ✅ SELESAI
 

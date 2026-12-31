@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import {
   Copy,
+  Download,
   ExternalLink,
   Image as ImageIcon,
+  MoreHorizontal,
+  Pencil,
   RefreshCw,
   Search,
   Sparkles,
@@ -17,7 +20,7 @@ import { AppHeader } from '../components/AppHeader'
 import { DashboardLayout } from '../components/DashboardLayout'
 import { StylePicker } from '../components/StylePicker'
 import { Select } from '../components/Select'
-import { Button, Field, Modal, Progress, Segmented, Spinner, confirmDialog, cx, inputCls } from '../components/ui'
+import { Button, Field, Menu, Modal, Progress, Segmented, Spinner, confirmDialog, cx, inputCls } from '../components/ui'
 import { useCanvasStatus } from '../lib/useCanvas'
 import { errorText, relativeTime } from '../lib/format'
 import { useApp } from '../store/app'
@@ -78,6 +81,10 @@ export function CharacterSheetMaker() {
   const [regenDraft, setRegenDraft] = useState<CharacterAssetDraft | null>(null)
   const [replacing, setReplacing] = useState(false)
   const [busyAsset, setBusyAsset] = useState<string | null>(null)
+  const [renamingAsset, setRenamingAsset] = useState<CharacterAsset | null>(null)
+  const [renameText, setRenameText] = useState('')
+  const [renameSaving, setRenameSaving] = useState(false)
+  const [downloading, setDownloading] = useState<string | null>(null)
 
   const refreshAssets = async (): Promise<void> => {
     setAssetsLoading(true)
@@ -340,25 +347,79 @@ export function CharacterSheetMaker() {
     }
   }
 
-  const removeSelected = async (): Promise<void> => {
-    if (!selected) return
+  const removeAsset = async (asset: CharacterAsset): Promise<void> => {
     const ok = await confirmDialog({
       title: 'Hapus asset karakter?',
-      body: `“${selected.name}” akan dihapus dari Asset Karakter. Tindakan ini tidak bisa dibatalkan.`,
+      body: `“${asset.name}” akan dihapus dari Asset Karakter. Tindakan ini tidak bisa dibatalkan.`,
       confirm: 'Hapus',
       danger: true
     })
     if (!ok) return
     setBusyAsset('remove')
     try {
-      await window.api.characterAssets.remove(selected.id)
-      setSelected(null)
+      await window.api.characterAssets.remove(asset.id)
+      if (selected?.id === asset.id) setSelected(null)
       toast('success', 'Asset karakter dihapus.')
       await refreshAssets()
     } catch (e) {
       toast('error', errorText(e))
     } finally {
       setBusyAsset(null)
+    }
+  }
+
+  const removeSelected = async (): Promise<void> => {
+    if (selected) await removeAsset(selected)
+  }
+
+  const toggleFavorite = async (asset: CharacterAsset): Promise<void> => {
+    try {
+      const updated = await window.api.characterAssets.setFavorite(asset.id, !asset.favorite)
+      if (selected?.id === asset.id) setSelected(updated)
+      toast('success', updated.favorite ? 'Ditambahkan ke favorit.' : 'Dihapus dari favorit.')
+      await refreshAssets()
+    } catch (e) {
+      toast('error', errorText(e))
+    }
+  }
+
+  const openRename = (asset: CharacterAsset): void => {
+    setRenamingAsset(asset)
+    setRenameText(asset.name)
+  }
+
+  const saveRename = async (): Promise<void> => {
+    if (!renamingAsset) return
+    const clean = renameText.trim()
+    if (!clean) {
+      toast('error', 'Isi nama karakter dulu.')
+      return
+    }
+    setRenameSaving(true)
+    try {
+      const updated = await window.api.characterAssets.rename(renamingAsset.id, clean)
+      if (selected?.id === renamingAsset.id) setSelected(updated)
+      setRenamingAsset(null)
+      toast('success', 'Nama asset diperbarui.')
+      await refreshAssets()
+    } catch (e) {
+      toast('error', errorText(e))
+    } finally {
+      setRenameSaving(false)
+    }
+  }
+
+  const downloadAsset = async (asset: CharacterAsset, kind: 'sheet' | 'portrait'): Promise<void> => {
+    const key = `${asset.id}:${kind}`
+    if (downloading) return
+    setDownloading(key)
+    try {
+      const saved = await window.api.characterAssets.download(asset.id, kind)
+      if (saved) toast('success', `${kind === 'sheet' ? 'Sheet' : 'Portrait'} disimpan.`)
+    } catch (e) {
+      toast('error', errorText(e))
+    } finally {
+      setDownloading(null)
     }
   }
 
@@ -659,34 +720,74 @@ export function CharacterSheetMaker() {
                 ) : (
                   <div className="grid grid-cols-4 gap-5">
                     {filteredAssets.map((a) => (
-                      <button
+                      <article
                         key={a.id}
-                        type="button"
-                        onClick={() => openAsset(a)}
-                        className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left transition-shadow hover:shadow-ink-md"
+                        className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left transition-shadow hover:shadow-ink-md"
                       >
-                        <div className="relative aspect-video w-full overflow-hidden border-b border-line bg-paper">
-                          <img
-                            src={a.sheetUrl}
-                            alt={`Lembar karakter ${a.name}`}
-                            className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                          />
-                          {a.portraitUrl && (
+                        <button
+                          type="button"
+                          onClick={() => openAsset(a)}
+                          className="flex flex-col text-left"
+                        >
+                          <div className="relative aspect-video w-full overflow-hidden border-b border-line bg-paper">
                             <img
-                              src={a.portraitUrl}
-                              alt=""
-                              className="absolute bottom-2 right-2 size-12 rounded-xl border-2 border-surface object-cover shadow-ink"
+                              src={a.sheetUrl}
+                              alt={`Lembar karakter ${a.name}`}
+                              className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                             />
-                          )}
-                          <span className="absolute left-2 top-2 rounded-full border border-ink/20 bg-surface/95 px-2.5 py-[3px] text-xs font-semibold text-ink">
-                            {getStyle(a.styleId).name}
-                          </span>
+                            {a.portraitUrl && (
+                              <img
+                                src={a.portraitUrl}
+                                alt=""
+                                className="absolute bottom-2 right-2 size-12 rounded-xl border-2 border-surface object-cover shadow-ink"
+                              />
+                            )}
+                            <div className="absolute left-2 top-2 flex max-w-[calc(100%-64px)] flex-wrap items-center gap-1.5">
+                              <span className="rounded-full border border-ink/20 bg-surface/95 px-2.5 py-[3px] text-xs font-semibold text-ink">
+                                {getStyle(a.styleId).name}
+                              </span>
+                              {a.favorite && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-sun px-2 py-[3px] text-[11px] font-semibold text-sun-ink">
+                                  <Star className="size-3 fill-current" /> Favorit
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex flex-col gap-1 px-4 py-3">
+                            <span className="line-clamp-2 text-[15px] font-semibold leading-snug">{a.name}</span>
+                            <span className="text-[12px] text-muted">{relativeTime(a.updatedAt)}</span>
+                          </div>
+                        </button>
+                        <div className="absolute right-2 top-2 z-10" onClick={(e) => e.stopPropagation()}>
+                          <Menu
+                            trigger={(open) => (
+                              <button
+                                type="button"
+                                aria-label="Opsi asset"
+                                onClick={open}
+                                className="flex size-8 items-center justify-center rounded-full border border-ink/15 bg-surface/95 text-ink-2 shadow-sm hover:border-ink-2 hover:text-ink"
+                              >
+                                <MoreHorizontal className="size-[18px]" />
+                              </button>
+                            )}
+                            items={[
+                              { label: 'Lihat detail', run: () => openAsset(a) },
+                              {
+                                label: a.favorite ? 'Hapus favorit' : 'Jadikan favorit',
+                                icon: <Star className={cx('size-4', a.favorite && 'fill-current')} />,
+                                run: () => void toggleFavorite(a)
+                              },
+                              {
+                                label: 'Download sheet',
+                                icon: <Download className="size-4" />,
+                                run: () => void downloadAsset(a, 'sheet')
+                              },
+                              { label: 'Ganti nama', icon: <Pencil className="size-4" />, run: () => openRename(a) },
+                              { label: 'Hapus', icon: <Trash2 className="size-4" />, danger: true, run: () => void removeAsset(a) }
+                            ]}
+                          />
                         </div>
-                        <div className="flex flex-col gap-1 px-4 py-3">
-                          <span className="line-clamp-2 text-[15px] font-semibold leading-snug">{a.name}</span>
-                          <span className="text-[12px] text-muted">{relativeTime(a.updatedAt)}</span>
-                        </div>
-                      </button>
+                      </article>
                     ))}
                   </div>
                 )}
@@ -792,6 +893,24 @@ export function CharacterSheetMaker() {
                   >
                     Duplikat
                   </Button>
+                  <Button
+                    variant="secondary"
+                    icon={<Download className="size-4" />}
+                    loading={downloading === `${selected.id}:sheet`}
+                    onClick={() => void downloadAsset(selected, 'sheet')}
+                  >
+                    Download sheet
+                  </Button>
+                  {selected.portraitUrl && (
+                    <Button
+                      variant="secondary"
+                      icon={<Download className="size-4" />}
+                      loading={downloading === `${selected.id}:portrait`}
+                      onClick={() => void downloadAsset(selected, 'portrait')}
+                    >
+                      Download portrait
+                    </Button>
+                  )}
                   <Button variant="primary" icon={<RefreshCw className="size-4" />} onClick={() => void regenerateSelected()}>
                     Generate ulang
                   </Button>
@@ -800,6 +919,28 @@ export function CharacterSheetMaker() {
             )}
           </div>
         )}
+      </Modal>
+
+      <Modal open={renamingAsset !== null} onClose={() => setRenamingAsset(null)} title="Ganti nama asset" width={460}>
+        <div className="flex flex-col gap-4">
+          <input
+            autoFocus
+            value={renameText}
+            onChange={(e) => setRenameText(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && void saveRename()}
+            maxLength={120}
+            placeholder="Nama karakter"
+            className={cx(inputCls, 'h-11')}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setRenamingAsset(null)}>
+              Batal
+            </Button>
+            <Button variant="primary" loading={renameSaving} onClick={() => void saveRename()}>
+              Simpan
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   )

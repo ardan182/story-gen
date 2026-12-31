@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { copyFileSync, mkdirSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
-import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, shell } from 'electron'
 import type {
   ApiProvider,
   AppSettings,
@@ -52,12 +52,16 @@ import {
 } from './content'
 import { cancelJob } from './jobs'
 import {
+  characterAssetFilePaths,
+  downloadCharacterAsset,
   duplicateCharacterAsset,
   generateCharacterAssetDraft,
   generateCharacterAssetDraftFromSaved,
   listCharacterAssets,
   removeCharacterAsset,
+  renameCharacterAsset,
   replaceCharacterAssetSheet,
+  setFavoriteCharacterAsset,
   saveNewCharacterAsset
 } from './character-library'
 import { generateNarration, syncCaptions, translateCaptions } from './narration'
@@ -311,11 +315,87 @@ export function registerIpc(): void {
     setCharacterSheet(c.id, asset.id)
     emit.asset(asset)
     emit.character({ characterId: c.id, patch: { sheetAssetId: asset.id } })
-    // An uploaded picture is often a single face shot: use it as the portrait too, so the face has a
-    // close-up reference until a proper one is generated.
-    setCharacterPortrait(c.id, asset.id)
-    emit.character({ characterId: c.id, patch: { portraitAssetId: asset.id } })
+    // A wide uploaded image is usually a 9-panel sheet: take the bottom-left front-face panel as the
+    // close-up portrait so scene generation gets the same face lock as a generated sheet. Portrait/square
+    // uploads are commonly a single face shot, so they stay as their own portrait.
+    let portraitAssetId = asset.id
+    if (size.width >= size.height * 1.45) {
+      try {
+        const img = nativeImage.createFromPath(abs)
+        if (!img.isEmpty()) {
+          const w = size.width
+          const h = size.height
+          const side = Math.round(Math.min(w * 0.19, h * 0.45))
+          const crop = img.crop({
+            x: Math.round(w * 0.005),
+            y: h - side - Math.round(h * 0.04),
+            width: side,
+            height: side
+          })
+          if (!crop.isEmpty()) {
+            const relP = `images/${randomUUID()}.png`
+            const absP = assetAbsPath(c.projectId, relP)
+            mkdirSync(dirname(absP), { recursive: true })
+            writeFileSync(absP, crop.toPNG())
+            const pAsset = insertAsset({
+              projectId: c.projectId,
+              characterId: c.id,
+              kind: 'image',
+              provider: 'local',
+              prompt: `${basename(src)} (wajah)`,
+              localPath: relP,
+              width: crop.getSize().width,
+              height: crop.getSize().height,
+              meta: { imported: true, autoPortrait: true }
+            })
+            portraitAssetId = pAsset.id
+            emit.asset(pAsset)
+          }
+        }
+      } catch {
+        // Fall back to using the uploaded sheet as the portrait reference.
+      }
+    }
+    setCharacterPortrait(c.id, portraitAssetId)
+    emit.character({ characterId: c.id, patch: { portraitAssetId } })
     return asset
+  })
+
+  // Ambil sheet + portrait dari Asset Karakter global (Character Sheet Maker), salin ke aset proyek.
+  handle('characters:setSheetFromAsset', async (characterId: string, assetId: string) => {
+    const c = getCharacter(characterId)
+    const src = characterAssetFilePaths(assetId)
+    if (!existsSync(src.sheet)) throw new Error('File sheet asset karakter tidak ditemukan.')
+    const copyIntoProject = async (absPath: string, kind: 'sheet' | 'portrait') => {
+      const rel = `images/${randomUUID()}${extname(absPath).toLowerCase()}`
+      const abs = assetAbsPath(c.projectId, rel)
+      mkdirSync(dirname(abs), { recursive: true })
+      copyFileSync(absPath, abs)
+      const size = await probeSize(abs).catch(() => null)
+      if (!size) throw new Error('Gambar asset karakter tidak bisa dibaca.')
+      const a = insertAsset({
+        projectId: c.projectId,
+        characterId: c.id,
+        kind: 'image',
+        provider: 'local',
+        prompt: `Asset Karakter: ${src.name}${kind === 'portrait' ? ' (portrait)' : ''}`,
+        localPath: rel,
+        width: size.width,
+        height: size.height,
+        meta: { imported: true, fromCharacterAssetId: assetId, ...(kind === 'portrait' ? { portrait: true } : {}) }
+      })
+      emit.asset(a)
+      return a
+    }
+    const sheetAsset = await copyIntoProject(src.sheet, 'sheet')
+    let portraitAsset = sheetAsset
+    if (src.portrait && existsSync(src.portrait)) {
+      portraitAsset = await copyIntoProject(src.portrait, 'portrait')
+    }
+    setCharacterSheet(c.id, sheetAsset.id)
+    setCharacterPortrait(c.id, portraitAsset.id)
+    emit.character({ characterId: c.id, patch: { sheetAssetId: sheetAsset.id, portraitAssetId: portraitAsset.id } })
+    return { sheetAssetId: sheetAsset.id, portraitAssetId: portraitAsset.id }
   })
 
   // Sampul (thumbnail) dari file sendiri.
@@ -441,6 +521,9 @@ export function registerIpc(): void {
   handle('characterAssets:replaceSheet', (input: { assetId: string; draftId: string }) => replaceCharacterAssetSheet(input))
   handle('characterAssets:duplicate', (id: string) => duplicateCharacterAsset(id))
   handle('characterAssets:remove', (id: string) => removeCharacterAsset(id))
+  handle('characterAssets:setFavorite', (id: string, favorite: boolean) => setFavoriteCharacterAsset(id, favorite))
+  handle('characterAssets:rename', (id: string, name: string) => renameCharacterAsset(id, name))
+  handle('characterAssets:download', (id: string, kind: 'sheet' | 'portrait') => downloadCharacterAsset(id, kind))
   const libraryProgress = (
     e: Electron.IpcMainInvokeEvent,
     requestId: string,

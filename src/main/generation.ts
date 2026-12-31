@@ -247,6 +247,26 @@ function shrinkRef(dataUrl: string, asset: Asset): string {
   return img.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'good' }).toDataURL()
 }
 
+/** Bottom-left front-face panel of a wide 9-panel sheet, used as a face close-up reference. */
+function cropSheetFace(dataUrl: string): string | null {
+  try {
+    const img = nativeImage.createFromDataURL(dataUrl)
+    if (img.isEmpty()) return null
+    const { width, height } = img.getSize()
+    if (width < height * 1.2) return null
+    const side = Math.round(Math.min(width * 0.19, height * 0.45))
+    const crop = img.crop({
+      x: Math.round(width * 0.005),
+      y: height - side - Math.round(height * 0.04),
+      width: side,
+      height: side
+    })
+    return crop.isEmpty() ? null : crop.toDataURL()
+  } catch {
+    return null
+  }
+}
+
 /** Reads the saved character sheets as data URLs, which the extension hands to Canvas Gemini. */
 async function referenceSheets(chars: Character[], signal: AbortSignal): Promise<canvas.CanvasRef[]> {
   await waitForSheets(
@@ -256,17 +276,35 @@ async function referenceSheets(chars: Character[], signal: AbortSignal): Promise
   const refs: canvas.CanvasRef[] = []
   for (const c of chars) {
     const fresh = getCharacter(c.id)
-    // The portrait goes first: it is the tight face reference and the model weights earlier images more.
-    for (const [id, label] of [
-      [fresh.portraitAssetId, `${fresh.name} (face close-up)`],
-      [fresh.sheetAssetId, `${fresh.name} (full body and outfit)`]
-    ] as const) {
-      const asset = getAsset(id)
-      if (!asset) continue
+    const portraitAsset = getAsset(fresh.portraitAssetId)
+    const sheetAsset = getAsset(fresh.sheetAssetId)
+    const dataOf = (asset: Asset): string => {
       const bytes = readFileSync(assetAbsPath(asset.projectId, asset.localPath))
+      return `data:${mimeFromPath(asset.localPath)};base64,${bytes.toString('base64')}`
+    }
+    // The portrait goes first: it is the tight face reference and the model weights earlier images more.
+    if (portraitAsset && fresh.portraitAssetId !== fresh.sheetAssetId) {
       refs.push({
-        name: label,
-        dataUrl: shrinkRef(`data:${mimeFromPath(asset.localPath)};base64,${bytes.toString('base64')}`, asset)
+        name: `${fresh.name} (face close-up)`,
+        dataUrl: shrinkRef(dataOf(portraitAsset), portraitAsset)
+      })
+    }
+    if (sheetAsset) {
+      const raw = dataOf(sheetAsset)
+      const sameAsPortrait = !portraitAsset || fresh.portraitAssetId === fresh.sheetAssetId
+      const isWideSheet =
+        (sheetAsset.width ?? 0) > 0 && (sheetAsset.height ?? 0) > 0 && sheetAsset.width! >= sheetAsset.height! * 1.45
+      let hasFaceCrop = false
+      if (sameAsPortrait && isWideSheet) {
+        const crop = cropSheetFace(raw)
+        if (crop) {
+          refs.push({ name: `${fresh.name} (face close-up from sheet)`, dataUrl: crop })
+          hasFaceCrop = true
+        }
+      }
+      refs.push({
+        name: hasFaceCrop || !sameAsPortrait ? `${fresh.name} (full body and outfit)` : `${fresh.name} (character reference sheet, 9 panels)`,
+        dataUrl: shrinkRef(raw, sheetAsset)
       })
     }
   }

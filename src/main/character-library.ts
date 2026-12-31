@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { nativeImage } from 'electron'
+import { app, dialog, nativeImage } from 'electron'
 import {
   copyFileSync,
   cpSync,
@@ -32,6 +32,7 @@ interface Row {
   sheet_path: string
   portrait_path: string | null
   photos_json: string
+  favorite: number
   created_at: number
   updated_at: number
 }
@@ -64,6 +65,7 @@ function toAsset(r: Row): CharacterAsset {
     sheetUrl: characterLibraryUrl(`${r.id}/${r.sheet_path}`),
     portraitUrl: r.portrait_path ? characterLibraryUrl(`${r.id}/${r.portrait_path}`) : null,
     photoUrls: parsePhotos(r.photos_json).map((p) => characterLibraryUrl(`${r.id}/${p}`)),
+    favorite: Boolean(r.favorite),
     createdAt: r.created_at,
     updatedAt: r.updated_at
   }
@@ -244,7 +246,7 @@ export async function generateCharacterAssetDraftFromSaved(
 
 export function listCharacterAssets(): CharacterAsset[] {
   cleanupOldDrafts()
-  const rows = getDb().prepare('SELECT * FROM character_assets ORDER BY updated_at DESC').all() as Row[]
+  const rows = getDb().prepare('SELECT * FROM character_assets ORDER BY favorite DESC, updated_at DESC').all() as Row[]
   return rows.map(toAsset)
 }
 
@@ -298,15 +300,16 @@ export function saveNewCharacterAsset(input: {
     sheet_path: sheetFile,
     portrait_path: portraitFile,
     photos_json: JSON.stringify(photoRels),
+    favorite: 0,
     created_at: now,
     updated_at: now
   }
   getDb()
     .prepare(
-      `INSERT INTO character_assets (id, name, prompt, style_id, sheet_path, portrait_path, photos_json, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO character_assets (id, name, prompt, style_id, sheet_path, portrait_path, photos_json, favorite, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(row.id, row.name, row.prompt, row.style_id, row.sheet_path, row.portrait_path, row.photos_json, row.created_at, row.updated_at)
+    .run(row.id, row.name, row.prompt, row.style_id, row.sheet_path, row.portrait_path, row.photos_json, row.favorite, row.created_at, row.updated_at)
   removeDraft(input.draftId)
   return toAsset(row)
 }
@@ -351,15 +354,16 @@ export function duplicateCharacterAsset(id: string): CharacterAsset {
     ...row,
     id: newId,
     name: `${row.name} (salinan)`.slice(0, 120),
+    favorite: 0,
     created_at: now,
     updated_at: now
   }
   getDb()
     .prepare(
-      `INSERT INTO character_assets (id, name, prompt, style_id, sheet_path, portrait_path, photos_json, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO character_assets (id, name, prompt, style_id, sheet_path, portrait_path, photos_json, favorite, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(next.id, next.name, next.prompt, next.style_id, next.sheet_path, next.portrait_path, next.photos_json, next.created_at, next.updated_at)
+    .run(next.id, next.name, next.prompt, next.style_id, next.sheet_path, next.portrait_path, next.photos_json, next.favorite, next.created_at, next.updated_at)
   return toAsset(next)
 }
 
@@ -367,4 +371,53 @@ export function removeCharacterAsset(id: string): void {
   rowOf(id)
   getDb().prepare('DELETE FROM character_assets WHERE id = ?').run(id)
   rmSync(join(characterLibraryRoot(), id), { recursive: true, force: true })
+}
+
+export function setFavoriteCharacterAsset(id: string, favorite: boolean): CharacterAsset {
+  const row = rowOf(id)
+  const value = favorite ? 1 : 0
+  getDb().prepare('UPDATE character_assets SET favorite = ? WHERE id = ?').run(value, id)
+  return toAsset({ ...row, favorite: value })
+}
+
+export function renameCharacterAsset(id: string, name: string): CharacterAsset {
+  const row = rowOf(id)
+  const clean = cleanText(name, 120)
+  if (!clean) throw new Error('Isi nama karakter dulu.')
+  const now = Date.now()
+  getDb().prepare('UPDATE character_assets SET name = ?, updated_at = ? WHERE id = ?').run(clean, now, id)
+  return toAsset({ ...row, name: clean, updated_at: now })
+}
+
+function safeFileName(value: string): string {
+  return (value || 'karakter').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'karakter'
+}
+
+export async function downloadCharacterAsset(id: string, kind: 'sheet' | 'portrait'): Promise<string | null> {
+  const row = rowOf(id)
+  const rel = kind === 'portrait' ? row.portrait_path : row.sheet_path
+  if (!rel) throw new Error(kind === 'portrait' ? 'Asset ini tidak punya portrait.' : 'Asset ini tidak punya sheet.')
+  const src = join(characterLibraryRoot(), id, rel)
+  if (!existsSync(src)) throw new Error('File gambar tidak ditemukan di folder asset.')
+  const ext = extname(rel).toLowerCase() || '.png'
+  const defaultPath = join(app.getPath('downloads'), `${safeFileName(row.name)}-${kind}${ext}`)
+  const result = await dialog.showSaveDialog({
+    title: kind === 'portrait' ? 'Download portrait karakter' : 'Download sheet karakter',
+    defaultPath,
+    filters: [{ name: 'Gambar', extensions: [ext.replace('.', '') || 'png'] }]
+  })
+  if (result.canceled || !result.filePath) return null
+  copyFileSync(src, result.filePath)
+  return result.filePath
+}
+
+/** Absolute paths of an asset's master files for copying into a project. */
+export function characterAssetFilePaths(id: string): { sheet: string; portrait: string | null; name: string } {
+  const row = rowOf(id)
+  const dir = join(characterLibraryRoot(), id)
+  return {
+    name: row.name,
+    sheet: join(dir, row.sheet_path),
+    portrait: row.portrait_path ? join(dir, row.portrait_path) : null
+  }
 }

@@ -593,6 +593,7 @@ export interface CharacterAsset {
   sheetUrl: string
   portraitUrl: string | null
   photoUrls: string[]
+  favorite: boolean
   createdAt: number
   updatedAt: number
 }

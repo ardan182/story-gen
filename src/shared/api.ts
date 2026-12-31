@@ -67,6 +67,9 @@ export interface StudioApi {
     replaceSheet(input: { assetId: string; draftId: string }): Promise<CharacterAsset>
     duplicate(id: string): Promise<CharacterAsset>
     remove(id: string): Promise<void>
+    setFavorite(id: string, favorite: boolean): Promise<CharacterAsset>
+    rename(id: string, name: string): Promise<CharacterAsset>
+    download(id: string, kind: 'sheet' | 'portrait'): Promise<string | null>
   }
   folders: {
     list(): Promise<Folder[]>
@@ -113,6 +116,8 @@ export interface StudioApi {
   characters: {
     /** Lembar karakter milik pemeran ini dari file sendiri (PNG/JPG/WebP, maks 6 MB). */
     setSheetFromFile(characterId: string): Promise<Asset | null>
+    /** Ambil sheet + portrait dari Asset Karakter global, salin ke aset proyek. */
+    setSheetFromAsset(characterId: string, assetId: string): Promise<{ sheetAssetId: string; portraitAssetId: string }>
   }
   thumbnails: {
     /** A cover picture from a file on disk. */
