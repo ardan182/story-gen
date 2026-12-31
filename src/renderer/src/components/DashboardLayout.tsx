@@ -16,6 +16,8 @@ const CERITA: { id: StoryMode; label: string; icon: typeof BookOpen }[] = [
  */
 export function DashboardLayout({ children, section }: { children: ReactNode; section?: 'product' | 'autoclip' | 'soundtotext' | 'gudangide' | 'charactersheet' }) {
   const { go, storyMode, setStoryMode } = useApp()
+  // Story-mode items are only active on the Dashboard itself; tool pages highlight their own item.
+  const storySectionActive = !section
   const item = (on: boolean): string =>
     cx(
       'flex h-11 w-full items-center gap-3 rounded-xl px-3.5 text-left text-[15px] transition-colors',
@@ -40,12 +42,12 @@ export function DashboardLayout({ children, section }: { children: ReactNode; se
             <button
               key={c.id}
               type="button"
-              aria-current={storyMode === c.id ? 'page' : undefined}
+              aria-current={storySectionActive && storyMode === c.id ? 'page' : undefined}
               onClick={() => {
                 setStoryMode(c.id)
                 go({ name: 'home' })
               }}
-              className={item(storyMode === c.id)}
+              className={item(storySectionActive && storyMode === c.id)}
             >
               <c.icon className="size-[18px] shrink-0" />
               {c.label}

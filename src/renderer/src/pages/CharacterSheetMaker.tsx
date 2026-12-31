@@ -4,6 +4,7 @@ import {
   ExternalLink,
   Image as ImageIcon,
   RefreshCw,
+  Search,
   Sparkles,
   Star,
   Trash2,
@@ -15,6 +16,7 @@ import { VISUAL_STYLES, getStyle } from '@shared/styles'
 import { AppHeader } from '../components/AppHeader'
 import { DashboardLayout } from '../components/DashboardLayout'
 import { StylePicker } from '../components/StylePicker'
+import { Select } from '../components/Select'
 import { Button, Field, Modal, Progress, Segmented, Spinner, confirmDialog, cx, inputCls } from '../components/ui'
 import { useCanvasStatus } from '../lib/useCanvas'
 import { errorText, relativeTime } from '../lib/format'
@@ -518,7 +520,7 @@ export function CharacterSheetMaker() {
                     <p className="text-[13px] leading-relaxed text-ink-2">
                       Pilih gaya visual yang sama dengan menu Cerita. Foto asli akan diubah mengikuti template ini.
                     </p>
-                    <StylePicker value={styleId} onChange={setStyleId} />
+                    <StylePicker value={styleId} onChange={setStyleId} columns={6} />
                     {styleId && (
                       <p className="text-[13px] text-muted">
                         Terpilih: <span className="font-semibold text-ink">{getStyle(styleId).name}</span>
@@ -616,25 +618,30 @@ export function CharacterSheetMaker() {
               </div>
             ) : (
               <div className="flex flex-col gap-5">
-                <div className="flex flex-wrap items-center gap-3">
-                  <input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Cari nama karakter"
-                    className={cx(inputCls, 'h-10 max-w-[280px]')}
-                  />
-                  <select
-                    value={templateFilter}
-                    onChange={(e) => setTemplateFilter(e.target.value)}
-                    className={cx(inputCls, 'h-10 w-[220px]')}
-                  >
-                    <option value="all">Semua template</option>
-                    {VISUAL_STYLES.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
+                <div className="flex items-center gap-3">
+                  <div className="relative w-[280px] shrink-0">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+                    <input
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Cari nama karakter"
+                      aria-label="Cari nama karakter"
+                      className={cx(inputCls, 'h-10 pl-9')}
+                    />
+                  </div>
+                  <div className="w-[220px] shrink-0">
+                    <Select
+                      label="Filter template"
+                      value={templateFilter}
+                      onChange={setTemplateFilter}
+                      options={[
+                        { value: 'all', label: 'Semua template' },
+                        ...VISUAL_STYLES.map((s) => ({ value: s.id, label: s.name }))
+                      ]}
+                      size="sm"
+                      className="h-10"
+                    />
+                  </div>
                   <div className="flex-1" />
                   <span className="text-sm text-muted">{filteredAssets.length} asset</span>
                 </div>
