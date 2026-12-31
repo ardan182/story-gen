@@ -16,16 +16,18 @@ const text = source.slice(source.indexOf('export function createProject('), sour
 const compiled = ts.transpileModule(text, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText
 const context = { getDb: () => db, getSettings: () => ({ defaultLanguage: 'id', defaultTtsProvider: 'gemini' }), randomUUID: crypto.randomUUID, DEFAULT_EDITOR: {}, EMPTY_SERIES_NOTES: { final: false, summary: '', cliffhanger: '', bible: '' }, projectDir: () => {}, getProject: id => db.prepare('SELECT * FROM projects WHERE id=?').get(id) }
 vm.runInNewContext(compiled, context)
-const first = context.createProject({ format: 'series', seriesEpisodeCount: 3, seriesTitle: 'Contoh', durationSec: 120 })
+assert.throws(() => context.createProject({ format: 'series', seriesEpisodeCount: 3, seriesTitle: 'Kosong' }), /Tulis ide cerita dulu sebelum mulai\./)
+assert.equal(db.prepare('SELECT COUNT(*) n FROM projects').get().n, 0)
+const first = context.createProject({ format: 'series', seriesEpisodeCount: 3, seriesTitle: 'Contoh', durationSec: 120, seriesPremise: 'Premis contoh' })
 const rows = db.prepare('SELECT * FROM projects WHERE series_id=? ORDER BY episode_number').all(first.series_id)
 assert.deepEqual(rows.map(r => r.episode_number), [1, 2, 3])
 assert.deepEqual(rows.map(r => JSON.parse(r.series_json).final), [false, false, true])
 assert.ok(rows.every(r => r.duration_sec === 120 && r.status === 'draft'))
-const single = context.createProject({ format: 'series', seriesEpisodeCount: 1 })
+const single = context.createProject({ format: 'series', seriesEpisodeCount: 1, seriesPremise: 'Premis satu episode' })
 assert.equal(JSON.parse(single.series_json).final, true)
 const countBefore = db.prepare('SELECT COUNT(*) n FROM projects').get().n
 db.exec("CREATE TRIGGER fail_episode BEFORE INSERT ON projects WHEN NEW.episode_number = 2 BEGIN SELECT RAISE(ABORT, 'injected failure'); END")
-assert.throws(() => context.createProject({ format: 'series', seriesEpisodeCount: 3 }), /injected failure/)
+assert.throws(() => context.createProject({ format: 'series', seriesEpisodeCount: 3, seriesPremise: 'Premis gagal' }), /injected failure/)
 assert.equal(db.prepare('SELECT COUNT(*) n FROM projects').get().n, countBefore)
 assert.equal(db.prepare('SELECT COUNT(*) n FROM series').get().n, 2)
 db.close()

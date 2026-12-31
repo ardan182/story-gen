@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ArrowRight, Copy, FolderKanban, FolderOpen, LayoutGrid, Pencil, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Copy, Film, FolderKanban, FolderOpen, Layers, LayoutGrid, Pencil, Trash2 } from 'lucide-react'
 import { DURATIONS, LANGUAGES, STORY_CATEGORIES, categoryOf, llmName } from '@shared/models'
 import type { ApiProvider, AppSettings, AspectRatio, KeyStatus, ProjectSummary, StoryCategory, StoryMode, TtsProvider } from '@shared/types'
 import { AppHeader } from '../components/AppHeader'
@@ -10,13 +10,13 @@ import { StyleSwatch } from '../components/StyleArt'
 import { Button, Chip, Modal, confirmDialog, cx } from '../components/ui'
 import { errorText } from '../lib/format'
 import { LIBRARY_FILTERS, buildUnits, type LibraryUnit } from '../lib/library'
-import { NewUnitCard, UnitCard } from '../components/LibraryCards'
+import { UnitCard } from '../components/LibraryCards'
 import { RenameSeriesModal } from '../components/RenameSeriesModal'
 import { TTS_NAMES, ttsReadiness, usableTts } from '../lib/keys'
 import { useCanvasStatus } from '../lib/useCanvas'
 import { useApp } from '../store/app'
 
-const HOME_LIMIT = 3
+const HOME_LIMIT = 4
 
 /** Per-mode copy for the idea box: Narasi (cerita), Dialog (tokoh bicara), Motion (teks/grafik bergerak). */
 const MODES: Record<
@@ -101,7 +101,7 @@ function ThemePicker({ onPick }: { onPick: (id: StoryCategory) => void }) {
 }
 
 export function Home() {
-  const { go, toast, storyMode, projectFormat: format, setProjectFormat: setFormat, startProject } = useApp()
+  const { go, toast, storyMode, projectFormat: format, setProjectFormat: setFormat } = useApp()
   const mode = MODES[storyMode]
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null)
   const [keys, setKeys] = useState<KeyStatus[]>([])
@@ -191,10 +191,17 @@ export function Home() {
     setCategoryPickerOpen(false)
   }
 
+  const cleanSynopsis = synopsis.trim()
+  const ideaReady = cleanSynopsis.length > 0
+
   const start = async (): Promise<void> => {
+    if (!ideaReady) {
+      toast('error', 'Tulis ide cerita dulu sebelum mulai.')
+      return
+    }
     setCreating(true)
     try {
-      const b = await window.api.projects.create({ synopsis, durationSec, language, aspectRatio, styleId, ttsProvider: tts, storyMode, category: storyMode === 'narasi' ? category : undefined, format: storyMode === 'narasi' ? format : 'video', seriesTitle: storyMode === 'narasi' && format === 'series' ? seriesTitle : undefined, seriesPremise: storyMode === 'narasi' && format === 'series' ? synopsis : undefined, seriesEpisodeCount: storyMode === 'narasi' && format === 'series' ? seriesEpisodeCount : undefined })
+      const b = await window.api.projects.create({ synopsis: cleanSynopsis, durationSec, language, aspectRatio, styleId, ttsProvider: tts, storyMode, category: storyMode === 'narasi' ? category : undefined, format: storyMode === 'narasi' ? format : 'video', seriesTitle: storyMode === 'narasi' && format === 'series' ? seriesTitle : undefined, seriesPremise: storyMode === 'narasi' && format === 'series' ? cleanSynopsis : undefined, seriesEpisodeCount: storyMode === 'narasi' && format === 'series' ? seriesEpisodeCount : undefined })
       go({ name: 'project', id: b.project.id })
     } catch (e) {
       toast('error', errorText(e))
@@ -270,8 +277,12 @@ export function Home() {
           </div>
           {storyMode === 'narasi' && (
             <div className="flex items-center gap-1 rounded-xl border border-line bg-sand p-1 self-start" role="tablist" aria-label="Jenis video">
-              {([{ id: 'video', label: 'Satu video' }, { id: 'series', label: 'Series / Episode' }] as const).map((o) => (
-                <button key={o.id} type="button" role="tab" aria-selected={format === o.id} onClick={() => setFormat(o.id)} className={cx('rounded-lg px-4 py-2 text-sm font-semibold', format === o.id ? 'bg-ink text-paper shadow-sm' : 'text-ink-2 hover:text-ink')}>
+              {([
+                { id: 'video', label: 'Satu video', icon: Film },
+                { id: 'series', label: 'Series / Episode', icon: Layers }
+              ] as const).map((o) => (
+                <button key={o.id} type="button" role="tab" aria-selected={format === o.id} onClick={() => setFormat(o.id)} className={cx('flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold', format === o.id ? 'bg-ink text-paper shadow-sm' : 'text-ink-2 hover:text-ink')}>
+                  <o.icon className="size-4 shrink-0" />
                   {o.label}
                 </button>
               ))}
@@ -310,6 +321,9 @@ export function Home() {
               placeholder={storyMode === 'narasi' ? cat.placeholder : mode.placeholder}
               className="resize-none bg-transparent text-lg leading-relaxed outline-none placeholder:text-muted/70"
             />
+            {!ideaReady && (
+              <p className="text-[13px] font-medium text-sun-ink">Tulis ide cerita dulu sebelum mulai.</p>
+            )}
             <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3.5">
               {storyMode === 'narasi' && format === 'series' && <Select variant="pill" label="Jumlah episode" value={seriesEpisodeCount} onChange={setSeriesEpisodeCount} options={Array.from({ length: 18 }, (_, i) => ({ value: i + 1, label: `${i + 1} episode` }))} />}
               {storyMode === 'narasi' && format === 'series' && <span className="text-xs text-ink-2">Semua draft episode dibuat dengan durasi yang dipilih.</span>}
@@ -337,7 +351,7 @@ export function Home() {
               <StyleMenu value={styleId} onChange={setStyleId} />
               <Select variant="pill" label="Suara narator" value={tts} onChange={setTts} options={ttsOptions} menuWidth={280} />
               <div className="flex-1" />
-              <Button variant="primary" size="lg" loading={creating} onClick={() => void start()}>
+              <Button variant="primary" size="lg" loading={creating} disabled={!ideaReady || creating} onClick={() => void start()}>
                 Mulai
                 <ArrowRight className="size-[18px]" />
               </Button>
@@ -389,10 +403,9 @@ export function Home() {
               <span className="text-sm text-muted">{units.filter((u) => u.kind === 'series').length}</span>
             </div>
             <div className="grid grid-cols-4 gap-5">
-              <NewUnitCard label="Buat Series" hint="Cerita multi-episode dengan karakter yang nyambung" onClick={() => startProject('series')} />
               {seriesUnits.length === 0 && (
-                <div className="col-span-3 flex min-h-[236px] items-center justify-center rounded-2xl border border-dashed border-line-2 px-6 text-center text-sm text-muted">
-                  Belum ada series. Mulai dari ide series di atas lalu pilih jumlah episode.
+                <div className="col-span-4 flex min-h-[160px] items-center justify-center rounded-2xl border border-dashed border-line-2 px-6 text-center text-sm text-muted">
+                  Belum ada series. Pilih tab “Series / Episode” di atas, tulis ide, lalu Mulai.
                 </div>
               )}
               {seriesUnits.map((u) => (
@@ -416,10 +429,9 @@ export function Home() {
               <span className="text-sm text-muted">{units.filter((u) => u.kind === 'video').length}</span>
             </div>
             <div className="grid grid-cols-4 gap-5">
-              <NewUnitCard label="Buat 1 Video" hint="Video satuan dari ide atau sinopsis" onClick={() => startProject('video')} />
               {videoUnits.length === 0 && (
-                <div className="col-span-3 flex min-h-[236px] items-center justify-center rounded-2xl border border-dashed border-line-2 px-6 text-center text-sm text-muted">
-                  Belum ada video tunggal. Tulis ide di atas lalu klik Mulai.
+                <div className="col-span-4 flex min-h-[160px] items-center justify-center rounded-2xl border border-dashed border-line-2 px-6 text-center text-sm text-muted">
+                  Belum ada video tunggal. Pilih tab “Satu video” di atas, tulis ide, lalu Mulai.
                 </div>
               )}
               {videoUnits.map((u) => {

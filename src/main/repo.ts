@@ -325,7 +325,8 @@ export function createProject(input: NewProjectInput): Project {
   const tts = input.ttsProvider ?? s.defaultTtsProvider
   const db = getDb()
   const seriesId = input.format === 'series' ? randomUUID() : null
-  const premise = String(input.seriesPremise ?? input.synopsis ?? '').trim()
+  const premise = String((input.format === 'series' ? input.seriesPremise ?? input.synopsis : input.synopsis) ?? '').trim()
+  if (!premise) throw new Error('Tulis ide cerita dulu sebelum mulai.')
   db.transaction(() => {
     if (seriesId) db.prepare('INSERT INTO series (id, title, premise, episode_count, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run(seriesId, String(input.seriesTitle ?? '').trim() || 'Series tanpa judul', premise, episodeCount, now, now)
