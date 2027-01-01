@@ -61,6 +61,20 @@ const api: StudioApi = {
     rename: call('productAssets:rename'),
     downloadSheet: call('productAssets:downloadSheet')
   },
+  presenterAssets: {
+    list: call('presenterAssets:list'),
+    generate: call('presenterAssets:generate'),
+    saveNew: call('presenterAssets:saveNew'),
+    regenerate: call('presenterAssets:regenerate'),
+    replaceSheet: call('presenterAssets:replaceSheet'),
+    get: call('presenterAssets:get'),
+    duplicate: call('presenterAssets:duplicate'),
+    remove: call('presenterAssets:remove'),
+    toggleFavorite: call('presenterAssets:toggleFavorite'),
+    rename: call('presenterAssets:rename'),
+    downloadSheet: call('presenterAssets:downloadSheet'),
+    downloadPortrait: call('presenterAssets:downloadPortrait')
+  },
   folders: {
     list: call('folders:list'),
     create: call('folders:create'),
@@ -174,7 +188,8 @@ const api: StudioApi = {
     asset: listen(EVENTS.asset),
     canvas: listen(EVENTS.canvas),
     characterAssets: listen(EVENTS.characterAssets),
-    productAssets: listen(EVENTS.productAssets)
+    productAssets: listen(EVENTS.productAssets),
+    presenterAssets: listen(EVENTS.presenterAssets)
   }
 }
 

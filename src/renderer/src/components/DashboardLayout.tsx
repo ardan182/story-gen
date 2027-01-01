@@ -1,4 +1,4 @@
-import { AudioLines, BookOpen, Clapperboard, Lightbulb, MessagesSquare, Scissors, ShoppingBag, Users, Package } from 'lucide-react'
+import { AudioLines, BookOpen, Clapperboard, Contact, Lightbulb, MessagesSquare, Scissors, ShoppingBag, Users, Package } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { StoryMode } from '@shared/types'
 import { cx } from './ui'
@@ -14,7 +14,7 @@ const CERITA: { id: StoryMode; label: string; icon: typeof BookOpen }[] = [
  * Sidebar Dashboard: Cerita (Narasi · Dialog · Motion), lalu Video Product dan Autoclip.
  * Only the Dashboard uses it — Proyek, Publish and the project workspace stay full width.
  */
-export function DashboardLayout({ children, section }: { children: ReactNode; section?: 'product' | 'productsheet' | 'autoclip' | 'soundtotext' | 'gudangide' | 'charactersheet' }) {
+export function DashboardLayout({ children, section }: { children: ReactNode; section?: 'product' | 'productsheet' | 'presenter' | 'autoclip' | 'soundtotext' | 'gudangide' | 'charactersheet' }) {
   const { go, storyMode, setStoryMode } = useApp()
   // Story-mode items are only active on the Dashboard itself; tool pages highlight their own item.
   const storySectionActive = !section
@@ -62,6 +62,15 @@ export function DashboardLayout({ children, section }: { children: ReactNode; se
           >
             <Users className="size-[18px] shrink-0" />
             Character Sheet Maker
+          </button>
+          <button
+            type="button"
+            aria-current={section === 'presenter' ? 'page' : undefined}
+            onClick={() => go({ name: 'presenter' })}
+            className={item(section === 'presenter')}
+          >
+            <Contact className="size-[18px] shrink-0" />
+            Asset Presenter
           </button>
           <button
             type="button"

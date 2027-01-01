@@ -7,6 +7,7 @@ import { Autoclip } from './pages/Autoclip'
 import { SoundToText } from './pages/SoundToText'
 import { GudangIde } from './pages/GudangIde'
 import { CharacterSheetMaker } from './pages/CharacterSheetMaker'
+import { AssetPresenter } from './pages/AssetPresenter'
 import { ProductSheetMaker } from './pages/ProductSheetMaker'
 import { Product } from './pages/Product'
 import { Projects } from './pages/Projects'
@@ -75,6 +76,7 @@ export function App() {
       {route.name === 'soundtotext' && <SoundToText />}
       {route.name === 'gudangide' && <GudangIde />}
       {route.name === 'charactersheet' && <CharacterSheetMaker />}
+      {route.name === 'presenter' && <AssetPresenter />}
       {route.name === 'productsheet' && <ProductSheetMaker />}
       {route.name === 'settings' && <Settings />}
       {route.name === 'series' && <SeriesDetail id={route.id} />}

@@ -77,6 +77,20 @@ import {
   saveProductAsset,
   toggleProductFavorite
 } from './product-assets'
+import {
+  downloadPresenterPortrait,
+  downloadPresenterSheet,
+  duplicatePresenterAsset,
+  generatePresenterSheet,
+  generatePresenterSheetFromSaved,
+  getPresenterAsset,
+  listPresenterAssets,
+  removePresenterAsset,
+  renamePresenterAsset,
+  replacePresenterSheet,
+  savePresenterAsset,
+  togglePresenterFavorite
+} from './presenter-assets'
 import { generateNarration, syncCaptions, translateCaptions } from './narration'
 import { cancelDownload, downloadModel, openModelFolder, removeModel, whisperStatus } from './whisper'
 import { assetAbsPath, projectsRoot } from './paths'
@@ -599,6 +613,48 @@ export function registerIpc(): void {
     try {
       return await generateProductSheet(input.photos, input.name, input.category as any, input.description, input.styleId as any, (progress, message) =>
         productProgress(e, input.requestId, progress, message)
+      )
+    } catch (err) {
+      throw new Error((err as Error)?.message ?? String(err))
+    }
+  })
+
+  // Presenter assets (Asset Presenter)
+  handle('presenterAssets:list', () => listPresenterAssets())
+  handle('presenterAssets:get', (id: string) => getPresenterAsset(id))
+  handle('presenterAssets:duplicate', (id: string) => duplicatePresenterAsset(id))
+  handle('presenterAssets:remove', (id: string) => removePresenterAsset(id))
+  handle('presenterAssets:toggleFavorite', (id: string) => togglePresenterFavorite(id))
+  handle('presenterAssets:rename', (id: string, name: string) => renamePresenterAsset(id, name))
+  handle('presenterAssets:downloadSheet', (id: string) => downloadPresenterSheet(id))
+  handle('presenterAssets:downloadPortrait', (id: string) => downloadPresenterPortrait(id))
+  handle('presenterAssets:saveNew', (input: { draftId: string; name: string; description: string | null; voiceNote: string | null }) =>
+    savePresenterAsset(input.draftId, input.name, input.description, input.voiceNote as any)
+  )
+  handle('presenterAssets:replaceSheet', (input: { assetId: string; draftId: string }) =>
+    replacePresenterSheet(input.assetId, input.draftId)
+  )
+  const presenterProgress = (
+    e: Electron.IpcMainInvokeEvent,
+    requestId: string,
+    progress: number,
+    message: string
+  ): void => {
+    if (!e.sender.isDestroyed()) e.sender.send(EVENTS.presenterAssets, { requestId, progress, message })
+  }
+  ipcMain.handle('presenterAssets:regenerate', async (e, input: { requestId: string; assetId: string }) => {
+    try {
+      return await generatePresenterSheetFromSaved(input.assetId, (progress, message) =>
+        presenterProgress(e, input.requestId, progress, message)
+      )
+    } catch (err) {
+      throw new Error((err as Error)?.message ?? String(err))
+    }
+  })
+  ipcMain.handle('presenterAssets:generate', async (e, input: { requestId: string; name: string; description: string | null; voiceNote: string | null; photos: string[] }) => {
+    try {
+      return await generatePresenterSheet(input.photos, input.name, input.description, (progress, message) =>
+        presenterProgress(e, input.requestId, progress, message)
       )
     } catch (err) {
       throw new Error((err as Error)?.message ?? String(err))
