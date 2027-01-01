@@ -10,6 +10,7 @@ export type Route =
   | { name: 'soundtotext' }
   | { name: 'gudangide' }
   | { name: 'charactersheet' }
+  | { name: 'productsheet' }
   | { name: 'settings'; back?: Route }
   | { name: 'project'; id: string }
   | { name: 'series'; id: string }

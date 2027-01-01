@@ -585,14 +585,9 @@ export function registerIpc(): void {
   ): void => {
     if (!e.sender.isDestroyed()) e.sender.send(EVENTS.productAssets, { requestId, progress, message })
   }
-  ipcMain.handle('productAssets:generate', async (e, input: { requestId: string; name: string; category: string; description: string | null; styleId: string; photos: { data: Buffer; mime: string }[] }) => {
+  ipcMain.handle('productAssets:generate', async (e, input: { requestId: string; name: string; category: string; description: string | null; styleId: string; photos: string[] }) => {
     try {
-      // Convert Buffer photos to dataURL strings
-      const photoDataUrls = input.photos.map(p => {
-        const base64 = p.data.toString('base64')
-        return `data:${p.mime};base64,${base64}`
-      })
-      return await generateProductSheet(photoDataUrls, input.name, input.category as any, input.description, input.styleId as any, (progress, message) =>
+      return await generateProductSheet(input.photos, input.name, input.category as any, input.description, input.styleId as any, (progress, message) =>
         productProgress(e, input.requestId, progress, message)
       )
     } catch (err) {

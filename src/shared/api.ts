@@ -5,6 +5,7 @@ import type {
   CharacterAsset,
   CharacterAssetDraft,
   CharacterAssetProgress,
+  ProductAsset,
   CharacterPatchEvent,
   ClipPatchEvent,
   ProjectPatchEvent,
@@ -71,6 +72,18 @@ export interface StudioApi {
     setFavorite(id: string, favorite: boolean): Promise<CharacterAsset>
     rename(id: string, name: string): Promise<CharacterAsset>
     download(id: string, kind: 'sheet' | 'portrait'): Promise<string | null>
+  }
+  productAssets: {
+    list(): Promise<ProductAsset[]>
+    generate(input: { requestId: string; name: string; category: string; description: string | null; styleId: string; photos: string[] }): Promise<{ draftId: string; sheetUrl: string }>
+    saveNew(input: { draftId: string; name: string; category: string; description: string | null; styleId: string }): Promise<ProductAsset>
+    replaceSheet(input: { assetId: string; draftId: string }): Promise<ProductAsset>
+    get(id: string): Promise<ProductAsset>
+    duplicate(id: string): Promise<ProductAsset>
+    remove(id: string): Promise<void>
+    toggleFavorite(id: string): Promise<ProductAsset>
+    rename(id: string, name: string): Promise<ProductAsset>
+    downloadSheet(id: string): Promise<void>
   }
   folders: {
     list(): Promise<Folder[]>
@@ -212,6 +225,7 @@ export interface StudioApi {
     asset(cb: (asset: Asset) => void): () => void
     canvas(cb: (status: { connected: boolean; extensionVersion: string | null; since: number | null; refs: boolean | null }) => void): () => void
     characterAssets(cb: (e: CharacterAssetProgress) => void): () => void
+    productAssets(cb: (e: CharacterAssetProgress) => void): () => void
   }
 }
 
