@@ -1,6 +1,6 @@
 # TASK: Video Product + Product Sheet Maker + Asset Presenter + Asset Background
 
-**Status:** Fase 1–2 selesai (contract test lulus; uji live Canvas pending) — 1 Jan 2027  
+**Status:** Fase 1–3 selesai (contract test lulus; uji live Canvas pending) — 1 Jan 2027  
 **Estimasi:** 81 SP (~80–160 jam kerja)  
 **Keputusan pending:** 6 item (lihat bagian akhir)
 
@@ -90,33 +90,34 @@ Catatan: jalur Canvas sudah di-wire (`canvas.canvasImage`, queue `canvas`), teta
 **Estimasi:** 8 SP
 
 ### Task 3.1: Backend Presenter Assets
-- [ ] `src/main/presenter-assets.ts` — CRUD operations
-- [ ] `generatePresenterSheet(photos, name, description, voiceNote)` — Canvas integration
-- [ ] `savePresenterAsset(data)` — simpan ke DB + file
-- [ ] `listPresenterAssets()`, `getPresenterAsset(id)`, `deletePresenterAsset(id)`
-- [ ] `togglePresenterFavorite(id)`
-- [ ] IPC handlers `presenterAssets:*`
-- [ ] Preload API `window.api.presenterAssets.*`
-- [ ] Progress event `event:presenterAssets`
+- [x] `src/main/presenter-assets.ts` — CRUD operations
+- [x] `generatePresenterSheet(photos, name, description)` — Canvas integration (sheet + portrait)
+- [x] `savePresenterAsset(data)` — simpan ke DB + file
+- [x] `listPresenterAssets()`, `getPresenterAsset(id)`, `removePresenterAsset(id)`
+- [x] `togglePresenterFavorite(id)`, rename, duplicate, download sheet + portrait
+- [x] IPC handlers `presenterAssets:*`
+- [x] Preload API `window.api.presenterAssets.*`
+- [x] Progress event `event:presenterAssets`
 
 ### Task 3.2: UI Asset Presenter
-- [ ] Lokasi: menu terpisah di TOOLS (bukan tab Character Sheet Maker)
-- [ ] Form upload 1–5 foto + nama + deskripsi + karakteristik suara
-- [ ] Generate sheet presenter (Canvas)
-- [ ] Grid library: card foto presenter, nama, badge suara, waktu
-- [ ] Search + filter (TBD)
-- [ ] Detail modal: preview, Generate ulang, Duplikat, Favorit, Hapus
+- [x] Lokasi: menu terpisah di TOOLS (bukan tab Character Sheet Maker)
+- [x] Form upload 1–5 foto + nama + deskripsi + karakteristik suara
+- [x] Generate sheet presenter (Canvas)
+- [x] Grid library: card foto presenter, nama, badge suara, waktu
+- [x] Search + filter karakteristik suara
+- [x] Detail modal: preview, foto sumber, Generate ulang, Duplikat, Favorit, Ganti nama, Download, Hapus
 
 ### Task 3.3: Canvas integration untuk Presenter
-- [ ] Update Canvas prompt untuk foto orang realistic (bukan karakter stylized)
-- [ ] Output: 9 panel berbagai angle atau portrait set
-- [ ] Test generate dengan foto orang berbeda
+- [x] Update Canvas prompt untuk foto orang realistic (bukan karakter stylized)
+- [x] Output: sheet 9 panel + portrait 1:1 (pola sama Character Sheet)
+- [ ] Test generate live dengan foto orang berbeda — butuh Canvas tersambung + foto asli
 
 ### Task 3.4: Test Asset Presenter
-- [ ] Test upload foto presenter
-- [ ] Test generate sheet presenter
-- [ ] Test simpan + list + detail
-- [ ] Test favorit, duplikat, hapus
+- [x] Contract test `scripts/presenter-assets-test.cjs` — schema DB, wiring IPC/preload/API, UI/route/sidebar
+- [ ] Test live upload foto presenter
+- [ ] Test live generate sheet presenter
+- [ ] Test live simpan + list + detail
+- [ ] Test live favorit, duplikat, hapus
 
 ---
 

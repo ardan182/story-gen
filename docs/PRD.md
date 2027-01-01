@@ -4,14 +4,14 @@ Dokumen ini adalah **sumber kebenaran tunggal** untuk status produk: apa yang su
 sedang dikerjakan, apa yang belum, dan keputusan yang mengikat. Dibaca oleh manusia dan AI agent
 (Dadang/Hermes, opencode, Claude Code) sebelum menyentuh kode, supaya konteks tidak hilang antar sesi.
 
-- Versi dokumen: 1.6 · 1 Januari 2027
+- Versi dokumen: 1.7 · 1 Januari 2027
 - Versi aplikasi saat ini: 1.0.0 (belum naik setelah rename)
 - App Canvas Gemini: **v6.0.0** (`https://share.gemini.google/VfNu3tEJijTh`) — mengirim lembar karakter sebagai
   `inlineData`; file sumber `C:\Users\ardan\Downloads\bq-canvas-v6.html` (`version: '6.0.0'`, `refs: true`).
   Link lama `BVwtQWKD7CDc` (v4.0.0) **jangan dipakai**.
 - Extension "Mesin Video Gen": **v0.7.2**, `SHARE_URL = https://share.gemini.google/VfNu3tEJijTh`
 - Skema DB: `user_version` **29** (migrasi additive: `character_assets` + `favorite`, `series.settings_json`, `projects.settings_custom`, lalu 4 tabel Video Product: `product_assets`, `presenter_assets`, `background_assets`, `video_products`)
-- Commit terakhir fitur: `4b53847` (1 Jan 2027) — Fase 2 Product Sheet Maker lengkap (regenerate sheet, detail modal, test) + fix migrasi `25→29`. Sebelumnya: `0038bbc` (Fase 1: 4 tabel + types + constants Video Product), `f03e6f7` (checklist), `334552f` (UI Product Sheet Maker), `4fa097b` (backend Product Assets), `71930f9` (identitas asli/disguise Sauron + layout Storyboard responsif), `bef8028`, `c50fcf1`.
+- Commit terakhir fitur: `67e8b47` (1 Jan 2027) — Fase 3 Asset Presenter (menu terpisah, generate Canvas 9 panel + portrait, library, test). Sebelumnya: `139e670` (perbaikan UI Product Sheet mengikuti Character Sheet Maker + generate Canvas), `4b53847` (Fase 2 Product Sheet Maker + fix migrasi `25→29`), `0038bbc` (Fase 1), `71930f9` (Sauron + Storyboard responsif), `bef8028`.
 - Nama produk: **PABRIK CERITA** (`Pabrik Cerita`)
 - Repo: `https://github.com/ardan182/story-gen.git` (branch `main`)
 - Folder kerja: `D:\_ARDAN\_project\story generate`
@@ -741,6 +741,8 @@ assets/ (repo)
 - ✅ **Fase 2 Product Sheet Maker selesai** (`4b53847`): backend CRUD + generate via Canvas + regenerate dari asset tersimpan; UI 2 tab (Buat Sheet Produk, Asset Produk) dengan upload 1–8 foto, 12 gaya showcase, progress, draft stale guard, search/filter kategori, favorit, download, rename, duplikat, hapus, detail modal dengan foto sumber + preview sheet baru.
 - ✅ **Verifikasi**: `npm run typecheck`, `npm run build`, 28 `scripts/*test*.cjs` lulus; `scripts/product-assets-test.cjs` membuat DB in-memory + menguji wiring IPC/preload/API/UI; migrasi diuji pada salinan `studio.db` (25→29, 4 tabel muncul); backup DB live dibuat di `backups/studio-before-video-product-20270101130304.db`.
 - ⏳ **Belum live**: generate sheet produk lewat Canvas (butuh Canvas tersambung + foto produk nyata), upload/drag-drop, dan tombol-tombol UI belum diklik manusia. Setelah app di-restart, migrasi akan berjalan otomatis.
+- ✅ **Fase 3 Asset Presenter selesai** (`67e8b47`): backend `presenter-assets.ts` (CRUD, generate sheet presenter 9 panel + portrait lewat Canvas, regenerate, download, favorit, rename, duplikat, hapus), IPC/preload/API `presenterAssets:*`, UI `AssetPresenter.tsx` 2 tab (**Buat Sheet Presenter**, **Daftar Presenter**) dengan desain sama seperti Character Sheet Maker/Product Sheet, sidebar **Asset Presenter** terpisah, test `scripts/presenter-assets-test.cjs`; total 29 test lulus, typecheck + build lulus.
+- ⏳ **Belum live untuk Presenter**: generate sheet presenter dengan foto orang nyata lewat Canvas dan uji tombol UI belum dilakukan Ardan.
 
 ## 4. Backlog berurutan (status per 1 Jan 2027)
 
