@@ -84,6 +84,19 @@ const api: StudioApi = {
     toggleFavorite: call('backgroundAssets:toggleFavorite'),
     download: call('backgroundAssets:download')
   },
+  videoProduct: {
+    list: call('videoProduct:list'),
+    get: call('videoProduct:get'),
+    create: call('videoProduct:create'),
+    update: call('videoProduct:update'),
+    addPhotos: call('videoProduct:addPhotos'),
+    removePhoto: call('videoProduct:removePhoto'),
+    promotePhoto: call('videoProduct:promotePhoto'),
+    setPhotosFromAsset: call('videoProduct:setPhotosFromAsset'),
+    rename: call('videoProduct:rename'),
+    duplicate: call('videoProduct:duplicate'),
+    remove: call('videoProduct:remove')
+  },
   folders: {
     list: call('folders:list'),
     create: call('folders:create'),

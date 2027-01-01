@@ -10,6 +10,7 @@ import { CharacterSheetMaker } from './pages/CharacterSheetMaker'
 import { AssetPresenter } from './pages/AssetPresenter'
 import { ProductSheetMaker } from './pages/ProductSheetMaker'
 import { Product } from './pages/Product'
+import { VideoProductPage } from './pages/video-product/VideoProductPage'
 import { Projects } from './pages/Projects'
 import { SeriesDetail } from './pages/SeriesDetail'
 import { ProjectPage } from './pages/project/ProjectPage'
@@ -72,6 +73,7 @@ export function App() {
       {route.name === 'projects' && <Projects />}
       {route.name === 'content' && <Content />}
       {route.name === 'product' && <Product />}
+      {route.name === 'videoproduct' && <VideoProductPage id={route.id} />}
       {route.name === 'autoclip' && <Autoclip />}
       {route.name === 'soundtotext' && <SoundToText />}
       {route.name === 'gudangide' && <GudangIde />}

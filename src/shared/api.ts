@@ -8,6 +8,8 @@ import type {
   ProductAsset,
   PresenterAsset,
   BackgroundAsset,
+  VideoProduct,
+  VideoProductInput,
   CharacterPatchEvent,
   ClipPatchEvent,
   ProjectPatchEvent,
@@ -110,6 +112,19 @@ export interface StudioApi {
     remove(id: string): Promise<void>
     toggleFavorite(id: string): Promise<BackgroundAsset>
     download(id: string): Promise<void>
+  }
+  videoProduct: {
+    list(): Promise<VideoProduct[]>
+    get(id: string): Promise<VideoProduct>
+    create(): Promise<VideoProduct>
+    update(id: string, patch: VideoProductInput): Promise<VideoProduct>
+    addPhotos(id: string, dataUrls: string[]): Promise<VideoProduct>
+    removePhoto(id: string, fileName: string): Promise<VideoProduct>
+    promotePhoto(id: string, fileName: string): Promise<VideoProduct>
+    setPhotosFromAsset(id: string, assetId: string): Promise<VideoProduct>
+    rename(id: string, name: string): Promise<VideoProduct>
+    duplicate(id: string): Promise<VideoProduct>
+    remove(id: string): Promise<void>
   }
   folders: {
     list(): Promise<Folder[]>

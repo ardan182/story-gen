@@ -723,6 +723,8 @@ export interface BackgroundAsset {
   favorite: number
 }
 
+export type VideoProductAspect = '9:16' | '1:1' | '16:9'
+
 export interface VideoProduct {
   id: string
   name: string
@@ -733,7 +735,7 @@ export interface VideoProduct {
   problem: string | null
   target_audience: string | null
   cta: string
-  format: AspectRatio
+  format: VideoProductAspect
   duration_sec: number
   language: string
   narrator_voice: string
@@ -747,4 +749,22 @@ export interface VideoProduct {
   output_path: string | null
   created_at: number
   updated_at: number
+}
+
+export interface VideoProductInput {
+  name?: string
+  category?: ProductCategory
+  price?: string | null
+  benefits?: string[]
+  problem?: string | null
+  target_audience?: string | null
+  cta?: string
+  format?: VideoProductAspect
+  duration_sec?: number
+  language?: string
+  narrator_voice?: string
+  narration_format?: NarrationFormat
+  visual_style?: VideoVisualStyle
+  presenter_id?: string | null
+  background_id?: string | null
 }

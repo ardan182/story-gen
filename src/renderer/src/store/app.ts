@@ -6,6 +6,7 @@ export type Route =
   | { name: 'projects' }
   | { name: 'content' }
   | { name: 'product' }
+  | { name: 'videoproduct'; id: string }
   | { name: 'autoclip' }
   | { name: 'soundtotext' }
   | { name: 'gudangide' }

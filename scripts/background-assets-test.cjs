@@ -16,6 +16,7 @@ const preload = read('src/preload/index.ts')
 const ipc = read('src/main/ipc.ts')
 const picker = read('src/renderer/src/components/BackgroundPicker.tsx')
 const product = read('src/renderer/src/pages/Product.tsx')
+const productStep = read('src/renderer/src/pages/video-product/ProductStep.tsx')
 
 const db = new Database(':memory:')
 const start = dbSource.indexOf('CREATE TABLE background_assets')
@@ -67,8 +68,8 @@ assert.match(picker, /Filter kategori background/)
 assert.match(picker, /Simpan ke Background saya/)
 assert.match(picker, /Pakai background ini/)
 assert.match(picker, /Detail background/)
-assert.match(product, /BackgroundPicker/)
-assert.match(product, /Pilih background/)
+assert.match(productStep, /BackgroundPicker/)
+assert.match(productStep, /Pilih background/)
 
 // All 10 template image files exist in resources/backgrounds
 const templateFiles = [...styles.matchAll(/\{ id: '([a-z0-9-]+)', name: /g)].slice(0, 0)

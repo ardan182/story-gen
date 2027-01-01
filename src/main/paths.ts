@@ -75,6 +75,19 @@ export function backgroundTemplatesDir(): string {
     : join(app.getAppPath(), 'resources', 'backgrounds')
 }
 
+/** Project folders for Video Product projects (photos, scenes, audio, output.mp4). */
+export function videoProductsRoot(): string {
+  const dir = join(dataDir(), 'video-products')
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+/** URL for a file stored relative to videoProductsRoot(), served by studio://vprod/... */
+export function videoProductsUrl(relPath: string): string {
+  const rel = relPath.split(/[\\/]/).map(encodeURIComponent).join('/')
+  return `studio://vprod/${rel}`
+}
+
 export function projectDir(projectId: string): string {
   const dir = join(projectsRoot(), projectId)
   mkdirSync(dir, { recursive: true })

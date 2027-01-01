@@ -100,6 +100,19 @@ import {
   toggleBackgroundFavorite,
   uploadBackground
 } from './background-assets'
+import {
+  addVideoProductPhotos,
+  createVideoProduct,
+  duplicateVideoProduct,
+  getVideoProduct,
+  listVideoProducts,
+  promoteVideoProductPhoto,
+  removeVideoProduct,
+  removeVideoProductPhoto,
+  renameVideoProduct,
+  setVideoProductPhotosFromAsset,
+  updateVideoProduct
+} from './video-product'
 import { generateNarration, syncCaptions, translateCaptions } from './narration'
 import { cancelDownload, downloadModel, openModelFolder, removeModel, whisperStatus } from './whisper'
 import { assetAbsPath, projectsRoot } from './paths'
@@ -680,6 +693,21 @@ export function registerIpc(): void {
   handle('backgroundAssets:remove', (id: string) => removeBackgroundAsset(id))
   handle('backgroundAssets:toggleFavorite', (id: string) => toggleBackgroundFavorite(id))
   handle('backgroundAssets:download', (id: string) => downloadBackgroundAsset(id))
+
+  // Video Product projects
+  handle('videoProduct:list', () => listVideoProducts())
+  handle('videoProduct:get', (id: string) => getVideoProduct(id))
+  handle('videoProduct:create', () => createVideoProduct())
+  handle('videoProduct:update', (id: string, patch: any) => updateVideoProduct(id, patch))
+  handle('videoProduct:addPhotos', (id: string, dataUrls: string[]) => addVideoProductPhotos(id, dataUrls))
+  handle('videoProduct:removePhoto', (id: string, fileName: string) => removeVideoProductPhoto(id, fileName))
+  handle('videoProduct:promotePhoto', (id: string, fileName: string) => promoteVideoProductPhoto(id, fileName))
+  handle('videoProduct:setPhotosFromAsset', (id: string, assetId: string) =>
+    setVideoProductPhotosFromAsset(id, assetId)
+  )
+  handle('videoProduct:rename', (id: string, name: string) => renameVideoProduct(id, name))
+  handle('videoProduct:duplicate', (id: string) => duplicateVideoProduct(id))
+  handle('videoProduct:remove', (id: string) => removeVideoProduct(id))
 
   handle('canvas:status', () => canvasStatus())
   handle('canvas:focusTab', () => canvasFocusTab())
