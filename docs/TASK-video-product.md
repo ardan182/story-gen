@@ -1,6 +1,6 @@
 # TASK: Video Product + Product Sheet Maker + Asset Presenter + Asset Background
 
-**Status:** Fase 1–6 selesai (contract test lulus; uji live Step Produk/Naskah/Canvas pending) — 1 Jan 2027  
+**Status:** Fase 1–7 selesai (contract test lulus; uji live Step Produk/Naskah/Storyboard/Canvas pending) — 1 Jan 2027  
 **Estimasi:** 81 SP (~80–160 jam kerja)  
 **Keputusan pending:** 6 item (lihat bagian akhir)
 
@@ -262,26 +262,32 @@ Catatan: jalur Canvas sudah di-wire (`canvas.canvasImage`, queue `canvas`), teta
 **Estimasi:** 8 SP
 
 ### Task 7.1: Backend generate storyboard
-- [ ] `generateVideoProductStoryboard(projectId)` — LLM generate scene plan
-- [ ] Input: script + gaya visual + durasi
-- [ ] Output: scenes_json (3–10 scene tergantung durasi)
-- [ ] Default scene count: 15s→3–4, 30s→5–6, 45s→6–8, 60s→8–10
-- [ ] Jenis scene: product-hero, close-up, cara-pakai, before-after, masalah, benefit, lifestyle, cta
-- [ ] Referensi produk terkunci (foto produk asli jadi referensi wajib)
+- [x] `generateVideoProductStoryboard(projectId)` — LLM generate scene plan via `generateJson` + schema `VIDEO_SCRIPT_SCHEMA`
+- [x] Input: script + gaya visual + durasi + info produk + format narasi
+- [x] Output: `scenes_json` (3–10 scene; durasi dinormalisasi tepat ke durasi project; status `storyboard-ready`)
+- [x] Default scene count: 15s→3–4, 30s→5–6, 45s→6–8, 60s→8–10
+- [x] Jenis scene: product-hero, close-up, cara-pakai, before-after, masalah, benefit, lifestyle, cta
+- [x] Referensi produk terkunci (foto produk asli jadi referensi wajib); `product_photo` per scene
+- [x] `saveVideoProductStoryboard(projectId, storyboard)` — simpan edit scene
+- [x] `generateVideoProductSceneImage(projectId, sceneId)` — Canvas + ref foto produk/background/presenter (presenter tidak dipakai untuk gaya faceless)
+- [x] Gaya visual baru `faceless-unboxing` (Faceless Unboxing) dari referensi Threads
 
 ### Task 7.2: UI Step Storyboard
-- [ ] `src/renderer/src/pages/video-product/StoryboardStep.tsx`
-- [ ] Reuse layout Storyboard yang sekarang (roster + inspector)
-- [ ] Card scene: nomor, durasi, tipe scene, foto produk yang dipakai, narasi, teks overlay, status
-- [ ] Inspector: preview, narasi, overlay, foto produk
-- [ ] Tombol generate gambar per scene (optional, atau pakai foto produk asli)
-- [ ] Tombol "Lanjut ke editor"
+- [x] `src/renderer/src/pages/video-product/StoryboardStep.tsx`
+- [x] Reuse layout Storyboard yang sekarang (roster + inspector), full-height work area
+- [x] Card scene: nomor, durasi, tipe scene, foto produk/gambar, narasi, teks overlay, status
+- [x] Inspector: preview, narasi, teks overlay, foto produk acuan, prompt visual, tipe scene, durasi, generate gambar per scene manual
+- [x] Tombol generate gambar per scene + "Pakai foto produk" untuk melepas gambar AI; generate tidak otomatis
+- [x] Footer total durasi + validasi mismatch + Simpan storyboard + "Lanjut ke editor"
+- [x] Workspace Video Product dirapikan full width ala menu Cerita: header 3 kolom, tab 1 Produk–2 Naskah–3 Storyboard–4 Editor, badge Canvas, tombol Render di kanan atas (placeholder menuju Fase 8)
 
 ### Task 7.3: Test Step Storyboard
-- [ ] Test generate storyboard dari script
-- [ ] Test edit scene
-- [ ] Test ubah foto produk per scene
-- [ ] Test simpan + navigasi
+- [x] Contract test `scripts/video-storyboard-test.cjs` — tipe, schema, wiring IPC/preload/API, marker UI workspace + storyboard
+- [ ] Test live generate storyboard dari naskah (butuh kredensial LLM; belum dijalankan)
+- [ ] Test live edit scene + simpan
+- [ ] Test live ubah foto produk per scene
+- [ ] Test live generate gambar scene (butuh Canvas + kredit; belum dijalankan)
+- [ ] Test live navigasi tab 1–4 + Layout full width + tombol Render
 
 ---
 
@@ -298,8 +304,9 @@ Catatan: jalur Canvas sudah di-wire (`canvas.canvasImage`, queue `canvas`), teta
 - [ ] Panel Product CTA: CTA akhir, posisi, durasi tampil, gaya badge
 - [ ] Tombol "Lanjut ke render"
 
-### Task 8.2: UI Step Render
-- [ ] `src/renderer/src/pages/video-product/RenderStep.tsx`
+### Task 8.2: Panel Render (dipicu tombol Render di kanan atas)
+- [ ] Tidak ada tab Render terpisah; tab workspace hanya 1 Produk–2 Naskah–3 Storyboard–4 Editor
+- [ ] Tombol Render di kanan atas membuka panel/modal render dari Step Editor
 - [ ] Panel render: format, resolusi (720p/1080p), durasi, scene, audio, caption
 - [ ] Opsi: 24/30 fps, folder output, nama file (default: nama-produk-angle-01.mp4)
 - [ ] Tombol "Render MP4"

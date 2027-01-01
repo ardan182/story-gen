@@ -4,14 +4,14 @@ Dokumen ini adalah **sumber kebenaran tunggal** untuk status produk: apa yang su
 sedang dikerjakan, apa yang belum, dan keputusan yang mengikat. Dibaca oleh manusia dan AI agent
 (Dadang/Hermes, opencode, Claude Code) sebelum menyentuh kode, supaya konteks tidak hilang antar sesi.
 
-- Versi dokumen: 1.10 · 1 Januari 2027
+- Versi dokumen: 1.11 · 1 Januari 2027
 - Versi aplikasi saat ini: 1.0.0 (belum naik setelah rename)
 - App Canvas Gemini: **v6.0.0** (`https://share.gemini.google/VfNu3tEJijTh`) — mengirim lembar karakter sebagai
   `inlineData`; file sumber `C:\Users\ardan\Downloads\bq-canvas-v6.html` (`version: '6.0.0'`, `refs: true`).
   Link lama `BVwtQWKD7CDc` (v4.0.0) **jangan dipakai**.
 - Extension "Mesin Video Gen": **v0.7.2**, `SHARE_URL = https://share.gemini.google/VfNu3tEJijTh`
 - Skema DB: `user_version` **29** (migrasi additive: `character_assets` + `favorite`, `series.settings_json`, `projects.settings_custom`, lalu 4 tabel Video Product: `product_assets`, `presenter_assets`, `background_assets`, `video_products`)
-- Commit terakhir fitur: `b834f50` (1 Jan 2027) — Fase 6 Video Product Step Naskah (generate LLM 5 blok, edit, opsi perbaikan, guard klaim). Sebelumnya: `ef1032c`/`8f46ff6` (Fase 5 Step Produk), `9a4368b` (Fase 4 Asset Background), `67e8b47` (Fase 3 Asset Presenter), `139e670` (perbaikan UI Product Sheet + generate Canvas), `4b53847` (Fase 2 Product Sheet + fix migrasi `25→29`), `0038bbc` (Fase 1), `71930f9` (Sauron + Storyboard responsif).
+- Commit terakhir fitur: `c81e42c` (1 Jan 2027) — Fase 7 Video Product Storyboard + workspace full width (header 3 kolom, tab 1 Produk–2 Naskah–3 Storyboard–4 Editor, tombol Render kanan atas, style Faceless Unboxing). Sebelumnya: `b834f50` (Fase 6 Step Naskah), `ef1032c`/`8f46ff6` (Fase 5 Step Produk), `9a4368b` (Fase 4 Asset Background), `67e8b47` (Fase 3 Asset Presenter), `139e670` (perbaikan UI Product Sheet + generate Canvas), `4b53847` (Fase 2 Product Sheet + fix migrasi `25→29`), `0038bbc` (Fase 1), `71930f9` (Sauron + Storyboard responsif).
 - Nama produk: **PABRIK CERITA** (`Pabrik Cerita`)
 - Repo: `https://github.com/ardan182/story-gen.git` (branch `main`)
 - Folder kerja: `D:\_ARDAN\_project\story generate`
@@ -749,7 +749,8 @@ assets/ (repo)
 - ⏳ **Belum live untuk Step Produk**: buat project, upload/ambil foto, simpan info, pilih presenter/background, duplikat/hapus project belum diuji Ardan. Tahap Storyboard–Render masih placeholder (Fase 7+).
 - ✅ **Fase 6 Video Product Step Naskah selesai** (`b834f50`): backend `generateVideoProductScript` (LLM `generateJson`, prompt brief + format narasi + gaya visual + durasi, schema 5 blok hook/masalah/solusi/bukti/CTA, opsi full/regenerate/hook/soft/hard/short/urgency/no-medical/tone), `saveVideoProductScript`, `studio://vprod` tetap; UI `ScriptStep` 3 kolom (Brief Produk read-only, editor 5 blok editable + hitung kata/estimasi + hint klaim berbahaya, Opsi Naskah + gaya bahasa), stepper aktif Step Naskah, test `scripts/video-script-test.cjs`; total 32 test lulus, typecheck + build lulus.
 - ⏳ **Belum live untuk Step Naskah**: generate naskah via LLM (butuh kredensial/provider), edit/simpan, buat ulang hook, gaya bahasa, opsi soft/hard/short/urgency/no-medical belum diuji Ardan.
-- 📌 **Referensi visual**: Threads `@inisial_ands` (faceless unboxing playful, 5 scene 9:16, prompt storyboard sheet di balasan, hasil per scene via Google Flow) dicatat sebagai kandidat preset "Faceless Unboxing Playful" untuk Fase Storyboard; belum dijadikan preset aktif.
+- ✅ **Fase 7 Video Product Storyboard selesai** (`c81e42c`): `generateVideoProductStoryboard` (LLM 3–10 scene sesuai durasi, normalisasi durasi tepat target, 5 blok naskah, gaya `faceless-unboxing`), `saveVideoProductStoryboard`, `generateVideoProductSceneImage` (Canvas Gemini + ref foto produk/background/presenter), UI `StoryboardStep` full-height roster + inspector + generate gambar manual, `studio://vprod` scene images, test `scripts/video-storyboard-test.cjs`; total 33 test lulus, typecheck + build lulus. Workspace `VideoProductPage` dirombak full width ala menu Cerita: tanpa AppHeader/sidebar, header 3 kolom, tab 1 Produk–2 Naskah–3 Storyboard–4 Editor, badge Canvas, tombol Render di kanan atas (placeholder Fase 8); style baru **Faceless Unboxing** dari referensi Threads.
+- ⏳ **Belum live untuk Storyboard**: generate storyboard via LLM, edit/simpan scene, ubah foto acuan per scene, generate gambar scene via Canvas, navigasi tab 1–4, dan tampilan workspace baru belum diuji Ardan. Step Editor masih placeholder; Render belum berfungsi.
 
 ## 4. Backlog berurutan (status per 1 Jan 2027)
 
