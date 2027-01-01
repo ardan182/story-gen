@@ -64,6 +64,18 @@ import {
   setFavoriteCharacterAsset,
   saveNewCharacterAsset
 } from './character-library'
+import {
+  downloadProductSheet,
+  duplicateProductAsset,
+  generateProductSheet,
+  getProductAsset,
+  listProductAssets,
+  removeProductAsset,
+  renameProductAsset,
+  replaceProductSheet,
+  saveProductAsset,
+  toggleProductFavorite
+} from './product-assets'
 import { generateNarration, syncCaptions, translateCaptions } from './narration'
 import { cancelDownload, downloadModel, openModelFolder, removeModel, whisperStatus } from './whisper'
 import { assetAbsPath, projectsRoot } from './paths'
@@ -550,6 +562,44 @@ export function registerIpc(): void {
       throw new Error((err as Error)?.message ?? String(err))
     }
   })
+
+  // Product assets (Product Sheet Maker)
+  handle('productAssets:list', () => listProductAssets())
+  handle('productAssets:get', (id: string) => getProductAsset(id))
+  handle('productAssets:duplicate', (id: string) => duplicateProductAsset(id))
+  handle('productAssets:remove', (id: string) => removeProductAsset(id))
+  handle('productAssets:toggleFavorite', (id: string) => toggleProductFavorite(id))
+  handle('productAssets:rename', (id: string, name: string) => renameProductAsset(id, name))
+  handle('productAssets:downloadSheet', (id: string) => downloadProductSheet(id))
+  handle('productAssets:saveNew', (input: { draftId: string; name: string; category: string; description: string | null; styleId: string }) =>
+    saveProductAsset(input.draftId, input.name, input.category as any, input.description, input.styleId as any)
+  )
+  handle('productAssets:replaceSheet', (input: { assetId: string; draftId: string }) =>
+    replaceProductSheet(input.assetId, input.draftId)
+  )
+  const productProgress = (
+    e: Electron.IpcMainInvokeEvent,
+    requestId: string,
+    progress: number,
+    message: string
+  ): void => {
+    if (!e.sender.isDestroyed()) e.sender.send(EVENTS.productAssets, { requestId, progress, message })
+  }
+  ipcMain.handle('productAssets:generate', async (e, input: { requestId: string; name: string; category: string; description: string | null; styleId: string; photos: { data: Buffer; mime: string }[] }) => {
+    try {
+      // Convert Buffer photos to dataURL strings
+      const photoDataUrls = input.photos.map(p => {
+        const base64 = p.data.toString('base64')
+        return `data:${p.mime};base64,${base64}`
+      })
+      return await generateProductSheet(photoDataUrls, input.name, input.category as any, input.description, input.styleId as any, (progress, message) =>
+        productProgress(e, input.requestId, progress, message)
+      )
+    } catch (err) {
+      throw new Error((err as Error)?.message ?? String(err))
+    }
+  })
+
   handle('canvas:status', () => canvasStatus())
   handle('canvas:focusTab', () => canvasFocusTab())
 

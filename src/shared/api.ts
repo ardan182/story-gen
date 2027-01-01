@@ -224,5 +224,7 @@ export const EVENTS = {
   whisper: 'event:whisper',
   content: 'event:content',
   canvas: 'event:canvas',
-  characterAssets: 'event:characterAssets'
+  characterAssets: 'event:characterAssets',
+  productAssets: 'event:productAssets',
+  presenterAssets: 'event:presenterAssets'
 } as const

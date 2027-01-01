@@ -29,6 +29,32 @@ export function characterLibraryUrl(relPath: string): string {
   return `studio://charlib/${rel}`
 }
 
+/** Global product assets from the Product Sheet Maker menu. */
+export function productLibraryRoot(): string {
+  const dir = join(dataDir(), 'product-assets')
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+/** URL for a file stored relative to productLibraryRoot(), served by studio://prodlib/... */
+export function productLibraryUrl(relPath: string): string {
+  const rel = relPath.split(/[\\/]/).map(encodeURIComponent).join('/')
+  return `studio://prodlib/${rel}`
+}
+
+/** Global presenter assets from the Asset Presenter menu. */
+export function presenterLibraryRoot(): string {
+  const dir = join(dataDir(), 'presenter-assets')
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+/** URL for a file stored relative to presenterLibraryRoot(), served by studio://presenterlib/... */
+export function presenterLibraryUrl(relPath: string): string {
+  const rel = relPath.split(/[\\/]/).map(encodeURIComponent).join('/')
+  return `studio://presenterlib/${rel}`
+}
+
 export function projectDir(projectId: string): string {
   const dir = join(projectsRoot(), projectId)
   mkdirSync(dir, { recursive: true })
