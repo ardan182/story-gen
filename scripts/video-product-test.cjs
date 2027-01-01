@@ -87,5 +87,6 @@ assert.match(productPicker, /Ambil dari Asset Produk/)
 assert.match(productPicker, /Pilih produk untuk menyalin foto sumbernya/)
 assert.match(presenterPicker, /Pilih presenter/)
 assert.match(presenterPicker, /Buka Asset Presenter/)
+assert.match(presenterPicker, /Buat presenter baru/)
 
 console.log('video product step produk: ok')

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import type { PresenterAsset } from '@shared/types'
 import { VOICE_CHARACTERISTICS } from '@shared/styles'
 import { Select } from './Select'
@@ -146,7 +146,20 @@ export function PresenterPicker({
             ))}
           </div>
         )}
-        <p className="text-[12px] text-muted">Pilih presenter untuk dipakai di video ini.</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[12px] text-muted">Pilih presenter untuk dipakai di video ini.</p>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Plus className="size-4" />}
+            onClick={() => {
+              onClose()
+              go({ name: 'presenter' })
+            }}
+          >
+            Buat presenter baru
+          </Button>
+        </div>
       </div>
     </Modal>
   )
