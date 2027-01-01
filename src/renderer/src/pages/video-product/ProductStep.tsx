@@ -76,10 +76,12 @@ function backgroundCategoryName(id: string): string {
 
 export function ProductStep({
   project,
-  onUpdated
+  onUpdated,
+  onNext
 }: {
   project: VideoProduct
   onUpdated: (project: VideoProduct) => void
+  onNext?: () => void
 }) {
   const toast = useApp((s) => s.toast)
   const [name, setName] = useState(project.name === 'Video produk baru' ? '' : project.name)
@@ -293,7 +295,7 @@ export function ProductStep({
       })
       onUpdated(updated)
       toast('success', 'Produk disimpan.')
-      if (next === 'script') toast('info', 'Langkah Naskah akan dibangun di fase berikutnya.')
+      if (next === 'script') onNext?.()
     } catch (e) {
       toast('error', errorText(e))
     } finally {

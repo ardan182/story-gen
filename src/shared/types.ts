@@ -768,3 +768,30 @@ export interface VideoProductInput {
   presenter_id?: string | null
   background_id?: string | null
 }
+
+export interface VideoProductScript {
+  hook: string
+  problem: string
+  solution: string
+  proof: string
+  cta: string
+  estimated_sec?: number
+  tone?: string
+  generated_at?: number
+}
+
+export type VideoProductScriptAction =
+  | 'full'
+  | 'regenerate'
+  | 'hook'
+  | 'soft'
+  | 'hard'
+  | 'short'
+  | 'urgency'
+  | 'no-medical'
+  | 'tone'
+
+export interface VideoProductScriptOptions {
+  action?: VideoProductScriptAction
+  tone?: string
+}

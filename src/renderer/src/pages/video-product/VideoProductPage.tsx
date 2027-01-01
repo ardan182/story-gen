@@ -6,6 +6,7 @@ import { Spinner, cx } from '../../components/ui'
 import { errorText } from '../../lib/format'
 import { useApp } from '../../store/app'
 import { ProductStep } from './ProductStep'
+import { ScriptStep } from './ScriptStep'
 
 const STEPS = [
   { id: 1, label: 'Produk' },
@@ -21,13 +22,18 @@ export function VideoProductPage({ id }: { id: string }) {
   const [project, setProject] = useState<VideoProduct | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [step, setStep] = useState(1)
 
   useEffect(() => {
     setLoading(true)
     setError(null)
+    setStep(1)
     window.api.videoProduct
       .get(id)
-      .then(setProject)
+      .then((p) => {
+        setProject(p)
+        if (p.script_json && p.status !== 'draft') setStep(2)
+      })
       .catch((e) => setError(errorText(e)))
       .finally(() => setLoading(false))
   }, [id])
@@ -57,20 +63,22 @@ export function VideoProductPage({ id }: { id: string }) {
                 <button
                   type="button"
                   onClick={() => {
-                    if (s.id === 1) return
-                    toast('info', `Tahap ${s.label} akan dibangun di fase berikutnya.`)
+                    if (s.id <= 2) setStep(s.id)
+                    else toast('info', `Tahap ${s.label} akan dibangun di fase berikutnya.`)
                   }}
                   className={cx(
                     'flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[12px] font-semibold transition-colors',
-                    s.id === 1
+                    s.id === step
                       ? 'border-ink bg-ink text-paper'
-                      : 'border-line bg-paper text-muted hover:border-ink-2 hover:text-ink'
+                      : s.id < step
+                        ? 'border-ink/30 bg-paper text-ink hover:border-ink-2'
+                        : 'border-line bg-paper text-muted hover:border-ink-2 hover:text-ink'
                   )}
                 >
                   <span
                     className={cx(
                       'flex size-4 items-center justify-center rounded-full text-[10px] font-bold',
-                      s.id === 1 ? 'bg-paper text-ink' : 'bg-sand text-muted'
+                      s.id === step ? 'bg-paper text-ink' : s.id < step ? 'bg-sand text-ink' : 'bg-sand text-muted'
                     )}
                   >
                     {s.id}
@@ -102,7 +110,11 @@ export function VideoProductPage({ id }: { id: string }) {
               </button>
             </div>
           ) : project ? (
-            <ProductStep project={project} onUpdated={setProject} />
+            step === 1 ? (
+              <ProductStep project={project} onUpdated={setProject} onNext={() => setStep(2)} />
+            ) : (
+              <ScriptStep project={project} onUpdated={setProject} />
+            )
           ) : null}
         </div>
       </main>

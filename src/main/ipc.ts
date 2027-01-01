@@ -104,12 +104,14 @@ import {
   addVideoProductPhotos,
   createVideoProduct,
   duplicateVideoProduct,
+  generateVideoProductScript,
   getVideoProduct,
   listVideoProducts,
   promoteVideoProductPhoto,
   removeVideoProduct,
   removeVideoProductPhoto,
   renameVideoProduct,
+  saveVideoProductScript,
   setVideoProductPhotosFromAsset,
   updateVideoProduct
 } from './video-product'
@@ -708,6 +710,8 @@ export function registerIpc(): void {
   handle('videoProduct:rename', (id: string, name: string) => renameVideoProduct(id, name))
   handle('videoProduct:duplicate', (id: string) => duplicateVideoProduct(id))
   handle('videoProduct:remove', (id: string) => removeVideoProduct(id))
+  handle('videoProduct:generateScript', (id: string, options: any) => generateVideoProductScript(id, options ?? {}))
+  handle('videoProduct:saveScript', (id: string, script: any) => saveVideoProductScript(id, script))
 
   handle('canvas:status', () => canvasStatus())
   handle('canvas:focusTab', () => canvasFocusTab())

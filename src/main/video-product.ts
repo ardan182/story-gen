@@ -2,10 +2,18 @@ import { randomUUID } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { dialog, nativeImage } from 'electron'
-import type { ProductCategory, VideoProduct, VideoProductInput } from '@shared/types'
+import type {
+  ProductCategory,
+  VideoProduct,
+  VideoProductInput,
+  VideoProductScript,
+  VideoProductScriptOptions
+} from '@shared/types'
+import { NARRATION_FORMATS, PRODUCT_CATEGORIES, VIDEO_VISUAL_STYLES } from '@shared/styles'
 import { getDb } from './db'
 import { productAssetFilePaths } from './product-assets'
 import { videoProductsRoot } from './paths'
+import { generateJson } from './services/llm'
 
 interface Row {
   id: string
@@ -292,6 +300,258 @@ export function removeVideoProduct(id: string): void {
   rowOf(id)
   rmSync(projectDir(id), { recursive: true, force: true })
   getDb().prepare('DELETE FROM video_products WHERE id = ?').run(id)
+}
+
+const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+
+function parseScript(raw: string | null): VideoProductScript | null {
+  if (!raw) return null
+  try {
+    const obj = JSON.parse(raw) as Partial<VideoProductScript>
+    if (!obj || typeof obj !== 'object') return null
+    return {
+      hook: typeof obj.hook === 'string' ? obj.hook : '',
+      problem: typeof obj.problem === 'string' ? obj.problem : '',
+      solution: typeof obj.solution === 'string' ? obj.solution : '',
+      proof: typeof obj.proof === 'string' ? obj.proof : '',
+      cta: typeof obj.cta === 'string' ? obj.cta : '',
+      estimated_sec: typeof obj.estimated_sec === 'number' ? obj.estimated_sec : undefined,
+      tone: typeof obj.tone === 'string' ? obj.tone : undefined,
+      generated_at: typeof obj.generated_at === 'number' ? obj.generated_at : undefined
+    }
+  } catch {
+    return null
+  }
+}
+
+function parseBenefits(raw: string | null): string[] {
+  if (!raw) return []
+  try {
+    const list = JSON.parse(raw) as unknown
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function scriptTotalText(s: Pick<VideoProductScript, 'hook' | 'problem' | 'solution' | 'proof' | 'cta'>): string {
+  return [s.hook, s.problem, s.solution, s.proof, s.cta].join(' ').trim()
+}
+
+function estimateScriptSec(text: string): number {
+  const words = text.split(/\s+/).filter(Boolean).length
+  return Math.max(1, Math.round(words / 2.4))
+}
+
+function formatScriptForPrompt(s: VideoProductScript): string {
+  return [
+    `HOOK: ${s.hook}`,
+    `MASALAH: ${s.problem}`,
+    `SOLUSI: ${s.solution}`,
+    `BUKTI: ${s.proof}`,
+    `CTA: ${s.cta}`
+  ].join('\n')
+}
+
+function narrationGuidance(id: string): string {
+  switch (id) {
+    case 'vo':
+      return 'Voice-over tanpa pembicara di layar. Naskah dibaca narator; jangan menulis dialog atau aksi kamera sebagai narasi.'
+    case 'presenter':
+      return 'Presenter berbicara langsung ke kamera dengan bahasa natural, pertama orang ("aku"), seperti merekomendasikan produk ke penonton.'
+    case 'dialog':
+      return 'Tulis dialog antara dua orang (A dan B). Beri label "A:" dan "B:" di dalam blok naskah. Percakapan harus terdengar natural dan bergantian membahas produk.'
+    case 'asmr':
+      return 'Nada suara lembut, pelan, dan sensori. Kalimat pendek, banyak ruang jeda, minim klaim berlebihan, fokus pengalaman memakai produk.'
+    case 'tutorial':
+      return 'Gaya tutorial langkah demi langkah yang praktis. Jelaskan cara memakai atau mencoba produk dengan urutan yang jelas dan mudah diikuti.'
+    case 'review':
+      return 'Testimoni personal yang jujur dan masuk akal. Ceritakan pengalaman memakai produk, sebutkan plus-minus secara wajar, hindari klaim berlebihan.'
+    default:
+      return 'Gunakan bahasa lisan yang natural dan mudah diucapkan.'
+  }
+}
+
+const SCRIPT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    hook: { type: 'string', description: 'Pembuka singkat 1–2 kalimat yang menarik perhatian dalam 2–4 detik pertama.' },
+    problem: { type: 'string', description: 'Masalah atau kebutuhan penonton yang relevan dengan produk, 1–2 kalimat.' },
+    solution: { type: 'string', description: 'Cara produk menyelesaikan masalah, fokus pada keunggulan yang diberikan di brief.' },
+    proof: { type: 'string', description: 'Bukti, detail produk, atau alasan percaya; hanya gunakan fakta dari brief.' },
+    cta: { type: 'string', description: 'Ajakan bertindak singkat sesuai CTA yang diminta.' }
+  },
+  required: ['hook', 'problem', 'solution', 'proof', 'cta']
+}
+
+const HOOK_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    hook: { type: 'string', description: 'Hook baru yang singkat dan menarik, 1–2 kalimat.' }
+  },
+  required: ['hook']
+}
+
+function buildScriptBrief(row: Row): string {
+  const cat = PRODUCT_CATEGORIES.find((c) => c.id === row.category)?.name ?? row.category
+  const fmt = NARRATION_FORMATS.find((f) => f.id === row.narration_format)
+  const style = VIDEO_VISUAL_STYLES.find((s) => s.id === row.visual_style)
+  const benefits = parseBenefits(row.benefits_json)
+  const aspect = row.format === '9:16' ? 'vertical 9:16' : row.format === '1:1' ? 'square 1:1' : 'landscape 16:9'
+  const targetWords = Math.max(25, Math.round(row.duration_sec * 2.4))
+  return [
+    'BRIEF PRODUK:',
+    `Nama produk: ${row.name}`,
+    `Kategori: ${cat}`,
+    row.price ? `Harga: ${row.price}` : 'Harga: tidak diberikan',
+    benefits.length ? `Keunggulan:\n- ${benefits.join('\n- ')}` : 'Keunggulan: tidak diberikan',
+    row.problem ? `Masalah yang diselesaikan: ${row.problem}` : 'Masalah yang diselesaikan: tidak diberikan',
+    row.target_audience ? `Target pembeli: ${row.target_audience}` : 'Target pembeli: tidak diberikan',
+    `CTA: ${row.cta}`,
+    `Pengaturan video: ${aspect}, durasi target ${row.duration_sec} detik, bahasa ${row.language}`,
+    `Format narasi: ${fmt?.name ?? row.narration_format} — ${fmt?.description ?? ''}`,
+    `Pedoman format narasi: ${narrationGuidance(row.narration_format)}`,
+    `Gaya visual: ${style?.name ?? row.visual_style} — ${style?.description ?? ''}`,
+    `Target panjang naskah: sekitar ${targetWords} kata lisan total (boleh lebih kurang 15%), agar pas untuk ${row.duration_sec} detik.`
+  ].join('\n')
+}
+
+const SCRIPT_SYSTEM = [
+  'You are a senior affiliate short-video scriptwriter for TikTok and Shopee Affiliate in Indonesia.',
+  'Write natural spoken-language scripts that fit the exact product brief and selected narration format.',
+  'Return JSON only with exactly five fields: hook, problem, solution, proof, cta.',
+  'Use only facts in the product brief. Never invent ingredients, certifications, prices, discounts, test results, or guarantees.',
+  'Never claim the product cures, treats, or prevents disease. Avoid absolute guarantees such as "100%", "dijamin", "pasti sembuh", or "tanpa efek samping".',
+  'Keep sentences short and easy to read aloud for text-to-speech.',
+  'Every field must be non-empty. Write in the requested language.'
+].join(' ')
+
+function actionInstruction(options: VideoProductScriptOptions): string {
+  switch (options.action) {
+    case 'soft':
+      return 'Lebih soft selling: turunkan tekanan jual, gunakan bahasa mengajak dan berbagi pengalaman yang lebih halus.'
+    case 'hard':
+      return 'Lebih hard selling: lebih langsung, tegas, dan persuasif, tetapi semua klaim tetap jujur dan berdasar brief.'
+    case 'short':
+      return 'Lebih singkat: padatkan naskah ke sekitar 65–75% panjang sebelumnya, buang kalimat berulang, tetap lengkap lima blok.'
+    case 'urgency':
+      return 'Tambah urgency yang wajar (misalnya promo atau stok terbatas) tanpa mengarang fakta atau menakut-nakuti penonton.'
+    case 'no-medical':
+      return 'Hindari semua klaim medis atau kesehatan: jangan sebut penyakit, pengobatan, penyembuhan, atau efek samping. Gunakan bahasa kosmetik/pengalaman pemakaian yang aman.'
+    case 'tone':
+      return `Ubah gaya bahasa menjadi: ${options.tone || 'Santai'}. Pertahankan inti informasi produk dan struktur lima blok.`
+    default:
+      return ''
+  }
+}
+
+export async function generateVideoProductScript(
+  projectId: string,
+  options: VideoProductScriptOptions = {}
+): Promise<VideoProduct> {
+  const row = rowOf(projectId)
+  const photos = parsePhotos(row.product_photos_json)
+  if (!row.name.trim() || row.name.trim() === 'Video produk baru') {
+    throw new Error('Isi nama produk dulu di Step Produk.')
+  }
+  if (photos.length === 0) throw new Error('Unggah minimal satu foto produk dulu di Step Produk.')
+  const existing = parseScript(row.script_json)
+  const action = options.action ?? 'full'
+  const brief = buildScriptBrief(row)
+
+  if (action === 'hook') {
+    if (!existing) throw new Error('Buat naskah utama dulu sebelum membuat ulang hook.')
+    const prompt = [
+      brief,
+      `NASKAH SAAT INI:\n${formatScriptForPrompt(existing)}`,
+      'Tulis ulang HANYA bagian hook agar lebih segar dan menarik. Jangan mengubah blok lain. Kembalikan JSON berisi field hook saja.'
+    ].join('\n\n')
+    const res = await generateJson<{ hook?: string }>({
+      system: SCRIPT_SYSTEM,
+      prompt,
+      schema: HOOK_SCHEMA,
+      name: 'video_product_hook'
+    })
+    const hook = str(res.hook)
+    if (!hook) throw new Error('Model tidak menghasilkan hook baru. Coba lagi.')
+    const next: VideoProductScript = {
+      ...existing,
+      hook,
+      estimated_sec: estimateScriptSec(scriptTotalText({ ...existing, hook })),
+      generated_at: Date.now()
+    }
+    const clean: VideoProductScript = {
+      hook: next.hook,
+      problem: next.problem,
+      solution: next.solution,
+      proof: next.proof,
+      cta: next.cta,
+      estimated_sec: next.estimated_sec,
+      tone: existing.tone,
+      generated_at: next.generated_at
+    }
+    getDb()
+      .prepare('UPDATE video_products SET script_json = ?, status = ?, updated_at = ? WHERE id = ?')
+      .run(JSON.stringify(clean), 'script-ready', Date.now(), projectId)
+    return getVideoProduct(projectId)
+  }
+
+  const instruction = actionInstruction({ ...options, action })
+  const useExisting = action !== 'full' && action !== 'regenerate' && existing !== null
+  const prompt = [
+    brief,
+    useExisting ? `NASKAH SAAT INI YANG PERLU DISEMPURNAKAN:\n${formatScriptForPrompt(existing)}` : '',
+    instruction ? `INSTRUKSI PERUBAHAN: ${instruction}` : '',
+    action === 'no-medical'
+      ? 'Gunakan bahasa yang aman: fokus pada tampilan, kenyamanan, dan pengalaman pemakaian; jangan menyebut penyakit atau pengobatan.'
+      : 'Tetap jujur, hanya gunakan fakta dari brief, dan tulis kelima blok secara lengkap.'
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+
+  const res = await generateJson<Partial<VideoProductScript>>({
+    system: SCRIPT_SYSTEM,
+    prompt,
+    schema: SCRIPT_SCHEMA,
+    name: 'video_product_script'
+  })
+  const prev = useExisting ? existing : null
+  const next: VideoProductScript = {
+    hook: str(res.hook) || prev?.hook || '',
+    problem: str(res.problem) || prev?.problem || '',
+    solution: str(res.solution) || prev?.solution || '',
+    proof: str(res.proof) || prev?.proof || '',
+    cta: str(res.cta) || prev?.cta || '',
+    tone: options.tone ?? prev?.tone,
+    generated_at: Date.now()
+  }
+  if (!scriptTotalText(next)) throw new Error('Model tidak menghasilkan naskah. Coba lagi atau pilih model lain di Pengaturan.')
+  next.estimated_sec = estimateScriptSec(scriptTotalText(next))
+  getDb()
+    .prepare('UPDATE video_products SET script_json = ?, status = ?, updated_at = ? WHERE id = ?')
+    .run(JSON.stringify(next), 'script-ready', Date.now(), projectId)
+  return getVideoProduct(projectId)
+}
+
+export function saveVideoProductScript(projectId: string, script: VideoProductScript): VideoProduct {
+  rowOf(projectId)
+  const clean: VideoProductScript = {
+    hook: str(script.hook),
+    problem: str(script.problem),
+    solution: str(script.solution),
+    proof: str(script.proof),
+    cta: str(script.cta),
+    tone: str(script.tone) || undefined,
+    generated_at: Date.now()
+  }
+  if (!scriptTotalText(clean)) throw new Error('Naskah masih kosong. Isi minimal satu blok naskah dulu.')
+  clean.estimated_sec = estimateScriptSec(scriptTotalText(clean))
+  getDb()
+    .prepare('UPDATE video_products SET script_json = ?, status = ?, updated_at = ? WHERE id = ?')
+    .run(JSON.stringify(clean), 'script-ready', Date.now(), projectId)
+  return getVideoProduct(projectId)
 }
 
 export async function downloadVideoProductOutput(id: string): Promise<void> {

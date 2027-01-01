@@ -95,7 +95,9 @@ const api: StudioApi = {
     setPhotosFromAsset: call('videoProduct:setPhotosFromAsset'),
     rename: call('videoProduct:rename'),
     duplicate: call('videoProduct:duplicate'),
-    remove: call('videoProduct:remove')
+    remove: call('videoProduct:remove'),
+    generateScript: call('videoProduct:generateScript'),
+    saveScript: call('videoProduct:saveScript')
   },
   folders: {
     list: call('folders:list'),

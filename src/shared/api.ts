@@ -10,6 +10,8 @@ import type {
   BackgroundAsset,
   VideoProduct,
   VideoProductInput,
+  VideoProductScript,
+  VideoProductScriptOptions,
   CharacterPatchEvent,
   ClipPatchEvent,
   ProjectPatchEvent,
@@ -125,6 +127,8 @@ export interface StudioApi {
     rename(id: string, name: string): Promise<VideoProduct>
     duplicate(id: string): Promise<VideoProduct>
     remove(id: string): Promise<void>
+    generateScript(id: string, options?: VideoProductScriptOptions): Promise<VideoProduct>
+    saveScript(id: string, script: VideoProductScript): Promise<VideoProduct>
   }
   folders: {
     list(): Promise<Folder[]>
