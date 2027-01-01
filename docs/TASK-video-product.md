@@ -1,0 +1,384 @@
+# TASK: Video Product + Product Sheet Maker + Asset Presenter + Asset Background
+
+**Status:** Siap implementasi — Opsi B lengkap (1 Jan 2027)  
+**Estimasi:** 81 SP (~80–160 jam kerja)  
+**Keputusan pending:** 6 item (lihat bagian akhir)
+
+---
+
+## Fase 1: Fondasi & Database (prerequisite untuk semua)
+
+**Estimasi:** 5 SP
+
+### Task 1.1: Database schema & migrasi 25→26
+- [ ] Tambah tabel `product_assets` (id, name, category, description, style_id, sheet_path, photos_json, created_at, updated_at, favorite)
+- [ ] Tambah tabel `presenter_assets` (id, name, description, voice_note, sheet_path, portrait_path, photos_json, created_at, updated_at, favorite)
+- [ ] Tambah tabel `background_assets` (id, name, category, is_template, file_path, created_at, updated_at, favorite)
+- [ ] Tambah tabel `video_products` (id, name, product_photos_json, category, price, benefits_json, problem, target_audience, cta, format, duration_sec, language, narrator_voice, narration_format, visual_style, presenter_id, background_id, script_json, scenes_json, status, output_path, created_at, updated_at)
+- [ ] Migrasi aditif user_version 25→26
+- [ ] Test migrasi di DB lokal
+
+### Task 1.2: File structure & protokol
+- [ ] Buat folder global `presenter-assets/`, `product-assets/`, `background-assets/`, `video-products/`
+- [ ] Tambah protokol `studio://presenterlib/`, `studio://prodlib/`, `studio://bglib/` di main process
+- [ ] Tambah 10 template background di `assets/backgrounds/` (placeholder dulu, nanti diganti gambar real)
+- [ ] Test akses file via protokol
+
+### Task 1.3: Constants & types
+- [ ] Tambah `PRODUCT_CATEGORIES` (11 kategori)
+- [ ] Tambah `PRODUCT_SHOWCASE_STYLES` (12 gaya showcase)
+- [ ] Tambah `NARRATION_FORMATS` (6 format: vo, presenter, dialog, asmr, tutorial, review)
+- [ ] Tambah `VIDEO_VISUAL_STYLES` (10 gaya: selfie-mirror, unboxing, ugc, product-hero, lifestyle, hands-demo, close-up, pov, flat-lay, split-screen)
+- [ ] Tambah `BACKGROUND_CATEGORIES` (5: Indoor, Outdoor, Studio, Abstract, Custom)
+- [ ] Tambah `VOICE_CHARACTERISTICS` (6: Casual, Profesional, Energik, Tenang, Hangat, Authoritative)
+- [ ] TypeScript types untuk semua tabel baru
+
+---
+
+## Fase 2: Product Sheet Maker (analog Character Sheet)
+
+**Estimasi:** 13 SP
+
+### Task 2.1: Backend Product Assets
+- [ ] `src/main/product-assets.ts` — CRUD operations
+- [ ] `generateProductSheet(photos, name, category, description, styleId)` — Canvas integration
+- [ ] `saveProductAsset(data)` — simpan ke DB + file
+- [ ] `listProductAssets()`, `getProductAsset(id)`, `deleteProductAsset(id)`
+- [ ] `toggleProductFavorite(id)`, `duplicateProductAsset(id)`
+- [ ] IPC handlers `productAssets:*`
+- [ ] Preload API `window.api.productAssets.*`
+- [ ] Progress event `event:productAssets`
+
+### Task 2.2: UI Buat Sheet Produk
+- [ ] `src/renderer/src/pages/ProductSheetMaker.tsx` — parent dengan 2 tab
+- [ ] Tab "Buat Sheet Produk" — form upload 1–8 foto + nama + kategori + deskripsi + template picker
+- [ ] Reuse `PhotoUpload` component (atau fork untuk max 8 foto)
+- [ ] Reuse `StylePicker` dengan `PRODUCT_SHOWCASE_STYLES` dan `columns={6}`
+- [ ] Tombol Generate + progress + preview hasil
+- [ ] Status basi bila input berubah setelah generate
+- [ ] Tombol Simpan ke Asset Produk (disabled bila belum generate atau nama kosong)
+
+### Task 2.3: UI Asset Produk
+- [ ] Tab "Asset Produk" — grid card
+- [ ] Card: cover sheet, nama, badge kategori, badge template, waktu
+- [ ] Search nama + filter kategori (dropdown)
+- [ ] Menu titik tiga: Lihat detail, Favorit, Download, Ganti nama, Hapus
+- [ ] Detail modal: preview sheet, foto sumber, metadata, Generate ulang, Duplikat, Hapus
+- [ ] Favorit pin atas
+
+### Task 2.4: Canvas integration untuk Product Sheet
+- [ ] Update Canvas prompt untuk showcase produk (bukan karakter)
+- [ ] Tentukan output: 9 panel produk atau composite showcase
+- [ ] Test generate dengan berbagai template
+- [ ] Guard: produk tidak berubah bentuk/warna/logo
+
+### Task 2.5: Test Product Sheet Maker
+- [ ] Test upload 1–8 foto produk
+- [ ] Test generate dengan 3 template berbeda
+- [ ] Test simpan ke Asset Produk
+- [ ] Test search + filter kategori
+- [ ] Test favorit, download, duplikat, hapus
+- [ ] Test regenerate dari detail modal
+
+---
+
+## Fase 3: Asset Presenter (orang untuk video)
+
+**Estimasi:** 8 SP
+
+### Task 3.1: Backend Presenter Assets
+- [ ] `src/main/presenter-assets.ts` — CRUD operations
+- [ ] `generatePresenterSheet(photos, name, description, voiceNote)` — Canvas integration
+- [ ] `savePresenterAsset(data)` — simpan ke DB + file
+- [ ] `listPresenterAssets()`, `getPresenterAsset(id)`, `deletePresenterAsset(id)`
+- [ ] `togglePresenterFavorite(id)`
+- [ ] IPC handlers `presenterAssets:*`
+- [ ] Preload API `window.api.presenterAssets.*`
+- [ ] Progress event `event:presenterAssets`
+
+### Task 3.2: UI Asset Presenter
+- [ ] Lokasi: tab ketiga di Character Sheet Maker
+- [ ] Form upload 1–5 foto + nama + deskripsi + karakteristik suara
+- [ ] Generate sheet presenter (Canvas)
+- [ ] Grid library: card foto presenter, nama, badge suara, waktu
+- [ ] Search + filter (TBD)
+- [ ] Detail modal: preview, Generate ulang, Duplikat, Favorit, Hapus
+
+### Task 3.3: Canvas integration untuk Presenter
+- [ ] Update Canvas prompt untuk foto orang realistic (bukan karakter stylized)
+- [ ] Output: 9 panel berbagai angle atau portrait set
+- [ ] Test generate dengan foto orang berbeda
+
+### Task 3.4: Test Asset Presenter
+- [ ] Test upload foto presenter
+- [ ] Test generate sheet presenter
+- [ ] Test simpan + list + detail
+- [ ] Test favorit, duplikat, hapus
+
+---
+
+## Fase 4: Asset Background (latar video)
+
+**Estimasi:** 5 SP
+
+### Task 4.1: Backend Background Assets
+- [ ] `src/main/background-assets.ts` — CRUD operations
+- [ ] `uploadBackground(file, name, category)` — upload user background
+- [ ] `listBackgroundAssets()` — return user uploads + built-in templates
+- [ ] `getBackgroundAsset(id)`, `deleteBackgroundAsset(id)` (hanya user uploads)
+- [ ] `toggleBackgroundFavorite(id)`
+- [ ] `getBackgroundTemplates()` — return 10 built-in template
+- [ ] IPC handlers `backgroundAssets:*`
+- [ ] Preload API `window.api.backgroundAssets.*`
+
+### Task 4.2: Template backgrounds
+- [ ] Siapkan 10 gambar background template (1920×1080 atau 1080×1920)
+- [ ] Simpan di `assets/backgrounds/` sebagai webp
+- [ ] Nama file: `kamar-aesthetic.webp`, `studio-putih.webp`, dll
+- [ ] Metadata built-in (id, nama, kategori, is_template=1)
+
+### Task 4.3: UI Asset Background
+- [ ] Lokasi: modal picker langsung (tidak perlu menu sidebar)
+- [ ] Form upload background + nama + kategori
+- [ ] Grid library: thumbnail bg, nama, badge kategori/template, waktu
+- [ ] Tab "Template" dan "Background saya"
+- [ ] Search + filter kategori + toggle template/upload
+- [ ] Detail modal: preview, Favorit (semua), Download (user uploads), Hapus (user uploads)
+
+### Task 4.4: Test Asset Background
+- [ ] Test upload background
+- [ ] Test list template + user uploads
+- [ ] Test filter + search
+- [ ] Test favorit, download, hapus
+
+---
+
+## Fase 5: Video Product — Step Produk (MVP pertama)
+
+**Estimasi:** 13 SP
+
+### Task 5.1: Backend Video Product CRUD
+- [ ] `src/main/video-product.ts` — CRUD operations
+- [ ] `createVideoProduct(data)` — simpan project ke DB
+- [ ] `updateVideoProduct(id, data)` — update project
+- [ ] `listVideoProducts()`, `getVideoProduct(id)`, `deleteVideoProduct(id)`
+- [ ] `duplicateVideoProduct(id)`
+- [ ] IPC handlers `videoProduct:*`
+- [ ] Preload API `window.api.videoProduct.*`
+
+### Task 5.2: UI Dashboard Video Product
+- [ ] `src/renderer/src/pages/VideoProduct.tsx` — halaman utama
+- [ ] Header: title + tagline + tombol "+ Buat video product"
+- [ ] Grid card project: thumbnail, nama, status, format, durasi, waktu
+- [ ] Menu titik tiga: Buka, Duplikat, Ganti nama, Hapus
+- [ ] Route `/video-product` di router
+- [ ] Sidebar item "Video Product" aktif
+
+### Task 5.3: UI Step Produk — layout 3 kolom
+- [ ] `src/renderer/src/pages/video-product/ProductStep.tsx`
+- [ ] Kolom kiri: upload 1–8 foto produk + tombol "Ambil dari Asset Produk"
+- [ ] Kolom tengah: form info produk (nama, kategori, harga, keunggulan, masalah, target, CTA) + setting video (format, durasi, bahasa, suara)
+- [ ] Kolom kanan: Gaya Video (format narasi, gaya visual, presenter, background)
+- [ ] Tombol "Simpan produk" + "Lanjut ke naskah"
+
+### Task 5.4: Picker "Ambil dari Asset Produk"
+- [ ] Modal picker Asset Produk
+- [ ] Grid card produk (sheet, nama, kategori)
+- [ ] Search + filter kategori
+- [ ] Pilih produk → copy foto produk ke project
+- [ ] Konfirmasi bila sudah ada foto
+
+### Task 5.5: Picker "Pilih Presenter"
+- [ ] Modal picker Asset Presenter
+- [ ] Grid card presenter (foto, nama, suara)
+- [ ] Search
+- [ ] Pilih presenter → assign ke project
+- [ ] Tombol "+ Upload presenter baru" → inline upload + simpan opsional
+
+### Task 5.6: Picker "Pilih Background"
+- [ ] Modal picker Asset Background
+- [ ] Tab "Template" (10 built-in) dan "Background saya"
+- [ ] Grid card background
+- [ ] Pilih background → assign ke project
+- [ ] Tombol "+ Upload background baru" → inline upload + simpan opsional
+
+### Task 5.7: Test Step Produk
+- [ ] Test upload foto produk manual
+- [ ] Test ambil dari Asset Produk
+- [ ] Test isi form info produk
+- [ ] Test pilih format narasi + gaya visual
+- [ ] Test pilih presenter (bila format = Presenter)
+- [ ] Test pilih background
+- [ ] Test simpan + navigasi ke step berikutnya
+
+---
+
+## Fase 6: Video Product — Step Naskah
+
+**Estimasi:** 8 SP
+
+### Task 6.1: Backend generate script
+- [ ] `generateVideoProductScript(projectId)` — LLM generate script affiliate
+- [ ] Prompt template: hook, masalah, solusi, bukti, CTA
+- [ ] Input: info produk + format narasi + gaya visual + durasi
+- [ ] Output: script_json (5 blok editable)
+- [ ] Guard klaim berbahaya (hint, bukan validasi otomatis)
+
+### Task 6.2: UI Step Naskah — layout 3 kolom
+- [ ] `src/renderer/src/pages/video-product/ScriptStep.tsx`
+- [ ] Kolom kiri: brief read-only (produk, target, gaya, durasi, CTA)
+- [ ] Kolom tengah: struktur naskah (5 blok editable: hook, masalah, solusi, bukti, CTA)
+- [ ] Kolom kanan: opsi naskah (Buat ulang hook, Ubah gaya, Lebih soft/hard selling, Lebih singkat, Tambah urgency, Hindari klaim medis)
+- [ ] Tombol "Buat naskah" + "Buat ulang naskah" + "Lanjut ke storyboard"
+
+### Task 6.3: Test Step Naskah
+- [ ] Test generate naskah dari data produk
+- [ ] Test edit blok naskah
+- [ ] Test buat ulang hook
+- [ ] Test ubah gaya bahasa
+- [ ] Test simpan + navigasi
+
+---
+
+## Fase 7: Video Product — Step Storyboard
+
+**Estimasi:** 8 SP
+
+### Task 7.1: Backend generate storyboard
+- [ ] `generateVideoProductStoryboard(projectId)` — LLM generate scene plan
+- [ ] Input: script + gaya visual + durasi
+- [ ] Output: scenes_json (3–10 scene tergantung durasi)
+- [ ] Default scene count: 15s→3–4, 30s→5–6, 45s→6–8, 60s→8–10
+- [ ] Jenis scene: product-hero, close-up, cara-pakai, before-after, masalah, benefit, lifestyle, cta
+- [ ] Referensi produk terkunci (foto produk asli jadi referensi wajib)
+
+### Task 7.2: UI Step Storyboard
+- [ ] `src/renderer/src/pages/video-product/StoryboardStep.tsx`
+- [ ] Reuse layout Storyboard yang sekarang (roster + inspector)
+- [ ] Card scene: nomor, durasi, tipe scene, foto produk yang dipakai, narasi, teks overlay, status
+- [ ] Inspector: preview, narasi, overlay, foto produk
+- [ ] Tombol generate gambar per scene (optional, atau pakai foto produk asli)
+- [ ] Tombol "Lanjut ke editor"
+
+### Task 7.3: Test Step Storyboard
+- [ ] Test generate storyboard dari script
+- [ ] Test edit scene
+- [ ] Test ubah foto produk per scene
+- [ ] Test simpan + navigasi
+
+---
+
+## Fase 8: Video Product — Step Editor & Render
+
+**Estimasi:** 13 SP
+
+### Task 8.1: UI Step Editor
+- [ ] `src/renderer/src/pages/video-product/EditorStep.tsx`
+- [ ] Reuse Motion editor layout
+- [ ] Panel Audio: narator, musik, volume, fade
+- [ ] Panel Caption: gaya, ukuran, warna, posisi, highlight kata, auto dari narasi
+- [ ] Panel Overlay: headline, harga, badge diskon, teks promo, logo
+- [ ] Panel Product CTA: CTA akhir, posisi, durasi tampil, gaya badge
+- [ ] Tombol "Lanjut ke render"
+
+### Task 8.2: UI Step Render
+- [ ] `src/renderer/src/pages/video-product/RenderStep.tsx`
+- [ ] Panel render: format, resolusi (720p/1080p), durasi, scene, audio, caption
+- [ ] Opsi: 24/30 fps, folder output, nama file (default: nama-produk-angle-01.mp4)
+- [ ] Tombol "Render MP4"
+- [ ] Progress render: menyiapkan scene, menyusun audio, membakar caption, menggabungkan MP4
+- [ ] Setelah selesai: tombol Putar video, Buka folder, Render ulang, Buat versi lain
+
+### Task 8.3: Backend render engine
+- [ ] `renderVideoProduct(projectId, options)` — render MP4
+- [ ] Reuse Motion render engine (validasi dulu apakah bisa handle overlay CTA + caption auto + audio mixing)
+- [ ] Progress event
+- [ ] Output: video-products/<id>/output.mp4
+
+### Task 8.4: Test Step Editor & Render
+- [ ] Test atur audio, caption, overlay, CTA
+- [ ] Test render MP4
+- [ ] Test progress render
+- [ ] Test putar video hasil
+- [ ] Test buat versi lain (duplikasi)
+
+---
+
+## Fase 9: Polish & Integration
+
+**Estimasi:** 8 SP
+
+### Task 9.1: Sidebar & routing
+- [ ] Tambah menu "Product Sheet Maker" di sidebar (group TOOLS)
+- [ ] Tambah menu "Video Product" di sidebar (group TOOLS)
+- [ ] Update `DashboardLayout` untuk section="product-sheet" dan section="video-product"
+- [ ] Route `/product-sheet-maker`, `/video-product`, `/video-product/:id`
+
+### Task 9.2: Preset kombinasi (optional)
+- [ ] Halaman awal Video Product: grid preset template kombinasi (10 preset)
+- [ ] Preset: Review Jujur, Unboxing, Product Hero, Tutorial, ASMR, Problem→Solution, POV, Lifestyle, Hard Selling, Dialog
+- [ ] Tombol "Kustom sendiri" → form 3 kolom penuh
+
+### Task 9.3: Guard & validation
+- [ ] Validasi foto produk wajib sebelum lanjut ke naskah
+- [ ] Validasi nama produk wajib
+- [ ] Guard klaim berbahaya di naskah (hint UI)
+- [ ] Validasi presenter wajib bila format = Presenter/Dialog
+- [ ] Validasi background wajib
+
+### Task 9.4: Documentation
+- [ ] Update PRD dengan keputusan final (lokasi Asset Presenter, Asset Background, preset, scope fase pertama)
+- [ ] Screenshot UI untuk dokumentasi
+- [ ] Video demo alur end-to-end
+
+### Task 9.5: Test end-to-end
+- [ ] Test alur lengkap: upload foto produk → generate sheet → simpan Asset Produk → buat Video Product → ambil dari Asset Produk → generate naskah → generate storyboard → editor → render MP4
+- [ ] Test dengan berbagai kombinasi (VO+Product Hero, Presenter+UGC, Dialog+Split Screen)
+- [ ] Test dengan 15s, 30s, 45s, 60s
+- [ ] Test dengan format 9:16, 1:1, 16:9
+
+---
+
+## KEPUTUSAN FINAL (1 Jan 2027)
+
+✅ Semua keputusan sudah diambil:
+
+1. **Asset Presenter:** tab ketiga di Character Sheet Maker
+2. **Asset Background:** modal picker langsung
+3. **Preset kombinasi:** preset di halaman awal Video Product
+4. **Scope fase pertama:** **langsung lengkap dengan Presenter** (Opsi B)
+5. **Template showcase produk:** 12 gaya
+6. **Output Canvas untuk produk:** flexible
+
+**Catatan implementasi:**
+- Fase 1–9 semua aktif (tidak ada fase yang diskip)
+- Fase 3 (Asset Presenter) dikerjakan penuh dengan Canvas integration
+- Sambil berjalan akan direview untuk perbaikan
+
+---
+
+## ESTIMASI EFFORT
+
+| Fase | Task Count | Estimasi (story points) |
+|------|-----------|-------------------------|
+| Fase 1: Fondasi & Database | 3 | 5 SP |
+| Fase 2: Product Sheet Maker | 5 | 13 SP |
+| Fase 3: Asset Presenter | 4 | 8 SP |
+| Fase 4: Asset Background | 4 | 5 SP |
+| Fase 5: Video Product Step Produk | 7 | 13 SP |
+| Fase 6: Step Naskah | 3 | 8 SP |
+| Fase 7: Step Storyboard | 3 | 8 SP |
+| Fase 8: Step Editor & Render | 4 | 13 SP |
+| Fase 9: Polish & Integration | 5 | 8 SP |
+| **TOTAL** | **38 tasks** | **81 SP** |
+
+**Catatan:** 1 SP ≈ 1–2 jam kerja ideal (tanpa blocker). Total estimasi kasar: 80–160 jam kerja.
+
+**Dependencies:**
+- Fase 1–4 bisa paralel (fondasi + 3 asset makers)
+- Fase 5–8 sequential (Video Product step by step)
+- Fase 9 paralel dengan testing
+
+**Jalur kritis:** Fase 1 → Fase 2/3/4 → Fase 5 → Fase 6 → Fase 7 → Fase 8 → Fase 9
+
+**MVP minimum:** Fase 1 + Fase 2 + Fase 5 (Product Sheet + Video Product Step Produk saja, tanpa Presenter/Background) = ~30 SP (~30–60 jam).

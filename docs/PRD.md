@@ -504,6 +504,235 @@ dalam proyek tetap fullscreen tanpa sidebar; Pengaturan tetap memakai sidebar in
 - **Perbaikan:** root `min-w-0 grid-cols-1 overflow-hidden`; baris Pemeran `min-w-0 overflow-hidden`, strip karakter `flex-1 min-w-0 overflow-x-auto`, spacer dihapus, tombol aksi kanan `shrink-0`; layout utama `min-w-0`, inspector `clamp(360px,36vw,540px)`; grid kartu tetap 8 kolom (9:16) / 4 kolom (16:9) di `xl`, turun responsif (`4/5/6` dan `2/3`) di bawah `xl`; panel kanan `min-w-0 overflow-hidden`, preview `max-w-full`, footer `min-w-0 overflow-hidden` + teks `truncate`.
 - **Test:** `scripts/storyboard-layout-test.cjs`.
 
+### 3.28 Menu Video Product — arsitektur & flow (rancangan 1 Jan 2027)
+
+**Scope:** menu global baru untuk membuat video affiliate (output MP4) dengan alur: Produk → Naskah → Storyboard → Editor → Render. Fitur ini membutuhkan tiga menu pendukung: **Product Sheet Maker**, **Asset Presenter**, dan **Asset Background**.
+
+#### Struktur menu sidebar
+
+```
+CERITA
+  Gudang Ide
+  Narasi
+  Dialog
+  Motion
+
+TOOLS
+  Character Sheet Maker
+    ├─ Buat Sheet (karakter fiksi)
+    ├─ Asset Karakter
+    └─ Asset Presenter (orang untuk video) ← BARU
+  
+  Product Sheet Maker ← BARU
+    ├─ Buat Sheet Produk
+    └─ Asset Produk
+  
+  Video Product ← BARU
+  Autoclip
+  Sound to Text
+```
+
+**Catatan:** Asset Presenter bisa jadi tab ketiga di Character Sheet Maker atau submenu terpisah — menunggu keputusan.
+
+#### Product Sheet Maker (analog Character Sheet)
+
+**Tab 1: Buat Sheet Produk**
+- Upload 1–8 foto produk (JPG/PNG/WebP, maks 6 MB/foto)
+- Foto pertama = foto utama (bisa digeser)
+- Nama produk (wajib saat simpan)
+- Kategori produk (dropdown: Skincare, Makeup, Fashion & Accessories, Food & Beverage, Electronics & Gadgets, Home & Living, Health & Fitness, Books & Stationery, Toys & Hobbies, Services, Other)
+- Deskripsi singkat (textarea opsional, maks 500 karakter)
+- Pilih template visual dari `PRODUCT_SHOWCASE_STYLES` (12 gaya showcase, grid 6 kolom seperti Character Sheet)
+
+**Generate:**
+- Canvas membuat sheet produk composite atau multi-angle (output bisa 9 panel produk atau cleaned individual photos tergantung template)
+- Pattern sama: `withQueueSlot('canvas')`, progress event `event:productAssets`
+- Input dipertahankan saat gagal; hasil ditandai basi bila input berubah
+
+**Simpan:**
+- Tabel baru `product_assets`: `(id, name, category, description, style_id, sheet_path, photos_json, created_at, updated_at, favorite)`
+- Folder global `product-assets/<id>/` (sheet.png, photos compressed 1600px)
+- Protokol `studio://prodlib/<id>/...`
+- API `productAssets:*` + preload
+
+**Tab 2: Asset Produk**
+- Grid card (cover sheet, nama produk, badge kategori, badge template, waktu)
+- Search nama + filter kategori (dropdown)
+- Detail modal: preview sheet, foto sumber, metadata, Generate ulang, Duplikat, Favorit, Download, Hapus
+- Menu titik tiga per card: Lihat detail, Favorit, Download, Ganti nama, Hapus
+
+**Template Visual Produk (`PRODUCT_SHOWCASE_STYLES`):**
+1. Clean White Studio — white seamless, soft shadow, professional
+2. Lifestyle Natural — natural setting (meja kayu, greenery)
+3. Flat Lay Aesthetic — bird's eye view, organized
+4. Minimalist Modern — clean, negative space
+5. Premium Luxury — dark bg, dramatic lighting
+6. E-commerce Standard — pure white, center product
+7. Outdoor Bright — natural light, outdoor, fresh
+8. Warm Cozy — warm tone, cozy setting
+9. Tech Futuristic — gradient, tech vibe
+10. Pastel Soft — pastel bg, soft color
+11. Bold Vibrant — vibrant color, energetic
+12. Hands In Use — product demo, hands context
+
+#### Asset Presenter (orang untuk video)
+
+**Lokasi:** tab ketiga di Character Sheet Maker atau submenu terpisah (menunggu keputusan).
+
+**Form Buat Presenter:**
+- Upload 1–5 foto presenter (JPG/PNG/WebP, maks 6 MB)
+- Nama/label presenter (wajib)
+- Deskripsi penampilan (textarea opsional, untuk prompt)
+- Karakteristik suara opsional (dropdown: Casual, Profesional, Energik, Tenang, Hangat, Authoritative)
+- Generate sheet presenter (9 panel berbagai angle atau portrait set tergantung kebutuhan)
+
+**Simpan:**
+- Tabel baru `presenter_assets`: `(id, name, description, voice_note, sheet_path, portrait_path, photos_json, created_at, updated_at, favorite)`
+- Folder global `presenter-assets/<id>/`
+- Protokol `studio://presenterlib/<id>/...`
+- API `presenterAssets:*` + preload
+
+**Asset Presenter library:**
+- Grid card (foto presenter, nama, badge karakteristik suara, waktu)
+- Search + filter (belum diputuskan kriteria filter)
+- Detail modal: preview, Generate ulang, Duplikat, Favorit, Download, Hapus
+
+#### Asset Background (latar video)
+
+**Lokasi:** submenu di Video Product atau tab di Character Sheet Maker (menunggu keputusan).
+
+**Dua kategori:**
+1. **Background saya** — upload foto background sendiri
+2. **Template background** — built-in 10 template
+
+**Form Upload Background:**
+- Upload foto background (JPG/PNG/WebP, maks 10 MB)
+- Label/nama background (wajib)
+- Kategori (Indoor, Outdoor, Studio, Abstract, Custom)
+- Preview
+
+**Simpan:**
+- Tabel baru `background_assets`: `(id, name, category, is_template, file_path, created_at, updated_at, favorite)`
+- Folder global `background-assets/<id>/` untuk upload user; template di `assets/backgrounds/`
+- Protokol `studio://bglib/<id>/...`
+- API `backgroundAssets:*` + preload
+
+**Template background built-in (10):**
+1. Kamar Aesthetic — pastel wall, plants, string lights
+2. Meja Minimalis Putih — white surface, soft light
+3. Studio Putih Polos — white seamless, even lighting
+4. Outdoor/Taman — greenery blur, natural light
+5. Cafe/Resto — wooden table, cafe blur bg
+6. Kamar Mandi Modern — white tiles, counter sink
+7. Kitchen/Dapur — granite counter, cooking tools bg
+8. Bookshelf Background — aesthetic bookshelf
+9. Gradient Solid Color — pastel gradient (peach/blue/pink)
+10. Bedroom Cozy — bed, linen, pillows, blanket
+
+**Asset Background library:**
+- Grid card (thumbnail bg, nama, badge kategori/template, waktu)
+- Search + filter kategori + toggle "Template saja" / "Upload saya"
+- Detail modal: preview, Favorit, Download (user uploads), Hapus (user uploads)
+
+#### Video Product — flow pembuatan video affiliate
+
+**Project Video Product:** satu project = satu video MP4. Duplikasi untuk versi/angle lain.
+
+**Dashboard Video Product:**
+- Header: "Video Product" + "Buat video affiliate dari foto dan informasi produk" + tombol `+ Buat video product`
+- Grid card project: thumbnail (foto produk atau frame video), nama produk, status (Draf, Naskah siap, Storyboard siap, Siap render, Sudah dirender), format (9:16 / 1:1 / 16:9), durasi, waktu terakhir diubah
+- Menu titik tiga per card: Buka, Duplikat, Ganti nama, Hapus
+
+**Step 1: Produk** — layout 3 kolom: (1) Foto Produk: upload 1–8 foto atau ambil dari Asset Produk; (2) Info Produk: nama, kategori, harga, keunggulan 3–5 poin, masalah, target pembeli, CTA, setting video (format 9:16/1:1/16:9, durasi 15/30/45/60s, bahasa, suara); (3) Gaya Video: format narasi (VO, Presenter, Dialog, ASMR, Tutorial, Review), gaya visual (Selfie Mirror, Unboxing, UGC, Product Hero, Lifestyle, Hands Demo, Close-up, POV, Flat Lay, Split Screen), presenter (bila format = Presenter/Dialog), background.
+
+**Step 2: Naskah** — layout 3 kolom: (1) Brief read-only (produk, target, gaya, durasi, CTA); (2) Struktur Naskah editable (Hook, Masalah, Solusi/Demo, Bukti/Benefit, CTA); (3) Opsi naskah (Buat ulang hook, Ubah gaya, Lebih soft/hard selling, Lebih singkat, Tambah urgency, Hindari klaim medis). Guard klaim berbahaya (hint UI: "Pastikan klaim produk sesuai informasi yang benar. Pabrik Cerita tidak memverifikasi klaim produk secara otomatis").
+
+**Step 3: Storyboard** — reuse fondasi Storyboard yang sekarang. Default scene lebih sedikit: 15s→3–4 scene, 30s→5–6 scene, 45s→6–8 scene, 60s→8–10 scene. Jenis visual per scene: Product Hero, Close-up Detail, Cara Pakai, Before/After, Masalah Pengguna, Benefit Visual, Lifestyle, CTA/Product Closing. Referensi produk wajib terkunci: foto produk asli jadi referensi; AI hanya buat background/lifestyle pendukung.
+
+**Step 4: Editor** — reuse Motion editor, tambah panel khusus: Audio (narator, musik, volume, fade), Caption (gaya, ukuran, warna, posisi, highlight kata, auto dari narasi), Overlay (headline, harga, badge diskon, teks promo, logo), Product CTA (CTA akhir, posisi, durasi tampil, gaya badge).
+
+**Step 5: Render** — panel render: format, resolusi (720p/1080p), durasi, scene, audio, caption; opsi 24/30 fps, folder output, nama file (default: `nama-produk-angle-01.mp4`); tombol Render MP4; progress (menyiapkan scene, menyusun audio, membakar caption, menggabungkan MP4); setelah selesai: Putar video, Buka folder, Render ulang, Buat versi lain (duplikasi).
+
+**Alternatif: Preset Template Kombinasi** — halaman awal Video Product bisa menampilkan preset kombinasi siap pakai: Review Jujur (Presenter+UGC+30s), Unboxing Reaction (Presenter/VO+Unboxing+30s), Product Hero (VO+Product Hero+15s), Tutorial Demo (Tutorial+Hands Demo+45s), ASMR Product (ASMR+Close-up+30s), Problem→Solution (Presenter+Split Screen+30s), POV Pengguna (VO/ASMR+POV+15s), Lifestyle Vibe (VO+Lifestyle+30s), Hard Selling (Presenter+Selfie Mirror+15s), Dialog Testimonial (Dialog+UGC+30s). User bisa pilih preset atau `Kustom sendiri`.
+
+#### Database schema changes
+
+**Tabel baru (migrasi 25→26, additive):**
+
+```sql
+CREATE TABLE product_assets (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL,
+  description TEXT, style_id TEXT NOT NULL, sheet_path TEXT NOT NULL,
+  photos_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+  favorite INTEGER DEFAULT 0
+);
+
+CREATE TABLE presenter_assets (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT,
+  voice_note TEXT, sheet_path TEXT NOT NULL, portrait_path TEXT,
+  photos_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+  favorite INTEGER DEFAULT 0
+);
+
+CREATE TABLE background_assets (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL,
+  is_template INTEGER DEFAULT 0, file_path TEXT NOT NULL,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, favorite INTEGER DEFAULT 0
+);
+
+CREATE TABLE video_products (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL,
+  product_photos_json TEXT NOT NULL, category TEXT NOT NULL, price TEXT,
+  benefits_json TEXT, problem TEXT, target_audience TEXT, cta TEXT NOT NULL,
+  format TEXT NOT NULL, duration_sec INTEGER NOT NULL, language TEXT NOT NULL,
+  narrator_voice TEXT NOT NULL, narration_format TEXT NOT NULL, visual_style TEXT NOT NULL,
+  presenter_id TEXT, background_id TEXT, script_json TEXT, scenes_json TEXT,
+  status TEXT NOT NULL, output_path TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+  FOREIGN KEY (presenter_id) REFERENCES presenter_assets(id) ON DELETE SET NULL,
+  FOREIGN KEY (background_id) REFERENCES background_assets(id) ON DELETE SET NULL
+);
+```
+
+#### File structure changes
+
+```
+<userData>/
+├─ presenter-assets/<id>/ (sheet.png, portrait.png, photo-*.jpg)
+├─ product-assets/<id>/ (sheet.png, photo-*.jpg)
+├─ background-assets/<id>/ (background.jpg, user uploads)
+└─ video-products/<id>/ (product-photos/, scenes/, audio/, output.mp4)
+
+assets/ (repo)
+└─ backgrounds/ (10 template: kamar-aesthetic.webp, studio-putih.webp, dll)
+```
+
+#### API surface
+
+**Product Assets:** `productAssets:generate/save/list/get/delete/toggleFavorite/duplicate`  
+**Presenter Assets:** `presenterAssets:generate/save/list/get/delete/toggleFavorite`  
+**Background Assets:** `backgroundAssets:upload/list/get/delete/toggleFavorite/getTemplates`  
+**Video Product:** `videoProduct:create/update/list/get/delete/generateScript/generateStoryboard/render`
+
+#### Keputusan final (1 Jan 2027)
+
+1. **Asset Presenter:** tab ketiga di Character Sheet Maker (konsisten dengan Asset Karakter). ✅
+2. **Asset Background:** modal picker langsung (tidak perlu menu sidebar sendiri). ✅
+3. **Preset kombinasi:** preset di halaman awal Video Product, tombol "Kustom sendiri" untuk advanced user. ✅
+4. **Scope fase pertama:** langsung lengkap dengan Presenter (semua 6 format narasi + 10 gaya visual + 10 preset). ✅
+5. **Template showcase produk:** 12 gaya cukup untuk MVP. ✅
+6. **Output Canvas untuk produk:** flexible — 9 panel showcase atau composite single image tergantung template. ✅
+
+**Catatan:** implementasi dimulai dengan Opsi B (langsung lengkap). Sambil berjalan akan direview untuk perbaikan.
+
+#### Dependencies & risiko
+
+- **Canvas API:** perlu update prompt untuk Product Sheet (showcase produk), Presenter Sheet (foto orang realistic), dan Background (jika generate background bukan upload).
+- **Render engine:** reuse Motion editor, validasi apakah bisa handle overlay CTA, caption auto, dan audio mixing (narator + musik).
+- **Storage:** 3 folder baru + 4 tabel baru; user_version 25→26.
+- **UI complexity:** Video Product punya 5 step, masing-masing step butuh form/layout baru.
+- **Testing scope:** alur end-to-end dari upload produk sampai render MP4 butuh testing manual intensif.
+
+
 ## 4. Backlog berurutan (status per 1 Jan 2027)
 
 ### Fase A — Sambungkan extension ke aplikasi — ✅ SELESAI
