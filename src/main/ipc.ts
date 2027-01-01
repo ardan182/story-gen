@@ -95,6 +95,7 @@ import {
   setCharacterPortrait,
   setProjectFolder,
   setSeriesFolder,
+  followSeriesSettings,
   touchProject,
   setCharacterSheet,
   updateAssetMeta
@@ -166,6 +167,7 @@ export function registerIpc(): void {
   handle('series:rename', (seriesId: string, title: string) => renameSeries(seriesId, title))
   handle('series:remove', (seriesId: string) => removeSeries(seriesId))
   handle('series:setFolder', (seriesId: string, folderId: string | null) => setSeriesFolder(seriesId, folderId))
+  handle('series:followSettings', (projectId: string) => followSeriesSettings(projectId))
   handle('series:inherit', (targetId: string, expectedUpdatedAt: number) => {
     inheritPreviousSeriesReferences(getDb(), projectsRoot(), targetId, expectedUpdatedAt)
     return getBundle(targetId)

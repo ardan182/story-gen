@@ -91,7 +91,7 @@ const SCRIPT_SCHEMA = {
     title: { type: 'string', description: 'Short catchy video title in the target language, max 60 characters.' },
     characters: {
       type: 'array',
-      description: 'The recurring cast of the whole video, main character first. Only the people the story really needs. Everyone else is an extra and must not be listed here. Empty for a video with no people.',
+      description: 'Every named person who appears in the story or narration, main character first — including someone named in only one scene. Only unnamed background extras are excluded. Empty for a video with no named people.',
       items: {
         type: 'object',
         additionalProperties: false,
@@ -161,7 +161,7 @@ export async function generateScript(projectId: string, seriesOutline?: string):
     seriesContext(project),
     'Keep facts accurate for history and science topics, and always call each character by the same name.',
     'Choose character names that fit the story: match the setting, region and era, and vary them from story to story. Never fall back to stock placeholder names (Budi, Siti, Andi, Joko, Amin, Ujang, Asep) unless the synopsis already uses them. When the synopsis gives a name, keep it exactly; when it does not, invent a fresh, natural name that belongs to the story.',
-    project.seriesId ? 'Include every recurring named character the story genuinely needs in "characters" (main character first). The cast count follows the story — there is no fixed cap. Unnamed background people stay extras and must not be listed here.' : `The cast is small: at most ${MAX_CHARACTERS} people carry the story, and only they go in "characters" (main character first). Everyone else is an extra: someone the story mentions in passing, never named, never listed as a character.`,
+    project.seriesId ? 'Include every named person who appears in the story or narration in "characters" (main character first), even if they only appear in one scene or one line. The cast count follows the story — there is no fixed cap. Unnamed background people stay extras and must not be listed here.' : `The cast is small: at most ${MAX_CHARACTERS} named people carry the story. Every person you name in the narration or story must be listed in "characters" (main character first); if you need more than ${MAX_CHARACTERS}, keep extra people unnamed (descriptive roles only). Unnamed background people are extras and are never listed as characters.`,
     'Give every character an outfit that matches what they actually do in the story: sportswear with colours for a running story, office clothes for an office story. Always name garment types and colours, never bare words like casual, shirt or shorts.', 
     'The narration is voiced by an expressive text-to-speech model. Where it helps the delivery, add a few English vocal tags in angle brackets inside the narration, such as <short pause>, <long pause>, <chuckles>, <sigh>, <gasp> or <whispers>. Use them sparingly, at most one or two per scene, and never other markup.',
     `Write everything in ${lang}, except the vocal tags, which stay in English.`
@@ -181,7 +181,7 @@ export async function generateScript(projectId: string, seriesOutline?: string):
           .join('\n')}`
       : 'This project has no characters yet.',
     room > 0
-      ? project.seriesId ? 'List all recurring named characters in "characters", main character first, including any new recurring characters this story genuinely needs. No fixed cap.' : `Name at most ${MAX_CHARACTERS} recurring characters in "characters", main character first. You may add up to ${room} new one${room === 1 ? '' : 's'} on top of the existing ones.`
+      ? project.seriesId ? 'List every named person in "characters", main character first, including any new named person this story mentions even once. No fixed cap. Never mention a named person in the scenes without listing them in "characters".' : `Name at most ${MAX_CHARACTERS} named people in "characters", main character first. You may add up to ${room} new one${room === 1 ? '' : 's'} on top of the existing ones; never mention a named person who is not in this list.`
       : `All ${MAX_CHARACTERS} character slots are taken by the existing characters: do not add new ones, and write the story with them.`
   ].join('\n\n')
 
@@ -217,6 +217,16 @@ export async function generateScript(projectId: string, seriesOutline?: string):
     .filter((c) => str(c.name))
     .map((c) => ({ name: str(c.name), description: characterLook(c) }))
 
+  // Safety pass: the script model sometimes forgets a named person it mentioned in one scene (a
+  // one-scene ally/enemy). Ask a small focused pass for named people missing from the cast so they get
+  // a sheet and can be attached to their clips; only do it when the cast still has room.
+  if (project.seriesId || cast.length < MAX_CHARACTERS) {
+    const extra = await discoverMissingNamedCast(scenes, cast)
+    for (const c of extra) {
+      if (project.seriesId || cast.length < MAX_CHARACTERS) cast.push(c)
+    }
+  }
+
   commitScriptIfUnchanged(getDb(), projectId, snapshot, () => {
   replaceScript(
     projectId,
@@ -241,6 +251,51 @@ export async function generateScript(projectId: string, seriesOutline?: string):
   if (seriesOutline) getDb().prepare('UPDATE projects SET script_completed = 1 WHERE id = ?').run(projectId)
   })
   return getBundle(projectId)
+}
+
+interface ExtraCastPlan {
+  characters?: { name?: string; identity?: string; outfit?: string }[]
+}
+
+/** Finds named people mentioned in scene text who were left out of the script's characters array. */
+async function discoverMissingNamedCast(
+  scenes: { title?: unknown; story?: unknown; narration?: unknown }[],
+  cast: { name: string; description: string }[]
+): Promise<{ name: string; description: string }[]> {
+  const known = new Set(cast.map((c) => c.name.trim().toLowerCase()))
+  const text = scenes
+    .map((c, i) => `Scene ${i + 1} — ${str(c.title)}\nStory: ${str(c.story)}\nNarration: ${str(c.narration)}`)
+    .join('\n\n')
+  const schema = {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      characters: {
+        ...SCRIPT_SCHEMA.properties.characters,
+        description:
+          'Only named people mentioned in the scene text who are NOT in the existing cast. Include a person even if only one scene names them. Never repeat an existing character. Ignore places, titles, groups, and unnamed roles.'
+      }
+    },
+    required: ['characters']
+  }
+  try {
+    const plan = await generateJson<ExtraCastPlan>({
+      system:
+        'You audit the cast list of a video script. Find every person explicitly named in any scene story or narration who is missing from the cast. A person named in only one scene still counts. Ignore places, titles, groups, and unnamed roles such as "the stranger", "the king" or "the messenger". Return only missing named people; empty when everyone named is already in the cast.',
+      prompt: [
+        cast.length ? `Existing cast (never repeat these):\n${cast.map((c) => `- ${c.name}: ${c.description}`).join('\n')}` : 'Existing cast: none.',
+        `Script scenes:\n${text}`,
+        `Existing character names (lowercase): ${[...known].join(', ') || 'none'}`
+      ].join('\n\n'),
+      schema,
+      name: 'extra-cast'
+    })
+    return (plan.characters ?? [])
+      .filter((c) => str(c.name) && !known.has(str(c.name).toLowerCase()))
+      .map((c) => ({ name: str(c.name), description: characterLook(c) }))
+  } catch {
+    return []
+  }
 }
 
 // ---------- step 2 → 3: visuals for the reviewed script ----------
@@ -428,7 +483,8 @@ const PLACE_WORDS: { inScript: RegExp; inSetting: string[] }[] = [
   { inScript: /\bmobil\b|\bangkot\b|\bbus\b/gi, inSetting: ['car', 'bus', 'vehicle'] },
   { inScript: /\bpantai\b|\blaut\b/gi, inSetting: ['beach', 'sea', 'ocean'] },
   { inScript: /\bhutan\b|\bgunung\b|\bsawah\b/gi, inSetting: ['forest', 'mountain', 'field', 'rice'] },
-  { inScript: /\bwhatsapp\b|\bgrup chat\b|\bchat\b|\bpesan\b|\bwa\b/gi, inSetting: ['phone', 'screen', 'chat', 'chat bubble', 'laptop'] }
+  { inScript: /\bperpustakaan\b|\bbibliotek\b|\barsip\b/gi, inSetting: ['library', 'bookshelves', 'archive', 'manuscript'] },
+  { inScript: /\bwhatsapp\b|\bgrup chat\b|\bgroup chat\b|\bchat\b|\bdm\b|\bemail\b|\be-mail\b|\binstagram\b|\btiktok\b|\bmedia sosial\b|\bsocial media\b|\bkomentar\b/gi, inSetting: ['phone', 'screen', 'chat', 'chat bubble', 'laptop'] }
 ]
 
 /** Places the script clearly states, which the English setting must actually mention. */
@@ -444,17 +500,37 @@ function missingPlaces(scriptText: string, setting: string): string[] {
   return out
 }
 
+const PRE_MODERN_RE =
+  /\b(middle-earth|middle earth|second age|first age|third age|ancient|kuno|kerajaan|kingdom|empire|kekaisaran|dinasti|dynasty|pedang|sword|parchment|gulungan|scroll|naskah|kastil|castle|penyihir|sihir|sorcerer|magic|naga|dragon|elf|elves|dwarf|dwarves|orc|orcs|raja|ratu|king|queen|prince|princess|viking|romawi|roman|mesir|egypt|samurai|shogun|abad|zaman dahulu|era kuno|fantasi|fantasy|mitologi|mythology|tolkien|tanah tengah|perpustakaan|library)\b/i
+const MODERN_TECH_RE =
+  /\b(smartphone|smart phone|mobile phone|phone screen|laptop|computer|tablet|virtual keyboard|chat app|messaging app|app interface|digital document|document reader app|web browser|email app|social media app|notification screen)\b/gi
+const EXPLICIT_DIGITAL_RE =
+  /\b(whatsapp|telegram|instagram|tiktok|facebook|twitter|email|e-mail|dm|smartphone|ponsel|hp|handphone|laptop|komputer|computer|tablet|layar|screen|chat|grup chat|group chat|komentar|comment|media sosial|social media|aplikasi|app)\b/i
+
+/** Modern technology that contradicts a historical/fantasy world and was not requested by the script. */
+function wrongEraModernTech(scriptText: string, world: string, visualPrompt: string): string[] {
+  const main = visualPrompt.split(/\bAvoid:/i)[0] ?? visualPrompt
+  const hits = [...new Set((main.match(MODERN_TECH_RE) ?? []).map((m) => m.toLowerCase()))]
+  if (!hits.length) return []
+  const context = `${scriptText} ${world} ${main}`
+  if (!PRE_MODERN_RE.test(context)) return []
+  if (EXPLICIT_DIGITAL_RE.test(scriptText)) return []
+  return hits
+}
+
 /**
  * Designs one image per scene (plus camera move, transition and AI-video direction) from the reviewed
  * script. "missing" only covers scenes without a plan or whose story changed since; "all" redoes every scene.
  */
-export async function generateVisuals(projectId: string, mode: 'missing' | 'all'): Promise<ProjectBundle> {
+export async function generateVisuals(projectId: string, mode: 'missing' | 'all', onlyClipId?: string): Promise<ProjectBundle> {
   const project = getProject(projectId)
   const clips = clipsOf(projectId)
   if (!clips.length) throw new Error('Naskah masih kosong. Tambahkan adegan dulu.')
   const empty = clips.findIndex((c) => !c.story.trim() && !c.narration.trim())
   if (empty >= 0) throw new Error(`Adegan ${empty + 1} masih kosong. Isi alur atau narasinya dulu.`)
-  const targets = clips.map((c, i) => ({ clip: c, n: i + 1 })).filter((t) => mode === 'all' || needsVisual(t.clip))
+  const targets = clips
+    .map((c, i) => ({ clip: c, n: i + 1 }))
+    .filter((t) => (onlyClipId ? t.clip.id === onlyClipId : mode === 'all' || needsVisual(t.clip)))
   if (!targets.length) return getBundle(projectId)
 
   const known = charactersOf(projectId)
@@ -464,11 +540,11 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     'Rules for the image descriptions, which go to a text-to-image model that never sees the script:',
     '1. Every scene is self-contained. Always name the world (planet or country, era, technology) in the setting, even when the story makes it obvious, and add background details that prove it. Without this the model falls back to present-day Earth.',
     '2. Turn narration into a literal, showable moment. When the narration is a general statement ("after generations, children grow taller"), invent one concrete situation that shows it with visible evidence (a height chart, a comparison with an adult, an old photo), never a symbol or a vague mood.',
-    '2a. Scenes about messages, chats, comments, group chats, emails or social media are shown on a SCREEN: a close shot of a phone or laptop held by someone or resting on a desk, with chat bubbles and a keyboard visible but all text blurred and unreadable. Never show a chat as a crowd or a group of people talking, and never use the word "group" for people ("group" here only means a chat group).',
+    '2a. ONLY when the story is explicitly about digital communication — a phone, chat, WhatsApp, DM, email, social media or comments shown on a screen — show it on a SCREEN: a close shot of a phone or laptop held by someone or resting on a desk, with chat bubbles and a keyboard visible but all text blurred and unreadable. In a historical, fantasy or pre-modern world (scrolls, parchment, kingdoms, Middle-earth, ancient eras), a message or secret note is a physical letter, scroll, sealed envelope or a courier/messenger — NEVER a phone, screen, laptop or chat app. Never show a chat as a crowd or a group of people talking, and never use the word "group" for people ("group" here only means a chat group).',
     '2b. Keep the place the same as the script says. If the story happens in an office, the setting must name that office interior (desks, computers, partitions, fluorescent lights, office windows); do not replace an indoor place with a street, a landscape or an outdoor scene unless the script moves there.',
     '3. Describe people plainly as humans. Do not use words an image model may read literally or as fantasy, such as Martian, alien, native, creature, mutant, hybrid or "-born", unless they really are not human; describe the difference concretely instead ("a human teenager, about 2.1 m tall, very slender, long limbs, normal human face").',
     '4. Clothing must suit the place and action: no spacesuits or helmets inside a pressurized room, a spacesuit outside on an airless surface, period clothing for history. A recurring character keeps their default outfit (source "reference") unless the scene needs something else; then use "custom" and describe the new outfit in full. Describe the clothing of every extra too.',
-    `5. Keep every recurring character visually consistent: reuse the existing characters exactly as given (same name, identity and outfit) and only add characters that are missing. The video has ${project.seriesId ? 'no fixed cap on recurring named characters; cast follows the story' : `at most ${MAX_CHARACTERS} recurring characters in total`}; everyone else is an extra (figuran): describe them inside the scene's action, never name them in "characters" and NEVER add them to "wardrobe" — the Wardrobe array is only for the recurring characters.`,
+    `5. Keep every named character visually consistent: reuse the existing characters exactly as given (same name, identity and outfit) and add any named person mentioned in the scene who is missing from the cast. The video has ${project.seriesId ? 'no fixed cap on named characters; cast follows the story' : `at most ${MAX_CHARACTERS} named characters in total`}; only unnamed background people are extras (figuran): describe them inside the scene's action, never name them in "characters" and NEVER add them to "wardrobe" — the Wardrobe array is only for the named/recurring characters.`,
     '5a. Wear the default outfit from the character card ONLY in scenes where the character does the same main activity as the story (a trail runner on a run). When a scene puts the character in another activity or role (the same runner teaching a class, at a wedding, sleeping, in the office, in the rain), the wardrobe entry MUST be source "custom" with the outfit that fits that scene, written with colours (e.g. light blue long-sleeve button-up shirt, dark trousers, black leather shoes). For an unchanged scene use source "reference" and copy the card outfit word for word.',
     '5b. Never describe clothes in "action" or "story". Action says what the person does and where they look; the outfit belongs in "wardrobe" only, so there is exactly one place that decides clothing.',
     project.category === 'tipografi'
@@ -521,15 +597,27 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     .map((tg) => {
       const u = updates.find((x) => x.clipId === tg.clip.id)
       if (!u) return null
-      const need = missingPlaces(`${tg.clip.title} ${tg.clip.story} ${tg.clip.narration}`, u.visualPrompt)
-      return need.length ? { n: tg.n, need } : null
+      const scriptText = `${tg.clip.title} ${tg.clip.story} ${tg.clip.narration}`
+      const need = missingPlaces(scriptText, u.visualPrompt)
+      const modern = wrongEraModernTech(scriptText, str(plan.world), u.visualPrompt)
+      return need.length || modern.length ? { n: tg.n, need, modern } : null
     })
-    .filter((x): x is { n: number; need: string[] } => x !== null)
+    .filter((x): x is { n: number; need: string[]; modern: string[] } => x !== null)
   if (bad.length) {
     const fix = [
       prompt,
-      'CORRECTIONS. These scenes missed the place the script describes, so the setting would show the wrong location. Rewrite ONLY these scenes with the required place named explicitly in the setting (with 3 to 5 concrete props that prove it):',
-      ...bad.map((b) => `- Scene ${b.n}: the setting must clearly be ${b.need.join(' / ')}.`)
+      'CORRECTIONS. These scenes missed the place or the era the script describes. Rewrite ONLY these scenes:',
+      ...bad.map(
+        (b) =>
+          `- Scene ${b.n}: ${[
+            b.need.length ? `the setting must clearly be ${b.need.join(' / ')} with 3 to 5 concrete props that prove it` : '',
+            b.modern.length
+              ? `remove modern technology (${b.modern.join(', ')}); this is a pre-modern/fantasy world, so a message, note or secret must be shown as a physical letter, scroll, sealed envelope or courier, never a phone, screen, laptop or chat app`
+              : ''
+          ]
+            .filter(Boolean)
+            .join('; ')}.`
+      )
     ].join('\n\n')
     const second = await generateJson<VisualPlan>({ system, prompt: fix, schema: VISUAL_SCHEMA, name: 'visuals' }).catch(
       () => null

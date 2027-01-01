@@ -35,6 +35,7 @@ import { probeDurationMs, probeSize } from './services/audio'
 import * as eleven from './services/elevenlabs'
 import * as gemini from './services/gemini'
 import { sleep } from './services/http'
+import { generateVisuals } from './story'
 
 const VIDEO_UNAVAILABLE = 'Video AI belum tersedia. Sumber video berikutnya (Nexa/Muse/Flow) belum disambungkan.'
 
@@ -345,10 +346,30 @@ export function generateClipImage(clipId: string): Job {
   const existing = activeJobFor({ clipId }, 'image')
   if (existing) return existing
   const clip = getClip(clipId)
+  // Regenerating an existing image must not blindly reuse a stale/contradictory visual prompt: rebuild
+  // the single clip's visual from the current story + narration first, then draw. Initial generation and
+  // batch fill keep the planned visual that "Buat visual" already produced.
+  const shouldRefreshVisual = !!clip.imageAssetId
   const job = insertJob({ projectId: clip.projectId, clipId, kind: 'image', provider: 'gemini' })
   emit.job(job)
   return runJob(job, 'canvas', async (ctx) => {
     ctx.progress(0.04, 'Menyiapkan prompt')
+    if (shouldRefreshVisual) {
+      ctx.progress(0.06, 'Memperbarui visual dari cerita')
+      await generateVisuals(clip.projectId, 'all', clipId)
+      const refreshed = getClip(clipId)
+      emit.clip({
+        clipId,
+        patch: {
+          visualPrompt: refreshed.visualPrompt,
+          characterIds: refreshed.characterIds,
+          cameraPreset: refreshed.cameraPreset,
+          motionStrength: refreshed.motionStrength,
+          videoPrompt: refreshed.videoPrompt,
+          transition: refreshed.transition
+        }
+      })
+    }
     const fresh = getClip(clipId)
     // A picture drawn from an empty prompt is a random picture: the prompt comes from the visual plan.
     if (!fresh.visualPrompt.trim()) throw new Error(NO_VISUAL_PLAN())

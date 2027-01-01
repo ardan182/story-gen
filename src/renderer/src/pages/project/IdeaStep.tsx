@@ -157,6 +157,7 @@ export function IdeaStep({ previousCliffhanger }: { previousCliffhanger?: string
   const [seriesBusy, setSeriesBusy] = useState(false)
   const [seriesProgress, setSeriesProgress] = useState<string | null>(null)
   const [seriesError, setSeriesError] = useState<string | null>(null)
+  const [followBusy, setFollowBusy] = useState(false)
   const seriesId = project?.seriesId
   useEffect(() => {
     if (!seriesId) return
@@ -219,6 +220,21 @@ export function IdeaStep({ previousCliffhanger }: { previousCliffhanger?: string
     }
   }
 
+  const followSeries = async (): Promise<void> => {
+    if (!project.seriesId) return
+    setFollowBusy(true)
+    try {
+      await flush()
+      const bundle = await window.api.series.followSettings(project.id)
+      load(bundle)
+      toast('success', 'Pengaturan episode mengikuti series.')
+    } catch (e) {
+      toast('error', errorText(e))
+    } finally {
+      setFollowBusy(false)
+    }
+  }
+
   const compose = async (): Promise<void> => {
     if (!project.synopsis.trim()) {
       toast('error', 'Tulis ide cerita atau sinopsis dulu.')
@@ -266,7 +282,21 @@ export function IdeaStep({ previousCliffhanger }: { previousCliffhanger?: string
                 </div>
                 {(project.episodeNumber ?? 1) > 1 && previousCliffhanger && <p className="text-[12.5px] leading-relaxed text-ink-2"><b>Dari episode sebelumnya:</b> {previousCliffhanger}</p>}
                 <p className="text-[12px] text-muted">{project.seriesNotes?.final ? 'Naskah wajib menutup konflik utama.' : 'Naskah wajib berakhir dengan cliffhanger untuk episode berikutnya.'}</p>
-                {(project.episodeNumber ?? 1) === 1 && <div className="flex flex-wrap items-center gap-2 border-t border-accent/20 pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-accent/20 pt-2 text-[12.5px] text-ink-2">
+                  {(project.episodeNumber ?? 1) === 1 ? (
+                    <span>Pengaturan episode 1 otomatis dipakai untuk semua episode.</span>
+                  ) : project.settingsCustom ? (
+                    <>
+                      <span>Pengaturan episode ini khusus.</span>
+                      <Button size="sm" variant="secondary" loading={followBusy} disabled={seriesBusy || !!seriesProgress || finalBusy} onClick={() => void followSeries()}>
+                        Ikuti pengaturan series
+                      </Button>
+                    </>
+                  ) : (
+                    <span>Mengikuti pengaturan series dari Episode 1.</span>
+                  )}
+                </div>
+                {(project.episodeNumber ?? 1) === 1 && <div className="flex flex-wrap items-center gap-2">
                   <Button size="sm" variant="primary" loading={seriesBusy} disabled={!!seriesProgress || finalBusy} icon={!seriesBusy && <Sparkles className="size-4" />} onClick={() => void runAll()}>
                     {seriesProgress ? 'Antrean berjalan…' : seriesError ? 'Lanjutkan episode yang belum selesai' : 'Generate semua episode'}
                   </Button>

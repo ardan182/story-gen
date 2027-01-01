@@ -33,7 +33,8 @@ const api: StudioApi = {
     setFinal: call('series:setFinal'),
     rename: call('series:rename'),
     remove: call('series:remove'),
-    setFolder: call('series:setFolder')
+    setFolder: call('series:setFolder'),
+    followSettings: call('series:followSettings')
   },
   characterAssets: {
     list: call('characterAssets:list'),

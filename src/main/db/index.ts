@@ -311,6 +311,11 @@ const MIGRATIONS: string[] = [
   // Character assets: favorite flag + rename/download support.
   `
   ALTER TABLE character_assets ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;
+  `,
+  // Series settings defaults, inherited by episodes unless the episode has a custom override.
+  `
+  ALTER TABLE series ADD COLUMN settings_json TEXT;
+  ALTER TABLE projects ADD COLUMN settings_custom INTEGER NOT NULL DEFAULT 0;
   `
 ]
 

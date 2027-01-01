@@ -138,11 +138,23 @@ export interface ThumbnailIdea {
   side: 'left' | 'right'
 }
 
+export interface SeriesSettings {
+  category: StoryCategory
+  durationSec: number
+  language: string
+  aspectRatio: AspectRatio
+  styleId: string
+  ttsProvider: TtsProvider
+  ttsVoice: string
+  videoResolution: string | null
+}
+
 export interface Series {
   id: string
   title: string
   premise: string
   episodeCount: number
+  settings: SeriesSettings | null
   createdAt: number
   updatedAt: number
 }
@@ -194,6 +206,8 @@ export interface Project {
   seriesId: string | null
   episodeNumber: number | null
   seriesNotes: SeriesNotes | null
+  /** True when this episode deliberately keeps its own settings instead of inheriting the series. */
+  settingsCustom: boolean
   createdAt: number
   updatedAt: number
   /** Renderer-editable content revision; separate from main-process activity in updatedAt. */

@@ -15,6 +15,7 @@ export function SeriesDetail({ id }: { id: string }) {
   const { go, toast } = useApp()
   const [overview, setOverview] = useState<SeriesOverview | null>(null)
   const [renaming, setRenaming] = useState(false)
+  const [showPremise, setShowPremise] = useState(false)
 
   const refresh = (): void => {
     window.api.series
@@ -87,7 +88,25 @@ export function SeriesDetail({ id }: { id: string }) {
                 )}
               </div>
               <h1 className="mt-2 font-display text-[38px] font-bold leading-tight tracking-[-0.02em]">{overview.series.title}</h1>
-              <p className="mt-1.5 max-w-3xl text-[15px] text-ink-2">{overview.series.premise || 'Belum ada premis series.'}</p>
+              {overview.series.premise ? (
+                <div className="mt-2 max-w-3xl">
+                  <div className={cx('whitespace-pre-line text-[15px] leading-relaxed text-ink-2', showPremise ? 'scroll-thin max-h-[320px] overflow-y-auto pr-2' : 'line-clamp-3')}>
+                    {overview.series.premise}
+                  </div>
+                  {(overview.series.premise.length > 240 || overview.series.premise.includes('\n')) && (
+                    <button
+                      type="button"
+                      aria-expanded={showPremise}
+                      onClick={() => setShowPremise((v) => !v)}
+                      className="mt-1.5 text-[13px] font-semibold text-accent hover:underline"
+                    >
+                      {showPremise ? 'Ringkas premis' : 'Lihat selengkapnya'}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-1.5 max-w-3xl text-[15px] text-ink-2">Belum ada premis series.</p>
+              )}
             </div>
             <div className="flex shrink-0 items-center gap-2 pt-1">
               {last && (

@@ -58,6 +58,7 @@ export interface StudioApi {
     rename(seriesId: string, title: string): Promise<void>
     remove(seriesId: string): Promise<void>
     setFolder(seriesId: string, folderId: string | null): Promise<void>
+    followSettings(projectId: string): Promise<ProjectBundle>
   }
   characterAssets: {
     list(): Promise<CharacterAsset[]>

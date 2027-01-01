@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { cpSync, existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import type Database from 'better-sqlite3'
 import type {
+  AspectRatio,
   Asset,
   AssetKind,
   AssetMeta,
@@ -20,7 +22,10 @@ import type {
   Series,
   SeriesEpisode,
   SeriesNotes,
-  SeriesOverview
+  SeriesOverview,
+  SeriesSettings,
+  StoryCategory,
+  TtsProvider
 } from '@shared/types'
 import { MAX_CHARACTERS } from '@shared/models'
 import { DEFAULT_THUMBNAIL } from '@shared/types'
@@ -64,6 +69,7 @@ const toProject = (r: Row): Project => ({
   seriesId: r.series_id ?? null,
   episodeNumber: r.episode_number ?? null,
   seriesNotes: r.series_json ? { final: false, summary: '', cliffhanger: '', bible: '', ...JSON.parse(r.series_json) } : null,
+  settingsCustom: Boolean(r.settings_custom),
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   contentRevision: r.content_revision ?? 0
@@ -149,11 +155,126 @@ export const toJob = (r: Row): Job => ({
 
 const EMPTY_SERIES_NOTES: SeriesNotes = { final: false, summary: '', cliffhanger: '', bible: '' }
 
+const SERIES_SETTING_FIELDS: [keyof SeriesSettings, string][] = [
+  ['category', 'category'],
+  ['durationSec', 'duration_sec'],
+  ['language', 'language'],
+  ['aspectRatio', 'aspect_ratio'],
+  ['styleId', 'style_id'],
+  ['ttsProvider', 'tts_provider'],
+  ['ttsVoice', 'tts_voice'],
+  ['videoResolution', 'video_resolution']
+]
+
+function parseSeriesSettings(json: string | null | undefined): SeriesSettings | null {
+  if (!json) return null
+  try {
+    const o = JSON.parse(json) as Record<string, unknown>
+    if (!o || typeof o !== 'object') return null
+    return {
+      category: (o.category as StoryCategory) ?? 'story',
+      durationSec: Number(o.durationSec ?? 60),
+      language: String(o.language ?? 'id'),
+      aspectRatio: (o.aspectRatio as AspectRatio) ?? '16:9',
+      styleId: String(o.styleId ?? 'stickman'),
+      ttsProvider: (o.ttsProvider as TtsProvider) ?? 'gemini',
+      ttsVoice: String(o.ttsVoice ?? ''),
+      videoResolution: o.videoResolution == null ? null : String(o.videoResolution)
+    }
+  } catch {
+    return null
+  }
+}
+
+function seriesSettingsFromRow(r: Row): SeriesSettings {
+  return {
+    category: (r.category as StoryCategory) ?? 'story',
+    durationSec: Number(r.duration_sec ?? 60),
+    language: String(r.language ?? 'id'),
+    aspectRatio: (r.aspect_ratio as AspectRatio) ?? '16:9',
+    styleId: String(r.style_id ?? 'stickman'),
+    ttsProvider: (r.tts_provider as TtsProvider) ?? 'gemini',
+    ttsVoice: String(r.tts_voice ?? ''),
+    videoResolution: r.video_resolution == null ? null : String(r.video_resolution)
+  }
+}
+
+type SeriesSettingSource = Pick<
+  Project,
+  'category' | 'durationSec' | 'language' | 'aspectRatio' | 'styleId' | 'ttsProvider' | 'ttsVoice' | 'videoResolution'
+>
+
+function seriesSettingsFromProject(p: SeriesSettingSource): SeriesSettings {
+  return {
+    category: p.category,
+    durationSec: p.durationSec,
+    language: p.language,
+    aspectRatio: p.aspectRatio,
+    styleId: p.styleId,
+    ttsProvider: p.ttsProvider,
+    ttsVoice: p.ttsVoice,
+    videoResolution: p.videoResolution ?? null
+  }
+}
+
+function settingsEqual(a: SeriesSettings, b: SeriesSettings): boolean {
+  return SERIES_SETTING_FIELDS.every(([key]) => String(a[key] ?? '') === String(b[key] ?? ''))
+}
+
+/** Reads series defaults, lazily initialising them from Episode 1 for older series. */
+function ensureSeriesSettings(db: Database.Database, seriesId: string): SeriesSettings | null {
+  const row = db.prepare('SELECT settings_json FROM series WHERE id = ?').get(seriesId) as { settings_json?: string | null } | undefined
+  if (!row) return null
+  const saved = parseSeriesSettings(row.settings_json ?? null)
+  if (saved) return saved
+  const first = db
+    .prepare('SELECT * FROM projects WHERE series_id = ? ORDER BY CASE WHEN episode_number = 1 THEN 0 ELSE 1 END, episode_number LIMIT 1')
+    .get(seriesId) as Row | undefined
+  if (!first) return null
+  const settings = seriesSettingsFromRow(first)
+  db.prepare('UPDATE series SET settings_json = ? WHERE id = ?').run(JSON.stringify(settings), seriesId)
+  return settings
+}
+
+/** Settings for an untouched draft episode follow the series until the episode is customised. */
+function syncUntouchedEpisodeSettings(db: Database.Database, projectId: string): void {
+  const row = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as Row | undefined
+  if (!row?.series_id || row.settings_custom || (row.episode_number ?? 1) === 1) return
+  const settings = ensureSeriesSettings(db, row.series_id)
+  if (!settings) return
+  const same = settingsEqual(seriesSettingsFromRow(row), settings)
+  const hasWork =
+    Boolean(row.script_completed) || Boolean(db.prepare('SELECT 1 FROM clips WHERE project_id = ? LIMIT 1').get(projectId))
+  if (hasWork) {
+    // Older episodes created before series defaults existed: keep their existing work untouched but mark
+    // them as a deliberate override so a later Episode 1 change does not silently rewrite them.
+    if (!same) db.prepare('UPDATE projects SET settings_custom = 1 WHERE id = ?').run(projectId)
+    return
+  }
+  if (same) return
+  db.prepare(
+    `UPDATE projects SET category = @category, duration_sec = @durationSec, language = @language,
+       aspect_ratio = @aspectRatio, style_id = @styleId, tts_provider = @ttsProvider, tts_voice = @ttsVoice,
+       video_resolution = @videoResolution
+     WHERE id = @id`
+  ).run({ ...settings, id: projectId })
+}
+
+function propagateSeriesSettings(db: Database.Database, seriesId: string, sourceId: string, settings: SeriesSettings): void {
+  db.prepare(
+    `UPDATE projects SET category = @category, duration_sec = @durationSec, language = @language,
+       aspect_ratio = @aspectRatio, style_id = @styleId, tts_provider = @ttsProvider, tts_voice = @ttsVoice,
+       video_resolution = @videoResolution
+     WHERE series_id = @seriesId AND id <> @sourceId AND settings_custom = 0`
+  ).run({ ...settings, seriesId, sourceId })
+}
+
 const toSeries = (r: Row): Series => ({
   id: r.id,
   title: r.title,
   premise: r.premise,
   episodeCount: r.episode_count,
+  settings: parseSeriesSettings(r.settings_json ?? null),
   createdAt: r.created_at,
   updatedAt: r.updated_at
 })
@@ -166,6 +287,8 @@ export function seriesOverview(seriesId: string): SeriesOverview {
   const db = getDb()
   const row = db.prepare('SELECT * FROM series WHERE id = ?').get(seriesId) as Row | undefined
   if (!row) throw new Error('Series tidak ditemukan')
+  const ensured = ensureSeriesSettings(db, seriesId)
+  if (ensured) row.settings_json = JSON.stringify(ensured)
   const episodes = db.prepare(
     `SELECT p.*,
       (SELECT COUNT(*) FROM characters c WHERE c.project_id = p.id AND c.sheet_asset_id IS NULL) AS missing_sheets,
@@ -327,9 +450,19 @@ export function createProject(input: NewProjectInput): Project {
   const seriesId = input.format === 'series' ? randomUUID() : null
   const premise = String((input.format === 'series' ? input.seriesPremise ?? input.synopsis : input.synopsis) ?? '').trim()
   if (!premise) throw new Error('Tulis ide cerita dulu sebelum mulai.')
+  const initialSettings: SeriesSettings = {
+    category: input.category ?? 'story',
+    durationSec: input.durationSec ?? 60,
+    language: input.language ?? s.defaultLanguage,
+    aspectRatio: input.aspectRatio ?? '16:9',
+    styleId: input.styleId ?? 'stickman',
+    ttsProvider: tts,
+    ttsVoice: tts === 'gemini' ? 'Charon' : '',
+    videoResolution: null
+  }
   db.transaction(() => {
-    if (seriesId) db.prepare('INSERT INTO series (id, title, premise, episode_count, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(seriesId, String(input.seriesTitle ?? '').trim() || 'Series tanpa judul', premise, episodeCount, now, now)
+    if (seriesId) db.prepare('INSERT INTO series (id, title, premise, episode_count, settings_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(seriesId, String(input.seriesTitle ?? '').trim() || 'Series tanpa judul', premise, episodeCount, JSON.stringify(initialSettings), now, now)
     const insert = db
     .prepare(
       `INSERT INTO projects (id, title, synopsis, duration_sec, language, aspect_ratio, style_id, tts_provider, tts_voice,
@@ -367,6 +500,7 @@ export function getProject(id: string): Project {
 
 export function getBundle(id: string): ProjectBundle {
   const db = getDb()
+  syncUntouchedEpisodeSettings(db, id)
   return {
     project: getProject(id),
     characters: (db.prepare('SELECT * FROM characters WHERE project_id = ? ORDER BY sort').all(id) as Row[]).map(toCharacter),
@@ -430,6 +564,7 @@ export function saveSnapshot(snap: ProjectSnapshot): number {
   })
   db.transaction(() => {
     assertSnapshotCurrent(db, p.id, snap.expectedUpdatedAt)
+    const before = db.prepare('SELECT * FROM projects WHERE id = ?').get(p.id) as Row
     db.prepare(
       `UPDATE projects SET title = @title, synopsis = @synopsis, duration_sec = @durationSec, language = @language,
         aspect_ratio = @aspectRatio, style_id = @styleId, tts_provider = @ttsProvider, tts_voice = @ttsVoice,
@@ -437,6 +572,17 @@ export function saveSnapshot(snap: ProjectSnapshot): number {
         thumbnail_json = @thumbnail, category = @category, content_revision = @revision, updated_at = @now
        WHERE id = @id`
     ).run({ ...p, editor: JSON.stringify(p.editor), thumbnail: JSON.stringify(p.thumbnail ?? DEFAULT_THUMBNAIL), now: revision, revision })
+
+    if (p.seriesId) {
+      const nextSettings = seriesSettingsFromProject(p)
+      const settingsChanged = !settingsEqual(seriesSettingsFromRow(before), nextSettings)
+      if (settingsChanged && (p.episodeNumber ?? 1) === 1) {
+        db.prepare('UPDATE series SET settings_json = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(nextSettings), revision, p.seriesId)
+        propagateSeriesSettings(db, p.seriesId, p.id, nextSettings)
+      } else if (settingsChanged && (p.episodeNumber ?? 1) > 1) {
+        db.prepare('UPDATE projects SET settings_custom = 1 WHERE id = ?').run(p.id)
+      }
+    }
 
     const charIds = snap.characters.map((c) => c.id)
     db.prepare(
@@ -789,13 +935,22 @@ export function applyVisuals(projectId: string, characters: { name: string; desc
     )
     for (const v of scenes) {
       const clip = getClip(v.clipId)
-      const ids = [...new Set(v.characterNames.map((n) => byName.get(n.trim().toLowerCase())).filter((x): x is string => !!x))]
+      const ids = new Set(v.characterNames.map((n) => byName.get(n.trim().toLowerCase())).filter((x): x is string => !!x))
+      // Fallback: if the story/narration names a known character but the visual plan forgot the cast
+      // entry (for example a screen-only or prop-heavy prompt), still attach the character reference.
+      const scriptText = `${clip.title} ${clip.story} ${clip.narration}`
+      for (const [name, id] of byName) {
+        const clean = name.trim().toLowerCase()
+        if (clean.length < 2) continue
+        const re = new RegExp(`(^|[^a-z0-9])${clean}($|[^a-z0-9])`, 'i')
+        if (re.test(scriptText)) ids.add(id)
+      }
       update.run({
         ...v,
         displayText: v.displayText ?? null,
         projectId,
         visualSource: visualSourceOf(clip),
-        characterIds: JSON.stringify(ids)
+        characterIds: JSON.stringify([...ids])
       })
     }
     db.prepare(
@@ -1010,4 +1165,21 @@ export function activeJobFor(target: { clipId?: string; characterId?: string }, 
     )
     .get(kind, target.clipId ?? target.characterId) as Row | undefined
   return r ? toJob(r) : null
+}
+
+/** Copies the series defaults onto one episode and makes it follow the series again. */
+export function followSeriesSettings(projectId: string): ProjectBundle {
+  const db = getDb()
+  const p = getProject(projectId)
+  if (!p.seriesId) throw new Error('Proyek ini bukan bagian dari series.')
+  const settings = ensureSeriesSettings(db, p.seriesId)
+  if (!settings) throw new Error('Pengaturan series belum tersedia.')
+  const now = Math.max(Date.now(), p.updatedAt + 1)
+  db.prepare(
+    `UPDATE projects SET category = @category, duration_sec = @durationSec, language = @language,
+       aspect_ratio = @aspectRatio, style_id = @styleId, tts_provider = @ttsProvider, tts_voice = @ttsVoice,
+       video_resolution = @videoResolution, settings_custom = 0, updated_at = @now
+     WHERE id = @id`
+  ).run({ ...settings, id: projectId, now })
+  return getBundle(projectId)
 }
