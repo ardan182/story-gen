@@ -1,6 +1,6 @@
 # TASK: Video Product + Product Sheet Maker + Asset Presenter + Asset Background
 
-**Status:** Fase 1–3 selesai (contract test lulus; uji live Canvas pending) — 1 Jan 2027  
+**Status:** Fase 1–4 selesai (contract test lulus; uji live Canvas/Background pending) — 1 Jan 2027  
 **Estimasi:** 81 SP (~80–160 jam kerja)  
 **Keputusan pending:** 6 item (lihat bagian akhir)
 
@@ -126,34 +126,36 @@ Catatan: jalur Canvas sudah di-wire (`canvas.canvasImage`, queue `canvas`), teta
 **Estimasi:** 5 SP
 
 ### Task 4.1: Backend Background Assets
-- [ ] `src/main/background-assets.ts` — CRUD operations
-- [ ] `uploadBackground(file, name, category)` — upload user background
-- [ ] `listBackgroundAssets()` — return user uploads + built-in templates
-- [ ] `getBackgroundAsset(id)`, `deleteBackgroundAsset(id)` (hanya user uploads)
-- [ ] `toggleBackgroundFavorite(id)`
-- [ ] `getBackgroundTemplates()` — return 10 built-in template
-- [ ] IPC handlers `backgroundAssets:*`
-- [ ] Preload API `window.api.backgroundAssets.*`
+- [x] `src/main/background-assets.ts` — seeding template + CRUD
+- [x] `uploadBackground(dataUrl, name, category)` — upload user background (resize maks 1920, JPEG 90)
+- [x] `listBackgroundAssets()` — return user uploads + built-in templates
+- [x] `getBackgroundAsset(id)`, `removeBackgroundAsset(id)` (template bawaan ditolak)
+- [x] `toggleBackgroundFavorite(id)`
+- [x] `getBackgroundTemplates()` — return 10 built-in template
+- [x] IPC handlers `backgroundAssets:*`
+- [x] Preload API `window.api.backgroundAssets.*`
 
 ### Task 4.2: Template backgrounds
-- [ ] Siapkan 10 gambar background template (1920×1080 atau 1080×1920)
-- [ ] Simpan di `assets/backgrounds/` sebagai webp
-- [ ] Nama file: `kamar-aesthetic.webp`, `studio-putih.webp`, dll
-- [ ] Metadata built-in (id, nama, kategori, is_template=1)
+- [x] Siapkan 10 gambar background template JPG 1080×1920 di `resources/backgrounds/`
+- [x] Nama file: `kamar-aesthetic.jpg`, `studio-putih.jpg`, dll; `ensureBackgroundTemplates()` menyalin ke userData dan seed DB
+- [x] Metadata built-in (id `tpl-*`, nama, kategori, `is_template=1`); `extraResources` electron-builder ditambah
+- Catatan: gambar template saat ini placeholder abstrak (gradasi/bokeh); siap diganti foto real tanpa ubah kode.
 
 ### Task 4.3: UI Asset Background
-- [ ] Lokasi: modal picker langsung (tidak perlu menu sidebar)
-- [ ] Form upload background + nama + kategori
-- [ ] Grid library: thumbnail bg, nama, badge kategori/template, waktu
-- [ ] Tab "Template" dan "Background saya"
-- [ ] Search + filter kategori + toggle template/upload
-- [ ] Detail modal: preview, Favorit (semua), Download (user uploads), Hapus (user uploads)
+- [x] Lokasi: modal picker langsung (`BackgroundPicker.tsx`, tanpa menu sidebar)
+- [x] Form upload background + nama + kategori
+- [x] Grid library: thumbnail bg, nama, badge kategori/template/favorit, waktu
+- [x] Tab "Template" dan "Background saya"
+- [x] Search + filter kategori
+- [x] Detail modal: preview, Favorit (semua), Download, Hapus (user uploads)
+- [x] Entri uji di halaman Video Product placeholder (tombol Pilih background)
 
 ### Task 4.4: Test Asset Background
-- [ ] Test upload background
-- [ ] Test list template + user uploads
-- [ ] Test filter + search
-- [ ] Test favorit, download, hapus
+- [x] Contract test `scripts/background-assets-test.cjs` — DB schema, 10 file template, wiring, UI markers
+- [ ] Test live upload background
+- [ ] Test live list template + user uploads
+- [ ] Test live filter + search
+- [ ] Test live favorit, download, hapus
 
 ---
 
