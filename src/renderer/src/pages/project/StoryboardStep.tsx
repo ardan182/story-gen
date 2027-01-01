@@ -173,7 +173,7 @@ function ThumbPanel() {
   }
 
   return (
-    <aside className="flex min-h-0 flex-col border-l border-line bg-surface">
+    <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden border-l border-line bg-surface">
       <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-line pl-5 pr-4">
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="font-mono text-xs text-muted">Sampul · Cover {project.aspectRatio}</span>
@@ -183,7 +183,7 @@ function ThumbPanel() {
       </div>
 
       <div className="shrink-0 border-b border-line px-5 pb-3.5 pt-4">
-        <div className={cx('relative overflow-hidden rounded-xl border-[1.5px] border-ink bg-paper', aspect)}>
+        <div className={cx('relative max-w-full overflow-hidden rounded-xl border-[1.5px] border-ink bg-paper', aspect)}>
           {image ? (
             <img src={image.url} alt="" className="size-full object-cover" draggable={false} />
           ) : (
@@ -395,7 +395,7 @@ function ClipPanel({ clip, index, total }: { clip: Clip; index: number; total: n
   const aspect = project.aspectRatio === '9:16' ? 'aspect-[9/16] h-[min(300px,40vh)] mx-auto' : 'aspect-video h-[min(282px,36vh)] max-w-full mx-auto'
 
   return (
-    <aside className="flex min-h-0 flex-col border-l border-line bg-surface">
+    <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden border-l border-line bg-surface">
       <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-line pl-5 pr-4">
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="font-mono text-xs text-muted">
@@ -431,7 +431,7 @@ function ClipPanel({ clip, index, total }: { clip: Clip; index: number; total: n
 
       {/* The preview stays put while the settings below it scroll. */}
       <div className="shrink-0 border-b border-line px-5 pb-3.5 pt-4">
-        <div className={cx('relative overflow-hidden rounded-xl border-[1.5px] border-ink bg-paper', aspect)}>
+        <div className={cx('relative max-w-full overflow-hidden rounded-xl border-[1.5px] border-ink bg-paper', aspect)}>
           {image && !isRunning(imageJob) && clip.motionType === 'camera' ? (
             <MotionPreview image={image} clip={clip} controlsAtBottom={project.category === 'tipografi'}>
               <SceneHeadline text={legacyTypographyText} />
@@ -749,7 +749,7 @@ function ThumbCard({ on, onSelect }: { on: boolean; onSelect: () => void }) {
       aria-pressed={on}
       onClick={onSelect}
       className={cx(
-        'flex flex-col overflow-hidden rounded-[14px] bg-surface text-left',
+        'flex min-w-0 flex-col overflow-hidden rounded-[14px] bg-surface text-left',
         on ? 'border-2 border-accent shadow-ink-md' : 'border border-line hover:border-line-3'
       )}
     >
@@ -872,8 +872,8 @@ export function StoryboardStep() {
     )
 
   return (
-    <div className="grid h-full grid-rows-[64px_minmax(0,1fr)_80px]">
-      <div className="flex items-center gap-2 border-b border-line bg-paper px-6">
+    <div className="grid h-full min-w-0 grid-cols-1 grid-rows-[64px_minmax(0,1fr)_80px] overflow-hidden">
+      <div className="flex min-w-0 items-center gap-2 overflow-hidden border-b border-line bg-paper px-6">
         <span className="mr-1 text-[13px] font-semibold text-ink-2">Pemeran</span>
         {characters.length > 0 && (
           <>
@@ -913,7 +913,7 @@ export function StoryboardStep() {
             )}
           </>
         )}
-        <div className="scroll-thin flex min-w-0 gap-2 overflow-x-auto py-1">
+        <div className="scroll-thin flex min-w-0 flex-1 gap-2 overflow-x-auto py-1">
           {characters.map((c) => {
             const sheet = c.sheetAssetId ? assets[c.sheetAssetId] : null
             const running = isRunning(jobFor(jobs, 'sheet', { characterId: c.id }))
@@ -941,7 +941,7 @@ export function StoryboardStep() {
             Tambah pemeran
           </button>
         </div>
-        <div className="flex-1" />
+        <div className="flex shrink-0 items-center gap-2">
         <Button
           icon={<Volume2 className="size-[17px]" />}
           loading={narration.running}
@@ -993,10 +993,11 @@ export function StoryboardStep() {
                 : `Jadikan ${stats.needVideo.length} video`}
           </Button>
         )}
+        </div>
       </div>
 
-      <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_540px]">
-        <section className="scroll-thin flex min-h-0 flex-col gap-3.5 overflow-y-auto px-6 pb-6 pt-[18px]">
+      <div className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_clamp(360px,36vw,540px)] overflow-hidden">
+        <section className="scroll-thin flex min-h-0 min-w-0 flex-col gap-3.5 overflow-y-auto px-6 pb-6 pt-[18px]">
           <div className="flex items-center gap-3">
             <h1 className="font-display text-2xl font-bold">Storyboard</h1>
             <span className="text-sm text-muted">
@@ -1018,7 +1019,7 @@ export function StoryboardStep() {
               </Button>
             </div>
           )}
-          <div className={cx('grid', project.aspectRatio === '9:16' ? 'grid-cols-8 gap-2.5' : 'grid-cols-4 gap-3')}>
+          <div className={cx('grid min-w-0', project.aspectRatio === '9:16' ? 'grid-cols-4 gap-2.5 sm:grid-cols-5 md:grid-cols-6 xl:grid-cols-8' : 'grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4')}>
             <ThumbCard on={showThumb} onSelect={() => setShowThumb(true)} />
             {clips.map((c, i) => {
               const on = !showThumb && c.id === sel?.id
@@ -1097,7 +1098,7 @@ export function StoryboardStep() {
         {showThumb ? <ThumbPanel /> : sel && <ClipPanel key={sel.id} clip={sel} index={selIndex} total={clips.length} />}
       </div>
 
-      <footer className="flex items-center gap-4 border-t border-line bg-surface px-6">
+      <footer className="flex min-w-0 items-center gap-4 overflow-hidden border-t border-line bg-surface px-6">
         <div className="flex w-[320px] flex-col gap-1.5">
           <div className="flex justify-between text-[13px]">
             <span className="font-semibold">
@@ -1109,7 +1110,7 @@ export function StoryboardStep() {
           </div>
           <Progress value={clips.length ? (stats.imgs + stats.voices) / (clips.length * 2) : 0} />
         </div>
-        <span className="text-[13px] text-muted">Klip yang belum siap tetap bisa dibuka di editor.</span>
+        <span className="min-w-0 truncate text-[13px] text-muted">Klip yang belum siap tetap bisa dibuka di editor.</span>
         <div className="flex-1" />
         <Button size="lg" onClick={() => updateProject({ step: 2 })}>
           Kembali ke naskah

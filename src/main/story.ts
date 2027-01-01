@@ -91,7 +91,7 @@ const SCRIPT_SCHEMA = {
     title: { type: 'string', description: 'Short catchy video title in the target language, max 60 characters.' },
     characters: {
       type: 'array',
-      description: 'Every named person who appears in the story or narration, main character first — including someone named in only one scene. Only unnamed background extras are excluded. Empty for a video with no named people.',
+      description: 'Every named person who appears in the story or narration, main character first — including someone named in only one scene, and including a named true identity, disguise, alter ego or reveal name (for example a hidden villain revealed as another name) as its own entry. Only unnamed background extras are excluded. Empty for a video with no named people.',
       items: {
         type: 'object',
         additionalProperties: false,
@@ -161,7 +161,7 @@ export async function generateScript(projectId: string, seriesOutline?: string):
     seriesContext(project),
     'Keep facts accurate for history and science topics, and always call each character by the same name.',
     'Choose character names that fit the story: match the setting, region and era, and vary them from story to story. Never fall back to stock placeholder names (Budi, Siti, Andi, Joko, Amin, Ujang, Asep) unless the synopsis already uses them. When the synopsis gives a name, keep it exactly; when it does not, invent a fresh, natural name that belongs to the story.',
-    project.seriesId ? 'Include every named person who appears in the story or narration in "characters" (main character first), even if they only appear in one scene or one line. The cast count follows the story — there is no fixed cap. Unnamed background people stay extras and must not be listed here.' : `The cast is small: at most ${MAX_CHARACTERS} named people carry the story. Every person you name in the narration or story must be listed in "characters" (main character first); if you need more than ${MAX_CHARACTERS}, keep extra people unnamed (descriptive roles only). Unnamed background people are extras and are never listed as characters.`,
+    project.seriesId ? 'Include every named person who appears in the story or narration in "characters" (main character first), even if they only appear in one scene or one line. The cast count follows the story — there is no fixed cap. A named true identity, disguise, alter ego or reveal name is a separate named entry whenever this episode names it in story or narration (for example if a villain is revealed to be someone else, list the revealed name too with its own look); do not merge two differently named identities into one entry. Unnamed background people stay extras and must not be listed here.' : `The cast is small: at most ${MAX_CHARACTERS} named people carry the story. Every person you name in the narration or story must be listed in "characters" (main character first); if you need more than ${MAX_CHARACTERS}, keep extra people unnamed (descriptive roles only). A named true identity or reveal name that appears in the story is its own entry when a slot is available. Unnamed background people are extras and are never listed as characters.`,
     'Give every character an outfit that matches what they actually do in the story: sportswear with colours for a running story, office clothes for an office story. Always name garment types and colours, never bare words like casual, shirt or shorts.', 
     'The narration is voiced by an expressive text-to-speech model. Where it helps the delivery, add a few English vocal tags in angle brackets inside the narration, such as <short pause>, <long pause>, <chuckles>, <sigh>, <gasp> or <whispers>. Use them sparingly, at most one or two per scene, and never other markup.',
     `Write everything in ${lang}, except the vocal tags, which stay in English.`
@@ -181,7 +181,7 @@ export async function generateScript(projectId: string, seriesOutline?: string):
           .join('\n')}`
       : 'This project has no characters yet.',
     room > 0
-      ? project.seriesId ? 'List every named person in "characters", main character first, including any new named person this story mentions even once. No fixed cap. Never mention a named person in the scenes without listing them in "characters".' : `Name at most ${MAX_CHARACTERS} named people in "characters", main character first. You may add up to ${room} new one${room === 1 ? '' : 's'} on top of the existing ones; never mention a named person who is not in this list.`
+      ? project.seriesId ? 'List every named person in "characters", main character first, including any new named person this story mentions even once. A true identity, disguise, alter ego or reveal name mentioned in the story must be its own entry with its own identity and outfit, not merged into the disguise name. No fixed cap. Never mention a named person in the scenes without listing them in "characters".' : `Name at most ${MAX_CHARACTERS} named people in "characters", main character first. You may add up to ${room} new one${room === 1 ? '' : 's'} on top of the existing ones; never mention a named person who is not in this list. If a named true identity or reveal name appears, give it its own entry when room exists.`
       : `All ${MAX_CHARACTERS} character slots are taken by the existing characters: do not add new ones, and write the story with them.`
   ].join('\n\n')
 
@@ -266,6 +266,16 @@ async function discoverMissingNamedCast(
   const text = scenes
     .map((c, i) => `Scene ${i + 1} — ${str(c.title)}\nStory: ${str(c.story)}\nNarration: ${str(c.narration)}`)
     .join('\n\n')
+  const candidates = [
+    ...new Set(
+      [...text.matchAll(/\b[A-ZÀ-Ý][a-zà-ÿ]{2,}\b/g)]
+        .map((m) => m[0])
+        .filter((name) => !known.has(name.toLowerCase()))
+    )
+  ].slice(0, 40)
+  const candidateNote = candidates.length
+    ? `Capitalised names in the scenes that are not in the cast yet (classify which are named people): ${candidates.join(', ')}`
+    : ''
   const schema = {
     type: 'object',
     additionalProperties: false,
@@ -273,7 +283,7 @@ async function discoverMissingNamedCast(
       characters: {
         ...SCRIPT_SCHEMA.properties.characters,
         description:
-          'Only named people mentioned in the scene text who are NOT in the existing cast. Include a person even if only one scene names them. Never repeat an existing character. Ignore places, titles, groups, and unnamed roles.'
+          'Only named people mentioned in the scene text who are NOT in the existing cast. Include a person even if only one scene names them. A named true identity, disguise, alter ego or reveal name is a missing person even if the cast already has the disguise name — return it as its own entry with its own identity and outfit. Never repeat an existing name. Ignore places, titles, groups, and unnamed roles.'
       }
     },
     required: ['characters']
@@ -281,12 +291,17 @@ async function discoverMissingNamedCast(
   try {
     const plan = await generateJson<ExtraCastPlan>({
       system:
-        'You audit the cast list of a video script. Find every person explicitly named in any scene story or narration who is missing from the cast. A person named in only one scene still counts. Ignore places, titles, groups, and unnamed roles such as "the stranger", "the king" or "the messenger". Return only missing named people; empty when everyone named is already in the cast.',
+        'You audit the cast list of a video script. Find every person explicitly named in any scene story or narration who is missing from the cast. A person named in only one scene still counts. A named true identity, disguise, alter ego or reveal name is a MISSING named character whenever it appears in the scene text, even when the story reveals they are the same person as an existing cast member: for example, if the cast has Halbrand and a scene names Sauron, return Sauron as its own character with a Sauron identity and outfit (mention the link to Halbrand in the identity). Never drop an identity because the model knows it is an alias. Ignore places, titles, groups, and unnamed roles such as "the stranger", "the king" or "the messenger". Return only missing named people; empty only when every named identity in the scenes is already in the cast.',
       prompt: [
-        cast.length ? `Existing cast (never repeat these):\n${cast.map((c) => `- ${c.name}: ${c.description}`).join('\n')}` : 'Existing cast: none.',
+        cast.length
+          ? `Existing cast (never repeat these names):\n${cast.map((c) => `- ${c.name}: ${c.description}`).join('\n')}`
+          : 'Existing cast: none.',
         `Script scenes:\n${text}`,
+        candidateNote,
         `Existing character names (lowercase): ${[...known].join(', ') || 'none'}`
-      ].join('\n\n'),
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
       schema,
       name: 'extra-cast'
     })
@@ -544,7 +559,7 @@ export async function generateVisuals(projectId: string, mode: 'missing' | 'all'
     '2b. Keep the place the same as the script says. If the story happens in an office, the setting must name that office interior (desks, computers, partitions, fluorescent lights, office windows); do not replace an indoor place with a street, a landscape or an outdoor scene unless the script moves there.',
     '3. Describe people plainly as humans. Do not use words an image model may read literally or as fantasy, such as Martian, alien, native, creature, mutant, hybrid or "-born", unless they really are not human; describe the difference concretely instead ("a human teenager, about 2.1 m tall, very slender, long limbs, normal human face").',
     '4. Clothing must suit the place and action: no spacesuits or helmets inside a pressurized room, a spacesuit outside on an airless surface, period clothing for history. A recurring character keeps their default outfit (source "reference") unless the scene needs something else; then use "custom" and describe the new outfit in full. Describe the clothing of every extra too.',
-    `5. Keep every named character visually consistent: reuse the existing characters exactly as given (same name, identity and outfit) and add any named person mentioned in the scene who is missing from the cast. The video has ${project.seriesId ? 'no fixed cap on named characters; cast follows the story' : `at most ${MAX_CHARACTERS} named characters in total`}; only unnamed background people are extras (figuran): describe them inside the scene's action, never name them in "characters" and NEVER add them to "wardrobe" — the Wardrobe array is only for the named/recurring characters.`,
+    `5. Keep every named character visually consistent: reuse the existing characters exactly as given (same name, identity and outfit) and add any named person mentioned in the scene who is missing from the cast. If a scene explicitly names a true identity, disguise, alter ego or reveal name (for example a hidden villain named Sauron), attach that named character from the cast; never silently substitute another character's name for an explicitly named different identity. The video has ${project.seriesId ? 'no fixed cap on named characters; cast follows the story' : `at most ${MAX_CHARACTERS} named characters in total`}; only unnamed background people are extras (figuran): describe them inside the scene's action, never name them in "characters" and NEVER add them to "wardrobe" — the Wardrobe array is only for the named/recurring characters.`,
     '5a. Wear the default outfit from the character card ONLY in scenes where the character does the same main activity as the story (a trail runner on a run). When a scene puts the character in another activity or role (the same runner teaching a class, at a wedding, sleeping, in the office, in the rain), the wardrobe entry MUST be source "custom" with the outfit that fits that scene, written with colours (e.g. light blue long-sleeve button-up shirt, dark trousers, black leather shoes). For an unchanged scene use source "reference" and copy the card outfit word for word.',
     '5b. Never describe clothes in "action" or "story". Action says what the person does and where they look; the outfit belongs in "wardrobe" only, so there is exactly one place that decides clothing.',
     project.category === 'tipografi'
