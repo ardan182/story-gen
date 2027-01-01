@@ -4,14 +4,14 @@ Dokumen ini adalah **sumber kebenaran tunggal** untuk status produk: apa yang su
 sedang dikerjakan, apa yang belum, dan keputusan yang mengikat. Dibaca oleh manusia dan AI agent
 (Dadang/Hermes, opencode, Claude Code) sebelum menyentuh kode, supaya konteks tidak hilang antar sesi.
 
-- Versi dokumen: 1.4 · 31 Desember 2026
+- Versi dokumen: 1.5 · 1 Januari 2027
 - Versi aplikasi saat ini: 1.0.0 (belum naik setelah rename)
 - App Canvas Gemini: **v6.0.0** (`https://share.gemini.google/VfNu3tEJijTh`) — mengirim lembar karakter sebagai
   `inlineData`; file sumber `C:\Users\ardan\Downloads\bq-canvas-v6.html` (`version: '6.0.0'`, `refs: true`).
   Link lama `BVwtQWKD7CDc` (v4.0.0) **jangan dipakai**.
 - Extension "Mesin Video Gen": **v0.7.2**, `SHARE_URL = https://share.gemini.google/VfNu3tEJijTh`
-- Skema DB: `user_version` **23** (migrasi additive; tabel baru `character_assets` untuk Asset Karakter)
-- Commit terakhir: `87dbd75` (31 Des 2026) — sudah **di-push** ke `main`; Home tanpa card buat di Proyek kamu, guard ide kosong, ikon tab format. Rangkaian sebelumnya: `881a9d7` (UI Character Sheet Maker: 6 kolom, sidebar tunggal, filter sejajar), `8c6654b` (Character Sheet Maker + Asset Karakter global), `4c14d2d` (pustaka Series/Video tunggal + halaman detail Series), `77e1a57` (window maximize), `6fd0261` (fix kedip pindah episode), `7e21a17` (Series Narasi + ekstensi Chrome v0.7.2).
+- Skema DB: `user_version` **25** (migrasi additive: `character_assets` + kolom `favorite`, `series.settings_json`, `projects.settings_custom`)
+- Commit terakhir fitur: `71930f9` (1 Jan 2027) — identitas asli/disguise masuk katalog pemeran (Sauron) + layout Storyboard responsif. Rangkaian terbaru: `bef8028` (pengaturan series diwariskan + premis panjang di Proyek dilipat), `c50fcf1` (referensi sheet upload, Ambil dari Asset Karakter, favorit/download/rename, PRD 1.4), `87dbd75` (Home tanpa card buat, guard ide kosong, ikon tab). Sebelumnya: `881a9d7`, `8c6654b`, `4c14d2d`, `77e1a57`, `6fd0261`, `7e21a17`.
 - Nama produk: **PABRIK CERITA** (`Pabrik Cerita`)
 - Repo: `https://github.com/ardan182/story-gen.git` (branch `main`)
 - Folder kerja: `D:\_ARDAN\_project\story generate`
@@ -476,7 +476,35 @@ dalam proyek tetap fullscreen tanpa sidebar; Pengaturan tetap memakai sidebar in
 - **UI/UX lain:** `DashboardLayout` memperbaiki sidebar dobel — tombol Narasi/Dialog/Motion hanya aktif saat `!section`; di halaman tool hanya item tool yang aktif. AppHeader `active="home"` tetap menandai Dashboard sebagai parent.
 - **Belum terbukti di PRD ini:** alur live upload foto → Canvas → sheet di Electron/Canvas; implementasi, typecheck, build, dan test kontrak lulus.
 
-## 4. Backlog berurutan (status per 31 Des 2026)
+### 3.24 Referensi lembar karakter & Asset Karakter (31 Des 2026 – 1 Jan 2027, `c50fcf1`)
+
+- **Upload manual sheet lebar:** `characters:setSheetFromFile` memotong panel wajah depan kiri-bawah (`nativeImage.crop`, `side = min(19% lebar, 45% tinggi)`) sebagai portrait asset terpisah (`meta.autoPortrait`) saat rasio gambar ≥1.45; upload square/portrait tetap memakai asset yang sama. `referenceSheets()` dedupe berdasarkan asset id; upload lama yang `portrait_asset_id = sheet_asset_id` di-crop saat runtime (`cropSheetFace`) lalu dikirim `(face close-up from sheet)` + `(full body and outfit)`. Prompt scene menegaskan panel referensi adalah sumber identitas.
+- **Ambil dari Asset Karakter:** tombol `Ambil dari Asset` di modal Lembar Karakter (empty state dan footer); picker memakai Modal yang sama (bukan modal bertumpuk), search nama tanpa filter template, grid 3 kolom; klik menyalin sheet + portrait ke aset proyek (`characters:setSheetFromAsset`, `characterAssetFilePaths`), konfirmasi bila mengganti sheet.
+- **Asset Karakter:** menu titik tiga per card (Lihat detail, favorit, Download sheet, Ganti nama, Hapus); favorit (`character_assets.favorite`) dipin paling atas tanpa filter; download via `dialog.showSaveDialog` (card: sheet; modal: sheet + portrait); rename modal; `CharacterModal` memindahkan semua `useState` sebelum early return (perbaikan modal blank/hooks).
+
+### 3.25 Pengaturan series diwariskan & premis series (1 Jan 2027, `bef8028`)
+
+- **Default series = Episode 1:** migrasi aditif `series.settings_json` + `projects.settings_custom`; `SeriesSettings` berisi `category, durationSec, language, aspectRatio, styleId, ttsProvider, ttsVoice, videoResolution`. `saveSnapshot()` mem-propagate perubahan settings Episode 1 ke semua episode dengan `settings_custom = 0`; episode >1 yang mengubah settings sendiri ditandai custom. `getBundle()` menjalankan `syncUntouchedEpisodeSettings()`: draft tanpa naskah/klip menyalin default series; episode lama berisi yang berbeda ditandai custom agar tidak tertimpa.
+- **UI:** banner status di kartu Series IdeaStep (“Pengaturan episode 1 otomatis dipakai untuk semua episode” / “Mengikuti pengaturan series dari Episode 1” / “Pengaturan episode ini khusus” + tombol `Ikuti pengaturan series` → `series:followSettings`).
+- **Premis panjang di SeriesDetail:** `line-clamp-3` + toggle `Lihat selengkapnya` / `Ringkas premis`, `whitespace-pre-line`, expanded dibatasi `max-h-[320px] overflow-y-auto scroll-thin`.
+- **Data lama:** episode draft 7–10 yang masih memakai voice `Charon` ikut default Episode 1 saat dibuka.
+
+### 3.26 Guard naskah/visual & identitas asli (Sauron) (1 Jan 2027, `71930f9` + repair backend)
+
+- **Rule “pesan” → smartphone:** rule 2a dipersempit ke kanal digital eksplisit; regex `\bpesan\b` dihapus dari `PLACE_WORDS` (ditambah `perpustakaan → library`); validasi era menolak smartphone/laptop/app/keyboard virtual pada dunia sejarah/fantasi dan pass koreksi mengganti dengan surat/gulungan/kurir.
+- **Generate ulang gambar:** untuk klip yang sudah punya gambar, `generateClipImage` menyusun ulang `visual_prompt` klip itu dari story + narasi terkini (`generateVisuals(..., onlyClipId)`) sebelum menggambar, bukan mengulang prompt lama.
+- **Pemeran bernama:** schema/prompt naskah mewajibkan semua orang bernama masuk `characters`; `discoverMissingNamedCast()` audit pasca-naskah + daftar nama kandidat; `applyVisuals()` fallback menempelkan karakter existing jika disebut di story/narasi.
+- **Identitas asli/disguise/alter ego:** schema + prompt naskah + prompt audit + rule visual menyatakan nama identitas asli/penyamaran/reveal adalah entry karakter terpisah bila disebut di episode (contoh Halbrand → Sauron), dengan look sendiri; visual planner tidak boleh mengganti identitas eksplisit dengan nama penyamaran.
+- **Repair backend data existing (lokal PC, 1 Jan 2027):** backup `studio-backup-before-sauron-*.db` dibuat; karakter **Sauron** (tanpa sheet) ditambahkan ke episode 5, 8, 9, 10; clip yang menyebut Sauron ditempel ke Sauron (ep5 sort 10; ep8 sort 4,20; ep9 sort 4,13,17,21; ep10 sort 2; di clip Sauron-only pemetaan Halbrand dilepas); baris Sauron ditambahkan ke `series_json.bible` ep8–10. Sheet Sauron dan generate ulang gambar klip terdampak tetap aksi user. Script repair sekali pakai sudah dihapus.
+- **Test:** `scripts/story-visual-guards-test.cjs`, `scripts/sauron-identity-test.cjs`.
+
+### 3.27 Layout Storyboard responsif (1 Jan 2027, `71930f9`)
+
+- **Penyebab terpotong:** root Storyboard `grid h-full grid-rows-[...]` memakai kolom implicit `auto`; baris Pemeran yang panjang (10 chip setelah Sauron + tombol generate) memperlebar halaman melewati viewport sehingga inspector kanan 540px terdorong keluar layar.
+- **Perbaikan:** root `min-w-0 grid-cols-1 overflow-hidden`; baris Pemeran `min-w-0 overflow-hidden`, strip karakter `flex-1 min-w-0 overflow-x-auto`, spacer dihapus, tombol aksi kanan `shrink-0`; layout utama `min-w-0`, inspector `clamp(360px,36vw,540px)`; grid kartu tetap 8 kolom (9:16) / 4 kolom (16:9) di `xl`, turun responsif (`4/5/6` dan `2/3`) di bawah `xl`; panel kanan `min-w-0 overflow-hidden`, preview `max-w-full`, footer `min-w-0 overflow-hidden` + teks `truncate`.
+- **Test:** `scripts/storyboard-layout-test.cjs`.
+
+## 4. Backlog berurutan (status per 1 Jan 2027)
 
 ### Fase A — Sambungkan extension ke aplikasi — ✅ SELESAI
 
@@ -513,6 +541,25 @@ Terbukti: app meminta gambar/naskah lewat extension tanpa membuka popup, hasil t
    masih memanggil node-gyp (butuh MSVC) — perlu keputusan: pasang Build Tools atau pakai prebuild N-API.
 7. Melengkapi gambar proyek lama: "Kisah Nyata Kelahiran iPhone" 29/33 klip belum bergambar,
    "Kenapa Hujan Itu Air?" 4/11 belum (batasi batch karena limit harian Canvas).
+
+### Fase E — Task & QA aktif (status per 1 Jan 2027)
+
+**Sudah selesai (kode + test):**
+- [x] Pengaturan series diwariskan dari Episode 1 (`settings_json`, `settings_custom`, follow settings).
+- [x] Premis series panjang dilipat di halaman detail Proyek/Series.
+- [x] Referensi sheet upload manual diperbaiki (crop portrait, dedupe reference) + `Ambil dari Asset`.
+- [x] Guard visual “pesan” → smartphone + validasi era + regenerate gambar refresh visual.
+- [x] Pemeran bernama & identitas asli/disguise (Sauron) masuk cast; repair data episode 5, 8, 9, 10 di backend.
+- [x] Layout Storyboard responsif; tidak memotong inspector di 1280×720/125%.
+- [x] Semua `scripts/*test*.cjs`, `npm run typecheck`, `npm run build`, `git diff --check` lulus.
+
+**Menunggu Ardan (uji live / tindak lanjut):**
+- [ ] Generate sheet **Sauron** di episode 5/8/9/10 lalu cek tampilan sheet.
+- [ ] Generate ulang gambar klip yang ditempel Sauron (ep5 sort 10; ep8 sort 4,20; ep9 sort 4,13,17,21; ep10 sort 2) dan cek konsistensi.
+- [ ] Uji live `Ambil dari Asset Karakter` dan upload manual sheet 16:9.
+- [ ] Uji live alur upload foto → Canvas → sheet di Character Sheet Maker.
+- [ ] Cek Storyboard ulang di jendela 1280×720 (125% Windows) dan layar lebar.
+- [ ] Uji live generasi episode baru: identitas asli/disguise otomatis jadi karakter baru.
 
 ## 5. Batasan & risiko yang harus diingat
 
