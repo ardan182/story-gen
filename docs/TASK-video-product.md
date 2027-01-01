@@ -1,6 +1,6 @@
 # TASK: Video Product + Product Sheet Maker + Asset Presenter + Asset Background
 
-**Status:** Siap implementasi — Opsi B lengkap (1 Jan 2027)  
+**Status:** Fase 1–2 selesai (contract test lulus; uji live Canvas pending) — 1 Jan 2027  
 **Estimasi:** 81 SP (~80–160 jam kerja)  
 **Keputusan pending:** 6 item (lihat bagian akhir)
 
@@ -59,26 +59,29 @@
 - [x] Tombol Simpan ke Asset Produk (disabled bila belum generate atau nama kosong)
 
 ### Task 2.3: UI Asset Produk
-- [ ] Tab "Asset Produk" — grid card
-- [ ] Card: cover sheet, nama, badge kategori, badge template, waktu
-- [ ] Search nama + filter kategori (dropdown)
-- [ ] Menu titik tiga: Lihat detail, Favorit, Download, Ganti nama, Hapus
-- [ ] Detail modal: preview sheet, foto sumber, metadata, Generate ulang, Duplikat, Hapus
-- [ ] Favorit pin atas
+- [x] Tab "Asset Produk" — grid card
+- [x] Card: cover sheet, nama, badge kategori, badge template, waktu
+- [x] Search nama + filter kategori (dropdown)
+- [x] Menu titik tiga: Lihat detail, Favorit, Download, Ganti nama, Hapus
+- [x] Detail modal: preview sheet, foto sumber, metadata, Generate ulang, Duplikat, Hapus
+- [x] Favorit pin atas
 
 ### Task 2.4: Canvas integration untuk Product Sheet
-- [ ] Update Canvas prompt untuk showcase produk (bukan karakter)
-- [ ] Tentukan output: 9 panel produk atau composite showcase
-- [ ] Test generate dengan berbagai template
-- [ ] Guard: produk tidak berubah bentuk/warna/logo
+- [x] Update Canvas prompt untuk showcase produk (bukan karakter)
+- [x] Tentukan output: sheet 16:9 composite showcase (fleksibel per template)
+- [ ] Test generate live dengan berbagai template — butuh Canvas tersambung + foto produk
+- [x] Guard: produk tidak berubah bentuk/warna/logo (prompt reference identity)
+
+Catatan: jalur Canvas sudah di-wire (`canvas.canvasImage`, queue `canvas`), tetapi generate live belum dijalankan.
 
 ### Task 2.5: Test Product Sheet Maker
-- [ ] Test upload 1–8 foto produk
-- [ ] Test generate dengan 3 template berbeda
-- [ ] Test simpan ke Asset Produk
-- [ ] Test search + filter kategori
-- [ ] Test favorit, download, duplikat, hapus
-- [ ] Test regenerate dari detail modal
+- [x] Contract test `scripts/product-assets-test.cjs` — DB migrations copy 25→29, wiring IPC/preload/API, UI markers
+- [ ] Test live upload 1–8 foto produk
+- [ ] Test live generate dengan 3 template berbeda
+- [ ] Test live simpan ke Asset Produk
+- [ ] Test live search + filter kategori
+- [ ] Test live favorit, download, duplikat, hapus
+- [ ] Test live regenerate dari detail modal
 
 ---
 

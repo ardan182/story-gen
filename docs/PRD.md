@@ -4,14 +4,14 @@ Dokumen ini adalah **sumber kebenaran tunggal** untuk status produk: apa yang su
 sedang dikerjakan, apa yang belum, dan keputusan yang mengikat. Dibaca oleh manusia dan AI agent
 (Dadang/Hermes, opencode, Claude Code) sebelum menyentuh kode, supaya konteks tidak hilang antar sesi.
 
-- Versi dokumen: 1.5 · 1 Januari 2027
+- Versi dokumen: 1.6 · 1 Januari 2027
 - Versi aplikasi saat ini: 1.0.0 (belum naik setelah rename)
 - App Canvas Gemini: **v6.0.0** (`https://share.gemini.google/VfNu3tEJijTh`) — mengirim lembar karakter sebagai
   `inlineData`; file sumber `C:\Users\ardan\Downloads\bq-canvas-v6.html` (`version: '6.0.0'`, `refs: true`).
   Link lama `BVwtQWKD7CDc` (v4.0.0) **jangan dipakai**.
 - Extension "Mesin Video Gen": **v0.7.2**, `SHARE_URL = https://share.gemini.google/VfNu3tEJijTh`
-- Skema DB: `user_version` **25** (migrasi additive: `character_assets` + kolom `favorite`, `series.settings_json`, `projects.settings_custom`)
-- Commit terakhir fitur: `71930f9` (1 Jan 2027) — identitas asli/disguise masuk katalog pemeran (Sauron) + layout Storyboard responsif. Rangkaian terbaru: `bef8028` (pengaturan series diwariskan + premis panjang di Proyek dilipat), `c50fcf1` (referensi sheet upload, Ambil dari Asset Karakter, favorit/download/rename, PRD 1.4), `87dbd75` (Home tanpa card buat, guard ide kosong, ikon tab). Sebelumnya: `881a9d7`, `8c6654b`, `4c14d2d`, `77e1a57`, `6fd0261`, `7e21a17`.
+- Skema DB: `user_version` **29** (migrasi additive: `character_assets` + `favorite`, `series.settings_json`, `projects.settings_custom`, lalu 4 tabel Video Product: `product_assets`, `presenter_assets`, `background_assets`, `video_products`)
+- Commit terakhir fitur: `4b53847` (1 Jan 2027) — Fase 2 Product Sheet Maker lengkap (regenerate sheet, detail modal, test) + fix migrasi `25→29`. Sebelumnya: `0038bbc` (Fase 1: 4 tabel + types + constants Video Product), `f03e6f7` (checklist), `334552f` (UI Product Sheet Maker), `4fa097b` (backend Product Assets), `71930f9` (identitas asli/disguise Sauron + layout Storyboard responsif), `bef8028`, `c50fcf1`.
 - Nama produk: **PABRIK CERITA** (`Pabrik Cerita`)
 - Repo: `https://github.com/ardan182/story-gen.git` (branch `main`)
 - Folder kerja: `D:\_ARDAN\_project\story generate`
@@ -658,7 +658,7 @@ TOOLS
 
 #### Database schema changes
 
-**Tabel baru (migrasi 25→26, additive):**
+**Tabel baru (migrasi 25→29, additive):**
 
 ```sql
 CREATE TABLE product_assets (
@@ -729,10 +729,18 @@ assets/ (repo)
 
 - **Canvas API:** perlu update prompt untuk Product Sheet (showcase produk), Presenter Sheet (foto orang realistic), dan Background (jika generate background bukan upload).
 - **Render engine:** reuse Motion editor, validasi apakah bisa handle overlay CTA, caption auto, dan audio mixing (narator + musik).
-- **Storage:** 3 folder baru + 4 tabel baru; user_version 25→26.
+- **Storage:** 3 folder baru + 4 tabel baru; user_version 25→29.
 - **UI complexity:** Video Product punya 5 step, masing-masing step butuh form/layout baru.
 - **Testing scope:** alur end-to-end dari upload produk sampai render MP4 butuh testing manual intensif.
 
+
+
+#### Status implementasi (1 Jan 2027)
+
+- ✅ **Fase 1 selesai** (`0038bbc`): migrasi `user_version 25→29` menambah `product_assets`, `presenter_assets`, `background_assets`, `video_products`; types + constants Video Product.
+- ✅ **Fase 2 Product Sheet Maker selesai** (`4b53847`): backend CRUD + generate via Canvas + regenerate dari asset tersimpan; UI 2 tab (Buat Sheet Produk, Asset Produk) dengan upload 1–8 foto, 12 gaya showcase, progress, draft stale guard, search/filter kategori, favorit, download, rename, duplikat, hapus, detail modal dengan foto sumber + preview sheet baru.
+- ✅ **Verifikasi**: `npm run typecheck`, `npm run build`, 28 `scripts/*test*.cjs` lulus; `scripts/product-assets-test.cjs` membuat DB in-memory + menguji wiring IPC/preload/API/UI; migrasi diuji pada salinan `studio.db` (25→29, 4 tabel muncul); backup DB live dibuat di `backups/studio-before-video-product-20270101130304.db`.
+- ⏳ **Belum live**: generate sheet produk lewat Canvas (butuh Canvas tersambung + foto produk nyata), upload/drag-drop, dan tombol-tombol UI belum diklik manusia. Setelah app di-restart, migrasi akan berjalan otomatis.
 
 ## 4. Backlog berurutan (status per 1 Jan 2027)
 
