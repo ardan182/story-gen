@@ -1,6 +1,6 @@
 # TASK: Video Product + Product Sheet Maker + Asset Presenter + Asset Background
 
-**Status:** Fase 1–4 selesai (contract test lulus; uji live Canvas/Background pending) — 1 Jan 2027  
+**Status:** Fase 1–5 selesai (contract test lulus; uji live Step Produk/Canvas pending) — 1 Jan 2027  
 **Estimasi:** 81 SP (~80–160 jam kerja)  
 **Keputusan pending:** 6 item (lihat bagian akhir)
 
@@ -164,58 +164,61 @@ Catatan: jalur Canvas sudah di-wire (`canvas.canvasImage`, queue `canvas`), teta
 **Estimasi:** 13 SP
 
 ### Task 5.1: Backend Video Product CRUD
-- [ ] `src/main/video-product.ts` — CRUD operations
-- [ ] `createVideoProduct(data)` — simpan project ke DB
-- [ ] `updateVideoProduct(id, data)` — update project
-- [ ] `listVideoProducts()`, `getVideoProduct(id)`, `deleteVideoProduct(id)`
-- [ ] `duplicateVideoProduct(id)`
-- [ ] IPC handlers `videoProduct:*`
-- [ ] Preload API `window.api.videoProduct.*`
+- [x] `src/main/video-product.ts` — CRUD + folder project `userData/video-products/<id>/`
+- [x] `createVideoProduct()` — draft project default (9:16, 30 detik, CTA keranjang kuning)
+- [x] `updateVideoProduct(id, patch)` — update field info produk, setting video, presenter/background
+- [x] `listVideoProducts()`, `getVideoProduct(id)`, `removeVideoProduct(id)`
+- [x] `duplicateVideoProduct(id)` — salin row + folder project
+- [x] Foto produk: `addVideoProductPhotos` (maks 8, resize 1600 JPEG), `removeVideoProductPhoto`, `promoteVideoProductPhoto`, `setVideoProductPhotosFromAsset`
+- [x] IPC handlers `videoProduct:*`
+- [x] Preload API `window.api.videoProduct.*`
+- [x] Protocol `studio://vprod` untuk file project
 
 ### Task 5.2: UI Dashboard Video Product
-- [ ] `src/renderer/src/pages/VideoProduct.tsx` — halaman utama
-- [ ] Header: title + tagline + tombol "+ Buat video product"
-- [ ] Grid card project: thumbnail, nama, status, format, durasi, waktu
-- [ ] Menu titik tiga: Buka, Duplikat, Ganti nama, Hapus
-- [ ] Route `/video-product` di router
-- [ ] Sidebar item "Video Product" aktif
+- [x] Dashboard di `src/renderer/src/pages/Product.tsx` (route `product`) + workspace `src/renderer/src/pages/video-product/VideoProductPage.tsx` (route `videoproduct`)
+- [x] Header: title + tagline + tombol "+ Buat video product"
+- [x] Grid card project: thumbnail foto utama, nama, status, format, durasi, waktu
+- [x] Menu titik tiga: Buka, Duplikat, Ganti nama, Hapus
+- [x] Route `videoproduct` dengan id di router; sidebar item "Video Product" aktif
+- [x] Pencarian nama video + empty state
 
 ### Task 5.3: UI Step Produk — layout 3 kolom
-- [ ] `src/renderer/src/pages/video-product/ProductStep.tsx`
-- [ ] Kolom kiri: upload 1–8 foto produk + tombol "Ambil dari Asset Produk"
-- [ ] Kolom tengah: form info produk (nama, kategori, harga, keunggulan, masalah, target, CTA) + setting video (format, durasi, bahasa, suara)
-- [ ] Kolom kanan: Gaya Video (format narasi, gaya visual, presenter, background)
-- [ ] Tombol "Simpan produk" + "Lanjut ke naskah"
+- [x] `src/renderer/src/pages/video-product/ProductStep.tsx`
+- [x] Kolom kiri: upload 1–8 foto produk (drag & drop, utama, hapus) + tombol "Ambil dari Asset Produk"
+- [x] Kolom tengah: form info produk (nama, kategori, harga, keunggulan, masalah, target, CTA) + setting video (format, durasi, bahasa, suara)
+- [x] Kolom kanan: Gaya Video (format narasi, gaya visual, presenter, background) + sticky
+- [x] Tombol "Simpan produk" + "Lanjut ke naskah" (validasi nama/kategori/foto)
+- [x] Stepper 5 tahap; tahap Naskah–Render masih placeholder menuju fase berikutnya
 
 ### Task 5.4: Picker "Ambil dari Asset Produk"
-- [ ] Modal picker Asset Produk
-- [ ] Grid card produk (sheet, nama, kategori)
-- [ ] Search + filter kategori
-- [ ] Pilih produk → copy foto produk ke project
-- [ ] Konfirmasi bila sudah ada foto
+- [x] Modal picker Asset Produk (`ProductPicker.tsx`)
+- [x] Grid card produk (sheet, nama, kategori)
+- [x] Search + filter kategori
+- [x] Pilih produk → copy foto produk ke project
+- [x] Konfirmasi bila sudah ada foto
 
 ### Task 5.5: Picker "Pilih Presenter"
-- [ ] Modal picker Asset Presenter
-- [ ] Grid card presenter (foto, nama, suara)
-- [ ] Search
-- [ ] Pilih presenter → assign ke project
-- [ ] Tombol "+ Upload presenter baru" → inline upload + simpan opsional
+- [x] Modal picker Asset Presenter (`PresenterPicker.tsx`)
+- [x] Grid card presenter (foto/sheet, nama, suara)
+- [x] Search + filter karakteristik suara
+- [x] Pilih presenter → assign + simpan ke project
+- [x] Shortcut "Buat presenter baru" membuka menu Asset Presenter (generate sheet tetap di menu terpisah, bukan inline di modal)
 
 ### Task 5.6: Picker "Pilih Background"
-- [ ] Modal picker Asset Background
-- [ ] Tab "Template" (10 built-in) dan "Background saya"
-- [ ] Grid card background
-- [ ] Pilih background → assign ke project
-- [ ] Tombol "+ Upload background baru" → inline upload + simpan opsional
+- [x] Modal picker Asset Background (`BackgroundPicker.tsx` dipakai ulang)
+- [x] Tab "Template" (10 built-in) dan "Background saya"
+- [x] Grid card background
+- [x] Pilih background → assign + simpan ke project
+- [x] Upload background baru tersedia inline di picker
 
 ### Task 5.7: Test Step Produk
-- [ ] Test upload foto produk manual
-- [ ] Test ambil dari Asset Produk
-- [ ] Test isi form info produk
-- [ ] Test pilih format narasi + gaya visual
-- [ ] Test pilih presenter (bila format = Presenter)
-- [ ] Test pilih background
-- [ ] Test simpan + navigasi ke step berikutnya
+- [x] Contract test `scripts/video-product-test.cjs` — schema, wiring, dashboard/step/picker markers
+- [ ] Test live buat project + buka workspace lewat tombol Buat video product
+- [ ] Test live upload foto produk manual + utama + hapus
+- [ ] Test live ambil dari Asset Produk + konfirmasi ganti foto
+- [ ] Test live isi form info produk + simpan
+- [ ] Test live pilih format narasi + gaya visual + presenter + background
+- [ ] Test live duplikat, ganti nama, hapus project
 
 ---
 
