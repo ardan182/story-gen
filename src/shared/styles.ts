@@ -370,7 +370,8 @@ export const VIDEO_VISUAL_STYLES = [
   { id: 'close-up', name: 'Close-up Detail', description: 'Zoom tekstur/fitur' },
   { id: 'pov', name: 'POV', description: 'First person user' },
   { id: 'flat-lay', name: 'Flat Lay', description: 'Produk dari atas, aesthetic' },
-  { id: 'split-screen', name: 'Split Screen', description: 'Before/after atau compare' }
+  { id: 'split-screen', name: 'Split Screen', description: 'Before/after atau compare' },
+  { id: 'faceless-unboxing', name: 'Faceless Unboxing', description: 'Tangan buka produk, aesthetic playful' }
 ] as const
 
 export const BACKGROUND_CATEGORIES = [

@@ -104,7 +104,9 @@ import {
   addVideoProductPhotos,
   createVideoProduct,
   duplicateVideoProduct,
+  generateVideoProductSceneImage,
   generateVideoProductScript,
+  generateVideoProductStoryboard,
   getVideoProduct,
   listVideoProducts,
   promoteVideoProductPhoto,
@@ -112,6 +114,7 @@ import {
   removeVideoProductPhoto,
   renameVideoProduct,
   saveVideoProductScript,
+  saveVideoProductStoryboard,
   setVideoProductPhotosFromAsset,
   updateVideoProduct
 } from './video-product'
@@ -712,6 +715,11 @@ export function registerIpc(): void {
   handle('videoProduct:remove', (id: string) => removeVideoProduct(id))
   handle('videoProduct:generateScript', (id: string, options: any) => generateVideoProductScript(id, options ?? {}))
   handle('videoProduct:saveScript', (id: string, script: any) => saveVideoProductScript(id, script))
+  handle('videoProduct:generateStoryboard', (id: string) => generateVideoProductStoryboard(id))
+  handle('videoProduct:saveStoryboard', (id: string, storyboard: any) => saveVideoProductStoryboard(id, storyboard))
+  handle('videoProduct:generateSceneImage', (id: string, sceneId: string) =>
+    generateVideoProductSceneImage(id, sceneId)
+  )
 
   handle('canvas:status', () => canvasStatus())
   handle('canvas:focusTab', () => canvasFocusTab())

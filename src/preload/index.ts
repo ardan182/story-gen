@@ -97,7 +97,10 @@ const api: StudioApi = {
     duplicate: call('videoProduct:duplicate'),
     remove: call('videoProduct:remove'),
     generateScript: call('videoProduct:generateScript'),
-    saveScript: call('videoProduct:saveScript')
+    saveScript: call('videoProduct:saveScript'),
+    generateStoryboard: call('videoProduct:generateStoryboard'),
+    saveStoryboard: call('videoProduct:saveStoryboard'),
+    generateSceneImage: call('videoProduct:generateSceneImage')
   },
   folders: {
     list: call('folders:list'),

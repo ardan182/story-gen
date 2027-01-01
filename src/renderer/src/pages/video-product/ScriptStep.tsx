@@ -115,10 +115,12 @@ function categoryName(id: string): string {
 
 export function ScriptStep({
   project,
-  onUpdated
+  onUpdated,
+  onNext
 }: {
   project: VideoProduct
   onUpdated: (project: VideoProduct) => void
+  onNext?: () => void
 }) {
   const toast = useApp((s) => s.toast)
   const initial = useMemo(() => parseScript(project.script_json), [project.id])
@@ -212,7 +214,7 @@ export function ScriptStep({
     }
     const saved = await saveCurrent(true)
     if (!saved) return
-    toast('info', 'Naskah tersimpan. Step Storyboard akan dibangun di fase berikutnya.')
+    onNext?.()
   }
 
   return (

@@ -12,6 +12,7 @@ import type {
   VideoProductInput,
   VideoProductScript,
   VideoProductScriptOptions,
+  VideoProductStoryboard,
   CharacterPatchEvent,
   ClipPatchEvent,
   ProjectPatchEvent,
@@ -129,6 +130,9 @@ export interface StudioApi {
     remove(id: string): Promise<void>
     generateScript(id: string, options?: VideoProductScriptOptions): Promise<VideoProduct>
     saveScript(id: string, script: VideoProductScript): Promise<VideoProduct>
+    generateStoryboard(id: string): Promise<VideoProduct>
+    saveStoryboard(id: string, storyboard: VideoProductStoryboard): Promise<VideoProduct>
+    generateSceneImage(id: string, sceneId: string): Promise<VideoProduct>
   }
   folders: {
     list(): Promise<Folder[]>

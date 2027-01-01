@@ -6,14 +6,21 @@ import type {
   ProductCategory,
   VideoProduct,
   VideoProductInput,
+  VideoProductScene,
+  VideoProductSceneType,
   VideoProductScript,
-  VideoProductScriptOptions
+  VideoProductScriptOptions,
+  VideoProductStoryboard
 } from '@shared/types'
 import { NARRATION_FORMATS, PRODUCT_CATEGORIES, VIDEO_VISUAL_STYLES } from '@shared/styles'
 import { getDb } from './db'
 import { productAssetFilePaths } from './product-assets'
 import { videoProductsRoot } from './paths'
 import { generateJson } from './services/llm'
+import * as canvas from './canvas'
+import { withQueueSlot } from './jobs'
+import { backgroundAssetAbsPath } from './background-assets'
+import { presenterAssetFilePaths } from './presenter-assets'
 
 interface Row {
   id: string
@@ -303,6 +310,258 @@ export function removeVideoProduct(id: string): void {
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+const VIDEO_SCRIPT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    scenes: {
+      type: 'array',
+      minItems: 3,
+      maxItems: 10,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          index: { type: 'integer', minimum: 1, maximum: 10 },
+          duration_sec: { type: 'number', minimum: 0.5, maximum: 60 },
+          scene_type: {
+            type: 'string',
+            enum: ['product-hero', 'close-up', 'cara-pakai', 'before-after', 'masalah', 'benefit', 'lifestyle', 'cta']
+          },
+          title: { type: 'string' },
+          narration: { type: 'string' },
+          visual_prompt: { type: 'string' },
+          overlay_text: { type: 'string' },
+          product_photo: { type: 'integer', minimum: 1, maximum: 8 }
+        },
+        required: ['index', 'duration_sec', 'scene_type', 'title', 'narration', 'visual_prompt', 'overlay_text', 'product_photo']
+      }
+    },
+    style_reference: { type: 'string' }
+  },
+  required: ['scenes', 'style_reference']
+}
+
+const VIDEO_SCENE_TYPES = new Set<VideoProductSceneType>([
+  'product-hero', 'close-up', 'cara-pakai', 'before-after', 'masalah', 'benefit', 'lifestyle', 'cta'
+])
+
+function validStoryboardScene(value: unknown): VideoProductScene | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const v = value as Record<string, unknown>
+  if (!Number.isFinite(Number(v.duration_sec)) || Number(v.duration_sec) <= 0) return null
+  const rawType = String(v.scene_type ?? '') as VideoProductSceneType
+  if (!VIDEO_SCENE_TYPES.has(rawType)) return null
+  const photo = Number(v.product_photo)
+  return {
+    id: randomUUID(),
+    index: Number(v.index),
+    duration_sec: Number(v.duration_sec),
+    scene_type: rawType,
+    title: str(v.title),
+    narration: str(v.narration),
+    visual_prompt: str(v.visual_prompt),
+    overlay_text: str(v.overlay_text),
+    product_photo: Number.isInteger(photo) && photo > 0 ? String(photo - 1) : null,
+    image_path: null,
+    image_status: 'none'
+  }
+}
+
+function readStoryboard(raw: string | null): VideoProductStoryboard | null {
+  if (!raw) return null
+  try {
+    const value = JSON.parse(raw) as Partial<VideoProductStoryboard>
+    if (!Array.isArray(value.scenes)) return null
+    return {
+      scenes: value.scenes.filter((s): s is VideoProductScene => !!s && typeof s === 'object'),
+      total_sec: Number(value.total_sec) || 0,
+      style_reference: typeof value.style_reference === 'string' ? value.style_reference : '',
+      generated_at: typeof value.generated_at === 'number' ? value.generated_at : undefined
+    }
+  } catch {
+    return null
+  }
+}
+
+function clampSceneCount(duration: number): [number, number] {
+  if (duration <= 15) return [3, 4]
+  if (duration <= 30) return [5, 6]
+  if (duration <= 45) return [6, 8]
+  return [8, 10]
+}
+
+function distributeSceneDurations(count: number, total: number): number[] {
+  const base = Math.floor((total / count) * 10) / 10
+  const values = Array.from({ length: count }, () => base)
+  const remainder = Math.round((total - base * count) * 10) / 10
+  values[values.length - 1] = Math.round((values[values.length - 1] + remainder) * 10) / 10
+  return values
+}
+
+function buildStoryboardPrompt(row: Row, script: VideoProductScript, photoCount: number): string {
+  const [min, max] = clampSceneCount(row.duration_sec)
+  const style = VIDEO_VISUAL_STYLES.find((s) => s.id === row.visual_style)
+  const refs = Array.from({ length: photoCount }, (_, i) => `Foto produk ${i + 1}${i === 0 ? ' (utama)' : ''}`).join(', ')
+  const isFaceless = row.visual_style === 'faceless-unboxing'
+  const styleRef = isFaceless
+    ? [
+        'GAYA REFERENSI: faceless unboxing playful, realistis, clean, aesthetic dan premium.',
+        'Tidak boleh ada wajah atau identitas orang; tangan boleh terlihat saat membuka kemasan atau memakai produk.',
+        'Produk harus menjadi fokus. Pertahankan bentuk, warna, ukuran, material, tekstur, motif, logo dan kemasan dari foto referensi; jangan mendesain ulang.',
+        'Gunakan doodle, sparkle, bubble, arrow atau mini infographic kecil yang tidak menutupi produk.',
+        'Urutan visual: paket tertutup/unboxing → buka/reveal → detail/fungsi → hero shot + CTA. Variasikan angle dan komposisi per scene.'
+      ].join(' ')
+    : `Gaya visual terpilih: ${style?.name ?? row.visual_style}. ${style?.description ?? ''}`
+  const narrationStyle = narrationGuidance(row.narration_format)
+  return [
+    `Buat storyboard iklan affiliate berbahasa ${row.language} untuk video format ${row.format}, durasi tepat ${row.duration_sec} detik.`,
+    `Produk: ${row.name} (${row.category}). Foto yang tersedia: ${refs}. Foto produk adalah referensi wajib dan sumber kebenaran untuk identitas produk.`,
+    row.price ? `Harga: ${row.price}.` : '',
+    row.problem ? `Masalah: ${row.problem}.` : '',
+    `Keunggulan: ${parseBenefits(row.benefits_json).join('; ') || 'tidak diberikan'}. Target pembeli: ${row.target_audience ?? 'umum'}. CTA: ${row.cta}.`,
+    `Naskah tersimpan:\n${formatScriptForPrompt(script)}`,
+    `Buat ${min}–${max} scene. Total durasi seluruh scene harus tepat ${row.duration_sec} detik. Scene pertama hook; scene terakhir CTA.`,
+    `Format narasi: ${narrationStyle}`,
+    styleRef,
+    'Setiap scene harus melanjutkan naskah tanpa menambah klaim produk yang tidak ada di brief. Bagi baris naskah menjadi bagian lisan yang utuh dan natural; jangan menghilangkan blok CTA.',
+    'visual_prompt harus berupa deskripsi visual untuk satu frame/still saja, tanpa instruksi membuat teks. overlay_text adalah teks pendek terpisah untuk nanti ditambahkan di editor; maksimal 6 kata dan boleh kosong.',
+    'product_photo adalah nomor foto referensi 1-based. Pilih foto yang paling relevan untuk tiap scene. Jangan menampilkan teks yang tidak ada di foto referensi.',
+    'style_reference ringkas dan menyebut gaya yang dipilih. Jangan memberi instruksi storyboard sheet atau membuat semua scene dalam satu gambar.'
+  ].filter(Boolean).join('\n\n')
+}
+
+function sceneImageDir(projectId: string): string {
+  const dir = join(projectDir(projectId), 'scenes')
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+function refFromFile(absPath: string, name: string): canvas.CanvasRef | null {
+  if (!existsSync(absPath)) return null
+  const img = nativeImage.createFromPath(absPath)
+  if (img.isEmpty()) return null
+  const size = img.getSize()
+  const longest = Math.max(size.width, size.height)
+  const maxPx = 1024
+  const out =
+    longest > maxPx
+      ? img.resize({
+          width: Math.round((size.width * maxPx) / longest),
+          height: Math.round((size.height * maxPx) / longest),
+          quality: 'good'
+        })
+      : img
+  return { name, dataUrl: `data:image/jpeg;base64,${out.toJPEG(85).toString('base64')}` }
+}
+
+function sceneRefs(projectId: string, row: Row, scene: VideoProductScene): canvas.CanvasRef[] {
+  const refs: canvas.CanvasRef[] = []
+  const photoIndex = Number(scene.product_photo)
+  const photos = parsePhotos(row.product_photos_json)
+  const photo = photos[photoIndex] ?? photos[0]
+  if (photo) {
+    const ref = refFromFile(join(photoDir(projectId), photo), 'EXACT PRODUCT REFERENCE — preserve product identity')
+    if (ref) refs.push(ref)
+  }
+  if (row.presenter_id && row.visual_style !== 'faceless-unboxing' && ['presenter', 'dialog', 'review'].includes(row.narration_format)) {
+    try {
+      const presenter = presenterAssetFilePaths(row.presenter_id)
+      const abs = presenter.portraitPath ?? presenter.sheetPath
+      if (abs) {
+        const ref = refFromFile(abs, 'Presenter identity reference')
+        if (ref) refs.push(ref)
+      }
+    } catch { /* optional stale reference */ }
+  }
+  if (row.background_id) {
+    try {
+      const ref = refFromFile(backgroundAssetAbsPath(row.background_id), 'Selected background reference')
+      if (ref) refs.push(ref)
+    } catch { /* optional stale reference */ }
+  }
+  return refs
+}
+
+export function getVideoProductStoryboard(projectId: string): VideoProductStoryboard | null {
+  return readStoryboard(rowOf(projectId).scenes_json)
+}
+
+export async function generateVideoProductStoryboard(projectId: string): Promise<VideoProduct> {
+  const row = rowOf(projectId)
+  const script = parseScript(row.script_json)
+  if (!script || !scriptTotalText(script)) throw new Error('Buat dan simpan naskah dulu sebelum membuat storyboard.')
+  const photos = parsePhotos(row.product_photos_json)
+  if (!photos.length) throw new Error('Unggah minimal satu foto produk sebelum membuat storyboard.')
+  const prompt = buildStoryboardPrompt(row, script, photos.length)
+  const result = await generateJson<{ scenes?: unknown[]; style_reference?: string }>({
+    system: 'You are a storyboard planner for short product affiliate videos. Return only valid JSON matching the schema. Use the provided script and product facts only. Never invent product claims. Keep visual prompts descriptive for one individual frame, not a multi-panel sheet.',
+    prompt,
+    schema: VIDEO_SCRIPT_SCHEMA,
+    name: 'video_product_storyboard'
+  })
+  const rawScenes = Array.isArray(result.scenes) ? result.scenes : []
+  if (rawScenes.length < 3 || rawScenes.length > 10) throw new Error('Storyboard harus berisi 3–10 scene. Coba buat ulang.')
+  const [min, max] = clampSceneCount(row.duration_sec)
+  if (rawScenes.length < min || rawScenes.length > max) throw new Error(`Untuk durasi ${row.duration_sec} detik, storyboard perlu ${min}–${max} scene. Coba buat ulang.`)
+  const scenes = rawScenes.map(validStoryboardScene)
+  if (scenes.some((s) => !s || !s.title || !s.visual_prompt)) throw new Error('Ada scene yang belum lengkap. Coba buat ulang storyboard.')
+  const valid = scenes as VideoProductScene[]
+  const durations = distributeSceneDurations(valid.length, row.duration_sec)
+  valid.forEach((scene, i) => { scene.index = i + 1; scene.duration_sec = durations[i] })
+  valid[valid.length - 1].scene_type = 'cta'
+  valid[valid.length - 1].narration = valid[valid.length - 1].narration || script.cta
+  valid[valid.length - 1].overlay_text = valid[valid.length - 1].overlay_text || row.cta
+  const storyboard: VideoProductStoryboard = {
+    scenes: valid,
+    total_sec: row.duration_sec,
+    style_reference: str(result.style_reference),
+    generated_at: Date.now()
+  }
+  getDb().prepare('UPDATE video_products SET scenes_json = ?, status = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(storyboard), 'storyboard-ready', Date.now(), projectId)
+  return getVideoProduct(projectId)
+}
+
+export function saveVideoProductStoryboard(projectId: string, storyboard: VideoProductStoryboard): VideoProduct {
+  rowOf(projectId)
+  if (!Array.isArray(storyboard.scenes) || storyboard.scenes.length < 1 || storyboard.scenes.length > 10) throw new Error('Storyboard harus berisi 1–10 scene.')
+  const scenes = storyboard.scenes.map((raw, i) => {
+    const s = validStoryboardScene(raw)
+    if (!s) throw new Error(`Data scene ${i + 1} tidak valid.`)
+    return { ...s, id: raw.id || s.id, index: i + 1, image_path: raw.image_path ?? null, image_status: raw.image_status ?? 'none' }
+  })
+  const total = Math.round(scenes.reduce((sum, s) => sum + s.duration_sec, 0) * 10) / 10
+  const clean: VideoProductStoryboard = { ...storyboard, scenes, total_sec: total, generated_at: storyboard.generated_at ?? Date.now() }
+  getDb().prepare('UPDATE video_products SET scenes_json = ?, status = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(clean), 'storyboard-ready', Date.now(), projectId)
+  return getVideoProduct(projectId)
+}
+
+export async function generateVideoProductSceneImage(projectId: string, sceneId: string): Promise<VideoProduct> {
+  const row = rowOf(projectId)
+  const storyboard = readStoryboard(row.scenes_json)
+  if (!storyboard) throw new Error('Buat storyboard dulu sebelum generate gambar scene.')
+  const scene = storyboard.scenes.find((s) => s.id === sceneId)
+  if (!scene) throw new Error('Scene tidak ditemukan.')
+  if (!scene.visual_prompt.trim()) throw new Error('Isi prompt visual scene dulu.')
+  const status = canvas.canvasStatus()
+  if (!status.connected) throw new Error('Canvas belum tersambung. Buka tab Canvas Gemini dulu lewat ekstensi Chrome.')
+  const refs = sceneRefs(projectId, row, scene)
+  if (refs.length && status.refs === false) throw new Error('Canvas yang terbuka belum mendukung foto referensi. Perbarui tab Canvas dulu.')
+  const result = await withQueueSlot('canvas', async (signal) => canvas.canvasImage(scene.visual_prompt, row.format, refs, signal))
+  if (!result?.data) throw new Error('Canvas selesai tanpa file gambar scene.')
+  const fileName = `scene-${String(scene.index).padStart(2, '0')}-${Date.now()}.png`
+  writeFileSync(join(sceneImageDir(projectId), fileName), Buffer.from(result.data, 'base64'))
+  scene.image_path = fileName
+  scene.image_status = 'ready'
+  const next = { ...storyboard, scenes: storyboard.scenes.map((s) => s.id === scene.id ? scene : s) }
+  getDb().prepare('UPDATE video_products SET scenes_json = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(next), Date.now(), projectId)
+  return getVideoProduct(projectId)
+}
+
+export function videoProductSceneImageUrl(projectId: string, fileName: string): string {
+  return `studio://vprod/${projectId}/scenes/${encodeURIComponent(fileName)}`
+}
+
 
 function parseScript(raw: string | null): VideoProductScript | null {
   if (!raw) return null
@@ -445,6 +704,10 @@ function actionInstruction(options: VideoProductScriptOptions): string {
     default:
       return ''
   }
+}
+
+export function parseVideoProductScriptInput(raw: string | null): VideoProductScript | null {
+  return parseScript(raw)
 }
 
 export async function generateVideoProductScript(

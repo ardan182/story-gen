@@ -668,6 +668,7 @@ export type VideoVisualStyle =
   | 'pov'
   | 'flat-lay'
   | 'split-screen'
+  | 'faceless-unboxing'
 
 export type BackgroundCategory = 'indoor' | 'outdoor' | 'studio' | 'abstract' | 'custom'
 
@@ -794,4 +795,35 @@ export type VideoProductScriptAction =
 export interface VideoProductScriptOptions {
   action?: VideoProductScriptAction
   tone?: string
+}
+
+export type VideoProductSceneType =
+  | 'product-hero'
+  | 'close-up'
+  | 'cara-pakai'
+  | 'before-after'
+  | 'masalah'
+  | 'benefit'
+  | 'lifestyle'
+  | 'cta'
+
+export interface VideoProductScene {
+  id: string
+  index: number
+  duration_sec: number
+  scene_type: VideoProductSceneType
+  title: string
+  narration: string
+  visual_prompt: string
+  overlay_text: string
+  product_photo: string | null
+  image_path?: string | null
+  image_status?: 'none' | 'ready' | 'failed'
+}
+
+export interface VideoProductStoryboard {
+  scenes: VideoProductScene[]
+  total_sec: number
+  style_reference?: string
+  generated_at?: number
 }
