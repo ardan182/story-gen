@@ -4,14 +4,14 @@ Dokumen ini adalah **sumber kebenaran tunggal** untuk status produk: apa yang su
 sedang dikerjakan, apa yang belum, dan keputusan yang mengikat. Dibaca oleh manusia dan AI agent
 (Dadang/Hermes, opencode, Claude Code) sebelum menyentuh kode, supaya konteks tidak hilang antar sesi.
 
-- Versi dokumen: 1.9 · 1 Januari 2027
+- Versi dokumen: 1.10 · 1 Januari 2027
 - Versi aplikasi saat ini: 1.0.0 (belum naik setelah rename)
 - App Canvas Gemini: **v6.0.0** (`https://share.gemini.google/VfNu3tEJijTh`) — mengirim lembar karakter sebagai
   `inlineData`; file sumber `C:\Users\ardan\Downloads\bq-canvas-v6.html` (`version: '6.0.0'`, `refs: true`).
   Link lama `BVwtQWKD7CDc` (v4.0.0) **jangan dipakai**.
 - Extension "Mesin Video Gen": **v0.7.2**, `SHARE_URL = https://share.gemini.google/VfNu3tEJijTh`
 - Skema DB: `user_version` **29** (migrasi additive: `character_assets` + `favorite`, `series.settings_json`, `projects.settings_custom`, lalu 4 tabel Video Product: `product_assets`, `presenter_assets`, `background_assets`, `video_products`)
-- Commit terakhir fitur: `ef1032c` (1 Jan 2027) — Fase 5 Video Product Step Produk (dashboard, CRUD project, upload/ambil foto, picker presenter/background, UI 3 kolom). Sebelumnya: `8f46ff6` (Fase 5 inti), `9a4368b` (Fase 4 Asset Background), `67e8b47` (Fase 3 Asset Presenter), `139e670` (perbaikan UI Product Sheet + generate Canvas), `4b53847` (Fase 2 Product Sheet + fix migrasi `25→29`), `0038bbc` (Fase 1), `71930f9` (Sauron + Storyboard responsif).
+- Commit terakhir fitur: `b834f50` (1 Jan 2027) — Fase 6 Video Product Step Naskah (generate LLM 5 blok, edit, opsi perbaikan, guard klaim). Sebelumnya: `ef1032c`/`8f46ff6` (Fase 5 Step Produk), `9a4368b` (Fase 4 Asset Background), `67e8b47` (Fase 3 Asset Presenter), `139e670` (perbaikan UI Product Sheet + generate Canvas), `4b53847` (Fase 2 Product Sheet + fix migrasi `25→29`), `0038bbc` (Fase 1), `71930f9` (Sauron + Storyboard responsif).
 - Nama produk: **PABRIK CERITA** (`Pabrik Cerita`)
 - Repo: `https://github.com/ardan182/story-gen.git` (branch `main`)
 - Folder kerja: `D:\_ARDAN\_project\story generate`
@@ -746,7 +746,10 @@ assets/ (repo)
 - ✅ **Fase 4 Asset Background selesai** (`9a4368b`): 10 template JPG 1080×1920 di `resources/backgrounds/` (placeholder abstrak, siap diganti foto real), seeding ke userData via `ensureBackgroundTemplates()`, backend upload/list/template/favorit/download/hapus (template protected), `studio://bglib`, picker modal `BackgroundPicker` (tab Template/Background saya, search, filter kategori, upload, detail) + entri uji di halaman Video Product placeholder, test `scripts/background-assets-test.cjs`; total 30 test lulus, typecheck + build lulus.
 - ⏳ **Belum live untuk Background**: upload background user, ganti template, favorit/download/hapus, dan tampilan template di picker belum diuji Ardan.
 - ✅ **Fase 5 Video Product Step Produk selesai** (`8f46ff6`, `ef1032c`): `video-product.ts` (CRUD project + folder `userData/video-products/<id>/`, foto produk maks 8 resize 1600 JPEG, ambil foto dari Asset Produk, duplikat folder, `studio://vprod`), dashboard `Product.tsx` (kartu project, buat/cari/duplikat/ganti nama/hapus), workspace `VideoProductPage` + stepper 5 tahap, `ProductStep` 3 kolom (Foto Produk / Info Produk / Gaya Video dengan picker Product, Presenter, Background), test `scripts/video-product-test.cjs`; total 31 test lulus, typecheck + build lulus.
-- ⏳ **Belum live untuk Step Produk**: buat project, upload/ambil foto, simpan info, pilih presenter/background, duplikat/hapus project belum diuji Ardan. Tahap Naskah–Render masih placeholder (Fase 6+).
+- ⏳ **Belum live untuk Step Produk**: buat project, upload/ambil foto, simpan info, pilih presenter/background, duplikat/hapus project belum diuji Ardan. Tahap Storyboard–Render masih placeholder (Fase 7+).
+- ✅ **Fase 6 Video Product Step Naskah selesai** (`b834f50`): backend `generateVideoProductScript` (LLM `generateJson`, prompt brief + format narasi + gaya visual + durasi, schema 5 blok hook/masalah/solusi/bukti/CTA, opsi full/regenerate/hook/soft/hard/short/urgency/no-medical/tone), `saveVideoProductScript`, `studio://vprod` tetap; UI `ScriptStep` 3 kolom (Brief Produk read-only, editor 5 blok editable + hitung kata/estimasi + hint klaim berbahaya, Opsi Naskah + gaya bahasa), stepper aktif Step Naskah, test `scripts/video-script-test.cjs`; total 32 test lulus, typecheck + build lulus.
+- ⏳ **Belum live untuk Step Naskah**: generate naskah via LLM (butuh kredensial/provider), edit/simpan, buat ulang hook, gaya bahasa, opsi soft/hard/short/urgency/no-medical belum diuji Ardan.
+- 📌 **Referensi visual**: Threads `@inisial_ands` (faceless unboxing playful, 5 scene 9:16, prompt storyboard sheet di balasan, hasil per scene via Google Flow) dicatat sebagai kandidat preset "Faceless Unboxing Playful" untuk Fase Storyboard; belum dijadikan preset aktif.
 
 ## 4. Backlog berurutan (status per 1 Jan 2027)
 

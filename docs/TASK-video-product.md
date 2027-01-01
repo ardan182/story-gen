@@ -1,6 +1,6 @@
 # TASK: Video Product + Product Sheet Maker + Asset Presenter + Asset Background
 
-**Status:** Fase 1–5 selesai (contract test lulus; uji live Step Produk/Canvas pending) — 1 Jan 2027  
+**Status:** Fase 1–6 selesai (contract test lulus; uji live Step Produk/Naskah/Canvas pending) — 1 Jan 2027  
 **Estimasi:** 81 SP (~80–160 jam kerja)  
 **Keputusan pending:** 6 item (lihat bagian akhir)
 
@@ -227,25 +227,33 @@ Catatan: jalur Canvas sudah di-wire (`canvas.canvasImage`, queue `canvas`), teta
 **Estimasi:** 8 SP
 
 ### Task 6.1: Backend generate script
-- [ ] `generateVideoProductScript(projectId)` — LLM generate script affiliate
-- [ ] Prompt template: hook, masalah, solusi, bukti, CTA
-- [ ] Input: info produk + format narasi + gaya visual + durasi
-- [ ] Output: script_json (5 blok editable)
-- [ ] Guard klaim berbahaya (hint, bukan validasi otomatis)
+- [x] `generateVideoProductScript(projectId, options)` — LLM generate script affiliate via `generateJson`
+- [x] Prompt template 5 blok: hook, masalah, solusi, bukti, CTA (`SCRIPT_SCHEMA`)
+- [x] Input: info produk + format narasi + gaya visual + durasi + bahasa + CTA
+- [x] Output: `script_json` (5 blok editable + estimated_sec + tone + generated_at); status `script-ready`
+- [x] Opsi: full/regenerate, hook (schema terpisah, blok lain dipertahankan), soft, hard, short, urgency, no-medical, tone
+- [x] `saveVideoProductScript(projectId, script)` untuk simpan editan manual
+- [x] Guard klaim berbahaya: instruksi prompt + hint regex di UI (bukan validasi otomatis)
 
 ### Task 6.2: UI Step Naskah — layout 3 kolom
-- [ ] `src/renderer/src/pages/video-product/ScriptStep.tsx`
-- [ ] Kolom kiri: brief read-only (produk, target, gaya, durasi, CTA)
-- [ ] Kolom tengah: struktur naskah (5 blok editable: hook, masalah, solusi, bukti, CTA)
-- [ ] Kolom kanan: opsi naskah (Buat ulang hook, Ubah gaya, Lebih soft/hard selling, Lebih singkat, Tambah urgency, Hindari klaim medis)
-- [ ] Tombol "Buat naskah" + "Buat ulang naskah" + "Lanjut ke storyboard"
+- [x] `src/renderer/src/pages/video-product/ScriptStep.tsx`
+- [x] Kolom kiri: brief read-only (produk, foto, kategori, harga, keunggulan, masalah, target, format, gaya, durasi, CTA)
+- [x] Kolom tengah: 5 blok editable (Hook, Masalah, Solusi, Bukti, CTA) + hitung kata/estimasi durasi + peringatan klaim
+- [x] Kolom kanan: opsi naskah (Buat ulang hook, pilih gaya bahasa + Ubah gaya, soft/hard selling, lebih singkat, urgency, hindari klaim medis)
+- [x] Tombol "Buat naskah" / "Buat ulang naskah", "Simpan naskah", "Lanjut ke storyboard"
+- [x] Stepper aktif sampai Naskah; buka project berstatus `script-ready` langsung ke Step Naskah
 
 ### Task 6.3: Test Step Naskah
-- [ ] Test generate naskah dari data produk
-- [ ] Test edit blok naskah
-- [ ] Test buat ulang hook
-- [ ] Test ubah gaya bahasa
-- [ ] Test simpan + navigasi
+- [x] Contract test `scripts/video-script-test.cjs` — tipe, schema, wiring IPC/preload/API, marker UI
+- [ ] Test live generate naskah dari data produk (butuh kredensial LLM; belum dijalankan)
+- [ ] Test live edit blok naskah + simpan
+- [ ] Test live buat ulang hook
+- [ ] Test live ubah gaya bahasa + opsi soft/hard/short/urgency/no-medical
+- [ ] Test live peringatan klaim berbahaya
+- [ ] Test live navigasi Step Produk → Naskah → simpan
+
+### Catatan referensi gaya visual (Fase 7)
+- Referensi Threads `@inisial_ands` (faceless unboxing playful, 5 scene 9:16 10 detik, prompt storyboard sheet di balasan; hasil akhir dibuat per scene via Google Flow). Jadi kandidat preset "Faceless Unboxing Playful" + acuan prompt visual di Fase Storyboard, bukan pengganti gaya yang sudah ada.
 
 ---
 
