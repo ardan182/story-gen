@@ -91,6 +91,15 @@ import {
   savePresenterAsset,
   togglePresenterFavorite
 } from './presenter-assets'
+import {
+  downloadBackgroundAsset,
+  getBackgroundAsset,
+  getBackgroundTemplates,
+  listBackgroundAssets,
+  removeBackgroundAsset,
+  toggleBackgroundFavorite,
+  uploadBackground
+} from './background-assets'
 import { generateNarration, syncCaptions, translateCaptions } from './narration'
 import { cancelDownload, downloadModel, openModelFolder, removeModel, whisperStatus } from './whisper'
 import { assetAbsPath, projectsRoot } from './paths'
@@ -660,6 +669,17 @@ export function registerIpc(): void {
       throw new Error((err as Error)?.message ?? String(err))
     }
   })
+
+  // Background assets (Video Product)
+  handle('backgroundAssets:list', () => listBackgroundAssets())
+  handle('backgroundAssets:getTemplates', () => getBackgroundTemplates())
+  handle('backgroundAssets:get', (id: string) => getBackgroundAsset(id))
+  handle('backgroundAssets:upload', (input: { dataUrl: string; name: string; category: string }) =>
+    uploadBackground(input.dataUrl, input.name, input.category)
+  )
+  handle('backgroundAssets:remove', (id: string) => removeBackgroundAsset(id))
+  handle('backgroundAssets:toggleFavorite', (id: string) => toggleBackgroundFavorite(id))
+  handle('backgroundAssets:download', (id: string) => downloadBackgroundAsset(id))
 
   handle('canvas:status', () => canvasStatus())
   handle('canvas:focusTab', () => canvasFocusTab())

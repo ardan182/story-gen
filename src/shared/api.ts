@@ -7,6 +7,7 @@ import type {
   CharacterAssetProgress,
   ProductAsset,
   PresenterAsset,
+  BackgroundAsset,
   CharacterPatchEvent,
   ClipPatchEvent,
   ProjectPatchEvent,
@@ -100,6 +101,15 @@ export interface StudioApi {
     rename(id: string, name: string): Promise<PresenterAsset>
     downloadSheet(id: string): Promise<void>
     downloadPortrait(id: string): Promise<void>
+  }
+  backgroundAssets: {
+    list(): Promise<BackgroundAsset[]>
+    getTemplates(): Promise<BackgroundAsset[]>
+    get(id: string): Promise<BackgroundAsset>
+    upload(input: { dataUrl: string; name: string; category: string }): Promise<BackgroundAsset>
+    remove(id: string): Promise<void>
+    toggleFavorite(id: string): Promise<BackgroundAsset>
+    download(id: string): Promise<void>
   }
   folders: {
     list(): Promise<Folder[]>

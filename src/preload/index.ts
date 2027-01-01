@@ -75,6 +75,15 @@ const api: StudioApi = {
     downloadSheet: call('presenterAssets:downloadSheet'),
     downloadPortrait: call('presenterAssets:downloadPortrait')
   },
+  backgroundAssets: {
+    list: call('backgroundAssets:list'),
+    getTemplates: call('backgroundAssets:getTemplates'),
+    get: call('backgroundAssets:get'),
+    upload: call('backgroundAssets:upload'),
+    remove: call('backgroundAssets:remove'),
+    toggleFavorite: call('backgroundAssets:toggleFavorite'),
+    download: call('backgroundAssets:download')
+  },
   folders: {
     list: call('folders:list'),
     create: call('folders:create'),

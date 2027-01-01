@@ -55,6 +55,26 @@ export function presenterLibraryUrl(relPath: string): string {
   return `studio://presenterlib/${rel}`
 }
 
+/** Global background assets for Video Product. */
+export function backgroundLibraryRoot(): string {
+  const dir = join(dataDir(), 'background-assets')
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+/** URL for a file stored relative to backgroundLibraryRoot(), served by studio://bglib/... */
+export function backgroundLibraryUrl(relPath: string): string {
+  const rel = relPath.split(/[\\/]/).map(encodeURIComponent).join('/')
+  return `studio://bglib/${rel}`
+}
+
+/** Built-in background templates shipped with the app. */
+export function backgroundTemplatesDir(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'backgrounds')
+    : join(app.getAppPath(), 'resources', 'backgrounds')
+}
+
 export function projectDir(projectId: string): string {
   const dir = join(projectsRoot(), projectId)
   mkdirSync(dir, { recursive: true })
