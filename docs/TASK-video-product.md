@@ -50,13 +50,13 @@
 - [ ] Progress event `event:productAssets`
 
 ### Task 2.2: UI Buat Sheet Produk
-- [ ] `src/renderer/src/pages/ProductSheetMaker.tsx` — parent dengan 2 tab
-- [ ] Tab "Buat Sheet Produk" — form upload 1–8 foto + nama + kategori + deskripsi + template picker
-- [ ] Reuse `PhotoUpload` component (atau fork untuk max 8 foto)
-- [ ] Reuse `StylePicker` dengan `PRODUCT_SHOWCASE_STYLES` dan `columns={6}`
-- [ ] Tombol Generate + progress + preview hasil
-- [ ] Status basi bila input berubah setelah generate
-- [ ] Tombol Simpan ke Asset Produk (disabled bila belum generate atau nama kosong)
+- [x] `src/renderer/src/pages/ProductSheetMaker.tsx` — parent dengan 2 tab
+- [x] Tab "Buat Sheet Produk" — form upload 1–8 foto + nama + kategori + deskripsi + template picker
+- [x] Upload drag/drop + reorder foto (max 8)
+- [x] Grid `PRODUCT_SHOWCASE_STYLES` (12 gaya showcase)
+- [x] Tombol Generate + progress + preview hasil
+- [x] Status basi bila input berubah setelah generate
+- [x] Tombol Simpan ke Asset Produk (disabled bila belum generate atau nama kosong)
 
 ### Task 2.3: UI Asset Produk
 - [ ] Tab "Asset Produk" — grid card
