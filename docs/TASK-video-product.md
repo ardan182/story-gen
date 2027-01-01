@@ -1,6 +1,6 @@
 # TASK: Video Product + Product Sheet Maker + Asset Presenter + Asset Background
 
-**Status:** Fase 1–7 selesai (contract test lulus; uji live Step Produk/Naskah/Storyboard/Canvas pending) — 1 Jan 2027  
+**Status:** Fase 1–8 selesai (contract test lulus; uji live Step Produk–Render/Canvas/TTS pending) — 1 Jan 2027  
 **Estimasi:** 81 SP (~80–160 jam kerja)  
 **Keputusan pending:** 6 item (lihat bagian akhir)
 
@@ -296,35 +296,39 @@ Catatan: jalur Canvas sudah di-wire (`canvas.canvasImage`, queue `canvas`), teta
 **Estimasi:** 13 SP
 
 ### Task 8.1: UI Step Editor
-- [ ] `src/renderer/src/pages/video-product/EditorStep.tsx`
-- [ ] Reuse Motion editor layout
-- [ ] Panel Audio: narator, musik, volume, fade
-- [ ] Panel Caption: gaya, ukuran, warna, posisi, highlight kata, auto dari narasi
-- [ ] Panel Overlay: headline, harga, badge diskon, teks promo, logo
-- [ ] Panel Product CTA: CTA akhir, posisi, durasi tampil, gaya badge
-- [ ] Tombol "Lanjut ke render"
+- [x] `src/renderer/src/pages/video-product/EditorStep.tsx`
+- [x] Layout 3 kolom ala editor Cerita: rail tab 84px + preview + inspector 360px + strip scene bawah
+- [x] Panel Audio: narator AI on/off, suara dari Step Produk, volume, musik (picker file), volume, fade
+- [x] Panel Caption: aktif/nonaktif, gaya basic/bold/boxed, ukuran, warna, warna highlight, highlight kata, posisi
+- [x] Panel Overlay: headline, harga, badge promo
+- [x] Panel Product CTA: teks, posisi, durasi tampil, gaya pill/banner/bold
+- [x] Autosave pengaturan editor ke `editor.json` per project
+- [x] Tombol "Lanjut ke render" (buka panel render) + tab Render header
 
 ### Task 8.2: Panel Render (dipicu tombol Render di kanan atas)
-- [ ] Tidak ada tab Render terpisah; tab workspace hanya 1 Produk–2 Naskah–3 Storyboard–4 Editor
-- [ ] Tombol Render di kanan atas membuka panel/modal render dari Step Editor
-- [ ] Panel render: format, resolusi (720p/1080p), durasi, scene, audio, caption
-- [ ] Opsi: 24/30 fps, folder output, nama file (default: nama-produk-angle-01.mp4)
-- [ ] Tombol "Render MP4"
-- [ ] Progress render: menyiapkan scene, menyusun audio, membakar caption, menggabungkan MP4
-- [ ] Setelah selesai: tombol Putar video, Buka folder, Render ulang, Buat versi lain
+- [x] Tidak ada tab Render terpisah; tab workspace hanya 1 Produk–2 Naskah–3 Storyboard–4 Editor
+- [x] Tombol Render di kanan atas membuka modal `RenderModal`; tombol "Lanjut ke render" di Editor juga membuka modal yang sama
+- [x] Panel render: format/durasi/scene, resolusi 720p/1080p, fps 24/30, nama file (default nama-produk-angle-01.mp4)
+- [x] Tombol "Render MP4"/"Render ulang"
+- [x] Progress render: preparing → audio → scene → captions → encode → done (% dan pesan)
+- [x] Setelah selesai: preview video, Putar video, Buka folder, Unduh MP4, Render ulang, Buat versi lain
+- Catatan: folder output tetap folder project (`userData/video-products/<id>/`), belum ada pilihan folder eksternal; Unduh MP4 memakai dialog simpan.
 
 ### Task 8.3: Backend render engine
-- [ ] `renderVideoProduct(projectId, options)` — render MP4
-- [ ] Reuse Motion render engine (validasi dulu apakah bisa handle overlay CTA + caption auto + audio mixing)
-- [ ] Progress event
-- [ ] Output: video-products/<id>/output.mp4
+- [x] `renderVideoProduct(projectId, options, onProgress)` di `src/main/video-product-render.ts`
+- [x] Pipeline FFmpeg sendiri (tidak reuse langsung exporter Motion karena terikat ProjectBundle): Gemini TTS per scene + cache WAV, encode scene H.264/AAC, concat, caption/overlay/CTA via ASS libass, musik + amix/fade
+- [x] Progress event `event:videoProductRender` + requestId
+- [x] Output MP4 di `video-products/<id>/<nama-file>.mp4`; DB `output_path`, status `rendered`
+- [x] `getVideoProductEditorSettings`/`saveVideoProductEditorSettings` via `editor.json`, `pickVideoProductMusic`
+- [x] FFmpeg build sudah dicek punya filter ass/drawtext/amix/concat
 
 ### Task 8.4: Test Step Editor & Render
-- [ ] Test atur audio, caption, overlay, CTA
-- [ ] Test render MP4
-- [ ] Test progress render
-- [ ] Test putar video hasil
-- [ ] Test buat versi lain (duplikasi)
+- [x] Contract test `scripts/video-editor-test.cjs` — tipe, setting editor, pipeline render, event IPC/preload/API, marker UI Editor & RenderModal
+- [ ] Test live atur audio, caption, overlay, CTA
+- [ ] Test live render MP4 (720p/1080p, 24/30 fps)
+- [ ] Test live progress render
+- [ ] Test live putar video hasil + buka folder + unduh
+- [ ] Test live buat versi lain (duplikasi)
 
 ---
 
