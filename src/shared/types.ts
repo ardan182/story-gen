@@ -827,3 +827,50 @@ export interface VideoProductStoryboard {
   style_reference?: string
   generated_at?: number
 }
+
+export interface VideoProductCaptionSettings {
+  enabled: boolean
+  style: 'basic' | 'bold' | 'boxed'
+  size: 'kecil' | 'sedang' | 'besar'
+  color: string
+  highlight_color: string
+  position: 'atas' | 'tengah' | 'bawah'
+  highlight_words: boolean
+}
+
+export interface VideoProductOverlaySettings {
+  headline: string
+  price: string
+  promo_badge: string
+}
+
+export interface VideoProductCtaSettings {
+  text: string
+  position: 'atas' | 'tengah' | 'bawah'
+  duration_sec: number
+  style: 'pill' | 'banner' | 'bold'
+}
+
+export interface VideoProductEditorSettings {
+  narrator_enabled: boolean
+  narrator_volume: number
+  music_file: string | null
+  music_volume: number
+  music_fade: boolean
+  caption: VideoProductCaptionSettings
+  overlay: VideoProductOverlaySettings
+  cta: VideoProductCtaSettings
+}
+
+export interface VideoProductRenderOptions {
+  resolution: 720 | 1080
+  fps: 24 | 30
+  fileName?: string
+}
+
+export interface VideoProductRenderProgress {
+  requestId: string
+  progress: number
+  message: string
+  stage: 'preparing' | 'audio' | 'scene' | 'captions' | 'encode' | 'done'
+}

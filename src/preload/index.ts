@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { EVENTS, type StudioApi } from '../shared/api'
+import type { VideoProduct, VideoProductRenderOptions } from '../shared/types'
 
 const call =
   <T>(channel: string) =>
@@ -100,7 +101,15 @@ const api: StudioApi = {
     saveScript: call('videoProduct:saveScript'),
     generateStoryboard: call('videoProduct:generateStoryboard'),
     saveStoryboard: call('videoProduct:saveStoryboard'),
-    generateSceneImage: call('videoProduct:generateSceneImage')
+    generateSceneImage: call('videoProduct:generateSceneImage'),
+    getEditor: call('videoProduct:getEditor'),
+    saveEditor: call('videoProduct:saveEditor'),
+    pickMusic: call('videoProduct:pickMusic'),
+    render: (id: string, options: VideoProductRenderOptions, requestId: string): Promise<VideoProduct> =>
+      call<VideoProduct>('videoProduct:render')({ id, options, requestId }),
+    openOutput: call('videoProduct:openOutput'),
+    openOutputFolder: call('videoProduct:openOutputFolder'),
+    downloadOutput: call('videoProduct:downloadOutput')
   },
   folders: {
     list: call('folders:list'),
@@ -216,7 +225,8 @@ const api: StudioApi = {
     canvas: listen(EVENTS.canvas),
     characterAssets: listen(EVENTS.characterAssets),
     productAssets: listen(EVENTS.productAssets),
-    presenterAssets: listen(EVENTS.presenterAssets)
+    presenterAssets: listen(EVENTS.presenterAssets),
+    videoProductRender: listen(EVENTS.videoProductRender)
   }
 }
 

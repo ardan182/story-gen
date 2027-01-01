@@ -103,6 +103,7 @@ import {
 import {
   addVideoProductPhotos,
   createVideoProduct,
+  downloadVideoProductOutput,
   duplicateVideoProduct,
   generateVideoProductSceneImage,
   generateVideoProductScript,
@@ -123,6 +124,14 @@ import { cancelDownload, downloadModel, openModelFolder, removeModel, whisperSta
 import { assetAbsPath, projectsRoot } from './paths'
 import { inheritPreviousSeriesReferences } from './series-inherit'
 import { detachVoice, splitClip } from './editing'
+import {
+  getVideoProductEditorSettings,
+  openVideoProductOutput,
+  openVideoProductOutputFolder,
+  pickVideoProductMusic,
+  renderVideoProduct,
+  saveVideoProductEditorSettings
+} from './video-product-render'
 import { emit } from './events'
 import { EVENTS } from '@shared/api'
 import {
@@ -719,6 +728,31 @@ export function registerIpc(): void {
   handle('videoProduct:saveStoryboard', (id: string, storyboard: any) => saveVideoProductStoryboard(id, storyboard))
   handle('videoProduct:generateSceneImage', (id: string, sceneId: string) =>
     generateVideoProductSceneImage(id, sceneId)
+  )
+  handle('videoProduct:getEditor', (id: string) => getVideoProductEditorSettings(id))
+  handle('videoProduct:saveEditor', (id: string, settings: any) => saveVideoProductEditorSettings(id, settings))
+  handle('videoProduct:pickMusic', (id: string) => pickVideoProductMusic(id))
+  handle('videoProduct:openOutput', (id: string) => openVideoProductOutput(id))
+  handle('videoProduct:openOutputFolder', (id: string) => openVideoProductOutputFolder(id))
+  handle('videoProduct:downloadOutput', (id: string) => downloadVideoProductOutput(id))
+  ipcMain.handle(
+    'videoProduct:render',
+    async (e, input: { id: string; options: any; requestId: string }) => {
+      try {
+        return await renderVideoProduct(input.id, input.options, (progress, message, stage) => {
+          if (!e.sender.isDestroyed()) {
+            e.sender.send(EVENTS.videoProductRender, {
+              requestId: input.requestId,
+              progress,
+              message,
+              stage
+            })
+          }
+        })
+      } catch (err) {
+        throw new Error((err as Error)?.message ?? String(err))
+      }
+    }
   )
 
   handle('canvas:status', () => canvasStatus())

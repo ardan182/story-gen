@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Check, Film, Play } from 'lucide-react'
+import { ArrowLeft, Check, Play } from 'lucide-react'
 import type { VideoProduct } from '@shared/types'
 import { Badge, Button, Spinner, cx } from '../../components/ui'
 import { errorText, relativeTime } from '../../lib/format'
@@ -8,6 +8,8 @@ import { useApp } from '../../store/app'
 import { ProductStep } from './ProductStep'
 import { ScriptStep } from './ScriptStep'
 import { StoryboardStep } from './StoryboardStep'
+import { EditorStep } from './EditorStep'
+import { RenderModal } from './RenderModal'
 
 const STEPS = [
   { id: 1, label: 'Produk' },
@@ -97,35 +99,13 @@ function CanvasStatus() {
   )
 }
 
-function EditorPlaceholder({ onBack }: { onBack: () => void }) {
-  return (
-    <div className="flex h-full items-center justify-center px-6 py-10">
-      <div className="flex max-w-[460px] flex-col items-center gap-4 text-center">
-        <span className="flex size-12 items-center justify-center rounded-2xl border border-line bg-surface text-ink-2">
-          <Film className="size-6" />
-        </span>
-        <div>
-          <h2 className="font-display text-2xl font-bold">Editor</h2>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">
-            Step Editor (audio narator, caption, overlay, musik, dan transisi) akan dibangun di fase berikutnya. Storyboard
-            kamu sudah tersimpan.
-          </p>
-        </div>
-        <Button variant="secondary" onClick={onBack}>
-          Kembali ke Storyboard
-        </Button>
-      </div>
-    </div>
-  )
-}
-
 export function VideoProductPage({ id }: { id: string }) {
-  const toast = useApp((s) => s.toast)
   const go = useApp((s) => s.go)
   const [project, setProject] = useState<VideoProduct | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [step, setStep] = useState(1)
+  const [renderOpen, setRenderOpen] = useState(false)
 
   useEffect(() => {
     setLoading(true)
@@ -217,7 +197,7 @@ export function VideoProductPage({ id }: { id: string }) {
             variant="primary"
             size="sm"
             icon={<Play className="size-4" />}
-            onClick={() => toast('info', 'Render MP4 tersedia setelah Step Editor selesai (fase berikutnya).')}
+            onClick={() => setRenderOpen(true)}
           >
             Render
           </Button>
@@ -252,10 +232,18 @@ export function VideoProductPage({ id }: { id: string }) {
           ) : step === 3 ? (
             <StoryboardStep project={project} onUpdated={setProject} onNext={() => setStep(4)} />
           ) : (
-            <EditorPlaceholder onBack={() => setStep(3)} />
+            <EditorStep project={project} onOpenRender={() => setRenderOpen(true)} />
           )
         ) : null}
       </main>
+      {project && (
+        <RenderModal
+          open={renderOpen}
+          onClose={() => setRenderOpen(false)}
+          project={project}
+          onUpdated={setProject}
+        />
+      )}
     </div>
   )
 }

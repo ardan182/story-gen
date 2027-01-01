@@ -13,6 +13,9 @@ import type {
   VideoProductScript,
   VideoProductScriptOptions,
   VideoProductStoryboard,
+  VideoProductEditorSettings,
+  VideoProductRenderOptions,
+  VideoProductRenderProgress,
   CharacterPatchEvent,
   ClipPatchEvent,
   ProjectPatchEvent,
@@ -133,6 +136,13 @@ export interface StudioApi {
     generateStoryboard(id: string): Promise<VideoProduct>
     saveStoryboard(id: string, storyboard: VideoProductStoryboard): Promise<VideoProduct>
     generateSceneImage(id: string, sceneId: string): Promise<VideoProduct>
+    getEditor(id: string): Promise<VideoProductEditorSettings>
+    saveEditor(id: string, settings: VideoProductEditorSettings): Promise<VideoProductEditorSettings>
+    pickMusic(id: string): Promise<VideoProductEditorSettings>
+    render(id: string, options: VideoProductRenderOptions, requestId: string): Promise<VideoProduct>
+    openOutput(id: string): Promise<void>
+    openOutputFolder(id: string): Promise<void>
+    downloadOutput(id: string): Promise<void>
   }
   folders: {
     list(): Promise<Folder[]>
@@ -276,6 +286,7 @@ export interface StudioApi {
     characterAssets(cb: (e: CharacterAssetProgress) => void): () => void
     productAssets(cb: (e: CharacterAssetProgress) => void): () => void
     presenterAssets(cb: (e: CharacterAssetProgress) => void): () => void
+    videoProductRender(cb: (e: VideoProductRenderProgress) => void): () => void
   }
 }
 
@@ -290,5 +301,6 @@ export const EVENTS = {
   canvas: 'event:canvas',
   characterAssets: 'event:characterAssets',
   productAssets: 'event:productAssets',
-  presenterAssets: 'event:presenterAssets'
+  presenterAssets: 'event:presenterAssets',
+  videoProductRender: 'event:videoProductRender'
 } as const
