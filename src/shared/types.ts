@@ -623,3 +623,128 @@ export interface CharacterAssetProgress {
   progress: number
   message: string
 }
+
+// ============================================================================
+// VIDEO PRODUCT TYPES (added 1 Jan 2027)
+// ============================================================================
+
+export type ProductCategory =
+  | 'skincare'
+  | 'makeup'
+  | 'fashion'
+  | 'food'
+  | 'electronics'
+  | 'home'
+  | 'health'
+  | 'books'
+  | 'toys'
+  | 'services'
+  | 'other'
+
+export type ProductShowcaseStyleId =
+  | 'clean-white'
+  | 'lifestyle-natural'
+  | 'flat-lay'
+  | 'minimalist'
+  | 'premium-luxury'
+  | 'ecommerce'
+  | 'outdoor-bright'
+  | 'warm-cozy'
+  | 'tech-futuristic'
+  | 'pastel-soft'
+  | 'bold-vibrant'
+  | 'hands-in-use'
+
+export type NarrationFormat = 'vo' | 'presenter' | 'dialog' | 'asmr' | 'tutorial' | 'review'
+
+export type VideoVisualStyle =
+  | 'selfie-mirror'
+  | 'unboxing'
+  | 'ugc'
+  | 'product-hero'
+  | 'lifestyle'
+  | 'hands-demo'
+  | 'close-up'
+  | 'pov'
+  | 'flat-lay'
+  | 'split-screen'
+
+export type BackgroundCategory = 'indoor' | 'outdoor' | 'studio' | 'abstract' | 'custom'
+
+export type VoiceCharacteristic =
+  | 'casual'
+  | 'profesional'
+  | 'energik'
+  | 'tenang'
+  | 'hangat'
+  | 'authoritative'
+
+export type VideoProductStatus =
+  | 'draft'
+  | 'script-ready'
+  | 'storyboard-ready'
+  | 'ready-to-render'
+  | 'rendered'
+
+export interface ProductAsset {
+  id: string
+  name: string
+  category: ProductCategory
+  description: string | null
+  style_id: ProductShowcaseStyleId
+  sheet_path: string
+  photos_json: string // JSON array of photo file names
+  created_at: number
+  updated_at: number
+  favorite: number
+}
+
+export interface PresenterAsset {
+  id: string
+  name: string
+  description: string | null
+  voice_note: VoiceCharacteristic | null
+  sheet_path: string
+  portrait_path: string | null
+  photos_json: string // JSON array of photo file names
+  created_at: number
+  updated_at: number
+  favorite: number
+}
+
+export interface BackgroundAsset {
+  id: string
+  name: string
+  category: BackgroundCategory
+  is_template: number
+  file_path: string
+  created_at: number
+  updated_at: number
+  favorite: number
+}
+
+export interface VideoProduct {
+  id: string
+  name: string
+  product_photos_json: string // JSON array
+  category: ProductCategory
+  price: string | null
+  benefits_json: string | null // JSON array of benefit strings
+  problem: string | null
+  target_audience: string | null
+  cta: string
+  format: AspectRatio
+  duration_sec: number
+  language: string
+  narrator_voice: string
+  narration_format: NarrationFormat
+  visual_style: VideoVisualStyle
+  presenter_id: string | null
+  background_id: string | null
+  script_json: string | null // JSON object with hook/problem/solution/proof/cta
+  scenes_json: string | null // JSON array of scene objects
+  status: VideoProductStatus
+  output_path: string | null
+  created_at: number
+  updated_at: number
+}

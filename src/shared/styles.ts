@@ -269,3 +269,136 @@ export const VISUAL_STYLES: VisualStyle[] = [
 export function getStyle(id: string): VisualStyle {
   return VISUAL_STYLES.find((s) => s.id === id) ?? VISUAL_STYLES[0]
 }
+
+// ============================================================================
+// VIDEO PRODUCT CONSTANTS (added 1 Jan 2027)
+// ============================================================================
+
+export const PRODUCT_CATEGORIES = [
+  { id: 'skincare', name: 'Skincare' },
+  { id: 'makeup', name: 'Makeup' },
+  { id: 'fashion', name: 'Fashion & Accessories' },
+  { id: 'food', name: 'Food & Beverage' },
+  { id: 'electronics', name: 'Electronics & Gadgets' },
+  { id: 'home', name: 'Home & Living' },
+  { id: 'health', name: 'Health & Fitness' },
+  { id: 'books', name: 'Books & Stationery' },
+  { id: 'toys', name: 'Toys & Hobbies' },
+  { id: 'services', name: 'Services' },
+  { id: 'other', name: 'Other' }
+] as const
+
+export const PRODUCT_SHOWCASE_STYLES = [
+  {
+    id: 'clean-white',
+    name: 'Clean White Studio',
+    prompt: 'White seamless background, soft shadow, professional studio lighting, product centered'
+  },
+  {
+    id: 'lifestyle-natural',
+    name: 'Lifestyle Natural',
+    prompt: 'Natural setting with wooden table, greenery, soft natural light, lifestyle composition'
+  },
+  {
+    id: 'flat-lay',
+    name: 'Flat Lay Aesthetic',
+    prompt: 'Bird\'s eye view, organized layout, aesthetic arrangement, flat lay photography'
+  },
+  {
+    id: 'minimalist',
+    name: 'Minimalist Modern',
+    prompt: 'Clean composition, negative space, modern aesthetic, minimal elements'
+  },
+  {
+    id: 'premium-luxury',
+    name: 'Premium Luxury',
+    prompt: 'Dark background, dramatic lighting, high-end luxury feel, sophisticated'
+  },
+  {
+    id: 'ecommerce',
+    name: 'E-commerce Standard',
+    prompt: 'Pure white background, center product, online shop style, clean product photography'
+  },
+  {
+    id: 'outdoor-bright',
+    name: 'Outdoor Bright',
+    prompt: 'Natural outdoor light, bright fresh vibe, outdoor setting, vibrant colors'
+  },
+  {
+    id: 'warm-cozy',
+    name: 'Warm Cozy',
+    prompt: 'Warm tone, cozy setting with wood and soft textiles, comfortable atmosphere'
+  },
+  {
+    id: 'tech-futuristic',
+    name: 'Tech Futuristic',
+    prompt: 'Gradient background, tech vibe, futuristic elements, modern technology aesthetic'
+  },
+  {
+    id: 'pastel-soft',
+    name: 'Pastel Soft',
+    prompt: 'Pastel color palette, soft lighting, feminine gentle aesthetic'
+  },
+  {
+    id: 'bold-vibrant',
+    name: 'Bold Vibrant',
+    prompt: 'Vibrant colors, energetic composition, bold eye-catching style'
+  },
+  {
+    id: 'hands-in-use',
+    name: 'Hands In Use',
+    prompt: 'Product being used, hands demonstration, context of use, lifestyle demo'
+  }
+] as const
+
+export const NARRATION_FORMATS = [
+  { id: 'vo', name: 'Voice Over', description: 'Narasi tanpa orang, fokus produk' },
+  { id: 'presenter', name: 'Presenter', description: 'Orang bicara ke kamera' },
+  { id: 'dialog', name: 'Dialog', description: '2 orang ngobrol tentang produk' },
+  { id: 'asmr', name: 'ASMR', description: 'Suara lembut, detail, minim musik' },
+  { id: 'tutorial', name: 'Tutorial', description: 'Step-by-step demo cara pakai' },
+  { id: 'review', name: 'Review Jujur', description: 'Testimonial personal' }
+] as const
+
+export const VIDEO_VISUAL_STYLES = [
+  { id: 'selfie-mirror', name: 'Selfie Mirror', description: 'Rekam depan cermin, casual' },
+  { id: 'unboxing', name: 'Unboxing', description: 'Tangan buka paket, reaction' },
+  { id: 'ugc', name: 'UGC Style', description: 'Autentik, tidak terlalu rapi' },
+  { id: 'product-hero', name: 'Product Hero', description: 'Produk fokus utama, clean' },
+  { id: 'lifestyle', name: 'Lifestyle', description: 'Produk di setting sehari-hari' },
+  { id: 'hands-demo', name: 'Hands Demo', description: 'Tangan demo cara pakai' },
+  { id: 'close-up', name: 'Close-up Detail', description: 'Zoom tekstur/fitur' },
+  { id: 'pov', name: 'POV', description: 'First person user' },
+  { id: 'flat-lay', name: 'Flat Lay', description: 'Produk dari atas, aesthetic' },
+  { id: 'split-screen', name: 'Split Screen', description: 'Before/after atau compare' }
+] as const
+
+export const BACKGROUND_CATEGORIES = [
+  { id: 'indoor', name: 'Indoor' },
+  { id: 'outdoor', name: 'Outdoor' },
+  { id: 'studio', name: 'Studio' },
+  { id: 'abstract', name: 'Abstract' },
+  { id: 'custom', name: 'Custom' }
+] as const
+
+export const VOICE_CHARACTERISTICS = [
+  { id: 'casual', name: 'Casual' },
+  { id: 'profesional', name: 'Profesional' },
+  { id: 'energik', name: 'Energik' },
+  { id: 'tenang', name: 'Tenang' },
+  { id: 'hangat', name: 'Hangat' },
+  { id: 'authoritative', name: 'Authoritative' }
+] as const
+
+export const BACKGROUND_TEMPLATES = [
+  { id: 'kamar-aesthetic', name: 'Kamar Aesthetic', category: 'indoor' as const },
+  { id: 'meja-minimalis', name: 'Meja Minimalis Putih', category: 'indoor' as const },
+  { id: 'studio-putih', name: 'Studio Putih Polos', category: 'studio' as const },
+  { id: 'outdoor-taman', name: 'Outdoor/Taman', category: 'outdoor' as const },
+  { id: 'cafe-resto', name: 'Cafe/Resto', category: 'indoor' as const },
+  { id: 'kamar-mandi', name: 'Kamar Mandi Modern', category: 'indoor' as const },
+  { id: 'kitchen-dapur', name: 'Kitchen/Dapur', category: 'indoor' as const },
+  { id: 'bookshelf', name: 'Bookshelf Background', category: 'indoor' as const },
+  { id: 'gradient', name: 'Gradient Solid Color', category: 'abstract' as const },
+  { id: 'bedroom-cozy', name: 'Bedroom Cozy', category: 'indoor' as const }
+] as const

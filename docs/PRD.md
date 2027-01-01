@@ -520,8 +520,11 @@ CERITA
 TOOLS
   Character Sheet Maker
     ├─ Buat Sheet (karakter fiksi)
-    ├─ Asset Karakter
-    └─ Asset Presenter (orang untuk video) ← BARU
+    └─ Asset Karakter
+  
+  Asset Presenter ← BARU (menu terpisah, untuk video product)
+    ├─ Buat Sheet Presenter
+    └─ Asset Presenter
   
   Product Sheet Maker ← BARU
     ├─ Buat Sheet Produk
@@ -531,8 +534,6 @@ TOOLS
   Autoclip
   Sound to Text
 ```
-
-**Catatan:** Asset Presenter bisa jadi tab ketiga di Character Sheet Maker atau submenu terpisah — menunggu keputusan.
 
 #### Product Sheet Maker (analog Character Sheet)
 
@@ -577,7 +578,7 @@ TOOLS
 
 #### Asset Presenter (orang untuk video)
 
-**Lokasi:** tab ketiga di Character Sheet Maker atau submenu terpisah (menunggu keputusan).
+**Lokasi:** menu terpisah di TOOLS (bukan tab Character Sheet Maker, karena fungsi berbeda).
 
 **Form Buat Presenter:**
 - Upload 1–5 foto presenter (JPG/PNG/WebP, maks 6 MB)
@@ -715,7 +716,7 @@ assets/ (repo)
 
 #### Keputusan final (1 Jan 2027)
 
-1. **Asset Presenter:** tab ketiga di Character Sheet Maker (konsisten dengan Asset Karakter). ✅
+1. **Asset Presenter:** menu terpisah di TOOLS (bukan tab di Character Sheet Maker, karena fungsi berbeda: character untuk fiksi vs presenter untuk video product). ✅
 2. **Asset Background:** modal picker langsung (tidak perlu menu sidebar sendiri). ✅
 3. **Preset kombinasi:** preset di halaman awal Video Product, tombol "Kustom sendiri" untuk advanced user. ✅
 4. **Scope fase pertama:** langsung lengkap dengan Presenter (semua 6 format narasi + 10 gaya visual + 10 preset). ✅

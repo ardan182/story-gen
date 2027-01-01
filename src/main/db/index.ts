@@ -316,7 +316,82 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE series ADD COLUMN settings_json TEXT;
   ALTER TABLE projects ADD COLUMN settings_custom INTEGER NOT NULL DEFAULT 0;
-  `
+  ,
+  // Product assets for Product Sheet Maker
+  \`
+  CREATE TABLE product_assets (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT,
+    style_id TEXT NOT NULL,
+    sheet_path TEXT NOT NULL,
+    photos_json TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    favorite INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX product_assets_updated ON product_assets(updated_at);
+  \`,
+  // Presenter assets for video product
+  \`
+  CREATE TABLE presenter_assets (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    voice_note TEXT,
+    sheet_path TEXT NOT NULL,
+    portrait_path TEXT,
+    photos_json TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    favorite INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX presenter_assets_updated ON presenter_assets(updated_at);
+  \`,
+  // Background assets for video product
+  \`
+  CREATE TABLE background_assets (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    is_template INTEGER NOT NULL DEFAULT 0,
+    file_path TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    favorite INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX background_assets_updated ON background_assets(updated_at);
+  \`,
+  // Video product projects
+  \`
+  CREATE TABLE video_products (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    product_photos_json TEXT NOT NULL,
+    category TEXT NOT NULL,
+    price TEXT,
+    benefits_json TEXT,
+    problem TEXT,
+    target_audience TEXT,
+    cta TEXT NOT NULL,
+    format TEXT NOT NULL,
+    duration_sec INTEGER NOT NULL,
+    language TEXT NOT NULL,
+    narrator_voice TEXT NOT NULL,
+    narration_format TEXT NOT NULL,
+    visual_style TEXT NOT NULL,
+    presenter_id TEXT REFERENCES presenter_assets(id) ON DELETE SET NULL,
+    background_id TEXT REFERENCES background_assets(id) ON DELETE SET NULL,
+    script_json TEXT,
+    scenes_json TEXT,
+    status TEXT NOT NULL,
+    output_path TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX video_products_updated ON video_products(updated_at);
+  \``
 ]
 
 export function getDb(): Database.Database {

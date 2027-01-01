@@ -97,7 +97,7 @@
 - [ ] Progress event `event:presenterAssets`
 
 ### Task 3.2: UI Asset Presenter
-- [ ] Lokasi: tab ketiga di Character Sheet Maker
+- [ ] Lokasi: menu terpisah di TOOLS (bukan tab Character Sheet Maker)
 - [ ] Form upload 1–5 foto + nama + deskripsi + karakteristik suara
 - [ ] Generate sheet presenter (Canvas)
 - [ ] Grid library: card foto presenter, nama, badge suara, waktu
