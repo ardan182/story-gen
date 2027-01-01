@@ -4,6 +4,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readFileSync,
   readdirSync,
   rmSync,
   writeFileSync
@@ -185,6 +186,31 @@ export async function generateProductSheet(
       sheetUrl: `studio://prodlib/drafts/${draftId}/sheet.png`
     }
   })
+}
+
+export async function generateProductSheetFromSaved(
+  id: string,
+  onProgress: ProductProgress
+): Promise<{ draftId: string; sheetUrl: string }> {
+  const r = rowOf(id)
+  const photos = parsePhotos(r.photos_json)
+  if (photos.length === 0) throw new Error('Foto produk tidak ditemukan untuk sheet ini')
+
+  const dir = assetDir(id)
+  const dataUrls = photos.map((photo) => {
+    const abs = join(dir, photo)
+    if (!existsSync(abs)) throw new Error(`Foto produk tidak ditemukan: ${photo}`)
+    return `data:image/jpeg;base64,${readFileSync(abs).toString('base64')}`
+  })
+
+  return generateProductSheet(
+    dataUrls,
+    r.name,
+    r.category as ProductCategory,
+    r.description,
+    r.style_id as ProductShowcaseStyleId,
+    onProgress
+  )
 }
 
 function buildProductSheetPrompt(

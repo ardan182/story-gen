@@ -52,6 +52,7 @@ const api: StudioApi = {
     list: call('productAssets:list'),
     generate: call('productAssets:generate'),
     saveNew: call('productAssets:saveNew'),
+    regenerate: call('productAssets:regenerate'),
     replaceSheet: call('productAssets:replaceSheet'),
     get: call('productAssets:get'),
     duplicate: call('productAssets:duplicate'),

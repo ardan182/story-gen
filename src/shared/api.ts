@@ -77,6 +77,7 @@ export interface StudioApi {
     list(): Promise<ProductAsset[]>
     generate(input: { requestId: string; name: string; category: string; description: string | null; styleId: string; photos: string[] }): Promise<{ draftId: string; sheetUrl: string }>
     saveNew(input: { draftId: string; name: string; category: string; description: string | null; styleId: string }): Promise<ProductAsset>
+    regenerate(input: { requestId: string; assetId: string }): Promise<{ draftId: string; sheetUrl: string }>
     replaceSheet(input: { assetId: string; draftId: string }): Promise<ProductAsset>
     get(id: string): Promise<ProductAsset>
     duplicate(id: string): Promise<ProductAsset>

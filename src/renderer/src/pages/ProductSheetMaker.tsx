@@ -56,6 +56,19 @@ function requestId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
+function parsePhotoNames(raw: string): string[] {
+  try {
+    const list = JSON.parse(raw) as unknown
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function sheetSrc(asset: ProductAsset): string {
+  return `studio://prodlib/${asset.id}/${asset.sheet_path}?v=${asset.updated_at}`
+}
+
 export function ProductSheetMaker() {
   const toast = useApp((s) => s.toast)
   const canvas = useCanvasStatus()
@@ -85,6 +98,10 @@ export function ProductSheetMaker() {
   const [renamingAsset, setRenamingAsset] = useState<ProductAsset | null>(null)
   const [renameText, setRenameText] = useState('')
   const [renameSaving, setRenameSaving] = useState(false)
+  const activeRegen = useRef<string | null>(null)
+  const [regenBusy, setRegenBusy] = useState(false)
+  const [regenProgress, setRegenProgress] = useState<ProductProgress | null>(null)
+  const [regenDraft, setRegenDraft] = useState<ProductDraft | null>(null)
 
   const refreshAssets = async (): Promise<void> => {
     setAssetsLoading(true)
@@ -103,11 +120,21 @@ export function ProductSheetMaker() {
 
   useEffect(() => {
     const off = window.api.on.productAssets((e: ProductProgress) => {
-      if (activeRequest.current !== e.requestId) return
-      setProgress(e)
+      if (activeRequest.current === e.requestId) {
+        setProgress(e)
+        return
+      }
+      if (activeRegen.current === e.requestId) setRegenProgress(e)
     })
     return off
   }, [])
+
+  useEffect(() => {
+    activeRegen.current = null
+    setRegenDraft(null)
+    setRegenProgress(null)
+    setRegenBusy(false)
+  }, [selected?.id])
 
   const photoKey = photos.map((p) => p.id).join('|')
   const draftStale = !!draft && (
@@ -315,6 +342,45 @@ export function ProductSheetMaker() {
       await window.api.productAssets.downloadSheet(id)
     } catch (e) {
       toast('error', errorText(e))
+    }
+  }
+
+  const startRegen = async (asset: ProductAsset): Promise<void> => {
+    if (regenBusy) return
+    const req = requestId()
+    activeRegen.current = req
+    setRegenBusy(true)
+    setRegenDraft(null)
+    setRegenProgress({ requestId: req, progress: 0.02, message: 'Menyiapkan…' })
+    try {
+      const result = await window.api.productAssets.regenerate({ requestId: req, assetId: asset.id })
+      if (activeRegen.current === req) setRegenDraft(result)
+    } catch (e) {
+      if (activeRegen.current === req) toast('error', errorText(e))
+    } finally {
+      if (activeRegen.current === req) {
+        setRegenBusy(false)
+        setRegenProgress(null)
+      }
+    }
+  }
+
+  const applyRegen = async (asset: ProductAsset): Promise<void> => {
+    if (!regenDraft || regenBusy) return
+    setBusyAsset(asset.id)
+    try {
+      const updated = await window.api.productAssets.replaceSheet({
+        assetId: asset.id,
+        draftId: regenDraft.draftId
+      })
+      setAssets((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))
+      setSelected(updated)
+      setRegenDraft(null)
+      toast('success', 'Sheet produk diperbarui.')
+    } catch (e) {
+      toast('error', errorText(e))
+    } finally {
+      setBusyAsset(null)
     }
   }
 
@@ -544,7 +610,7 @@ export function ProductSheetMaker() {
                         onClick={() => setSelected(asset)}
                       >
                         <img
-                          src={`studio://prodlib/${asset.id}/${asset.sheet_path}`}
+                          src={sheetSrc(asset)}
                           alt={asset.name}
                           className="h-full w-full object-cover"
                         />
@@ -553,10 +619,15 @@ export function ProductSheetMaker() {
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex-1 min-w-0">
                             <h3 className="truncate font-medium">{asset.name}</h3>
-                            <p className="text-xs text-muted">
-                              {PRODUCT_CATEGORIES.find((c) => c.id === asset.category)?.name || asset.category}
-                            </p>
-                            <p className="text-xs text-muted">{relativeTime(asset.updated_at)}</p>
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted">
+                                {PRODUCT_CATEGORIES.find((c) => c.id === asset.category)?.name || asset.category}
+                              </span>
+                              <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted">
+                                {PRODUCT_SHOWCASE_STYLES.find((s) => s.id === asset.style_id)?.name || asset.style_id}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-xs text-muted">{relativeTime(asset.updated_at)}</p>
                           </div>
                           <div className="flex gap-1">
                             {asset.favorite === 1 && <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />}
@@ -597,7 +668,7 @@ export function ProductSheetMaker() {
         <Modal open onClose={() => setSelected(null)} title={selected.name}>
           <div className="space-y-4">
             <img
-              src={`studio://prodlib/${selected.id}/${selected.sheet_path}`}
+              src={sheetSrc(selected)}
               alt={selected.name}
               className="w-full rounded-lg"
             />
@@ -621,14 +692,86 @@ export function ProductSheetMaker() {
                 <p className="text-sm">{selected.description}</p>
               </div>
             )}
+            {parsePhotoNames(selected.photos_json).length > 0 && (
+              <div>
+                <p className="mb-2 text-sm text-muted">Foto sumber</p>
+                <div className="grid grid-cols-4 gap-2">
+                  {parsePhotoNames(selected.photos_json).map((photo) => (
+                    <img
+                      key={photo}
+                      src={`studio://prodlib/${selected.id}/${photo}`}
+                      alt={photo}
+                      className="aspect-square w-full rounded object-cover"
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {regenBusy && regenProgress && (
+              <div className="rounded-lg border border-border p-3">
+                <Progress value={regenProgress.progress * 100} />
+                <p className="mt-2 text-sm text-muted">{regenProgress.message}</p>
+              </div>
+            )}
+
+            {regenDraft && (
+              <div className="rounded-lg border border-border p-3">
+                <p className="mb-2 text-sm font-medium">Preview sheet baru</p>
+                <img src={regenDraft.sheetUrl} alt="Sheet baru" className="w-full rounded" />
+                <div className="mt-3 flex gap-2">
+                  <Button
+                    onClick={() => void applyRegen(selected)}
+                    disabled={busyAsset === selected.id}
+                    className="flex-1"
+                  >
+                    Simpan ganti sheet
+                  </Button>
+                  <Button onClick={() => setRegenDraft(null)} variant="secondary">
+                    Batal
+                  </Button>
+                </div>
+              </div>
+            )}
+
             <div className="flex gap-2">
-              <Button onClick={() => downloadSheet(selected.id)} variant="secondary" className="flex-1">
+              <Button
+                onClick={() => void startRegen(selected)}
+                disabled={!canvas.connected || regenBusy}
+                variant="secondary"
+                className="flex-1"
+                title={!canvas.connected ? 'Canvas belum tersambung' : undefined}
+              >
+                <Sparkles className="mr-2 h-4 w-4" />
+                Generate ulang
+              </Button>
+              <Button onClick={() => void downloadSheet(selected.id)} variant="secondary" className="flex-1">
                 <Download className="mr-2 h-4 w-4" />
                 Download Sheet
               </Button>
-              <Button onClick={() => duplicate(selected.id)} variant="secondary" className="flex-1">
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void duplicate(selected.id)} variant="secondary" className="flex-1">
                 <Copy className="mr-2 h-4 w-4" />
                 Duplikat
+              </Button>
+              <Button onClick={() => void toggleFavorite(selected.id)} variant="secondary" className="flex-1">
+                <Star className="mr-2 h-4 w-4" />
+                {selected.favorite ? 'Batal favorit' : 'Favorit'}
+              </Button>
+              <Button
+                onClick={() => {
+                  const target = selected
+                  setSelected(null)
+                  openRename(target)
+                }}
+                variant="secondary"
+                className="flex-1"
+              >
+                Ganti nama
+              </Button>
+              <Button onClick={() => void remove(selected.id)} variant="secondary" className="flex-1">
+                Hapus
               </Button>
             </div>
           </div>

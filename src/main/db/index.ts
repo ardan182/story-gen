@@ -316,9 +316,9 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE series ADD COLUMN settings_json TEXT;
   ALTER TABLE projects ADD COLUMN settings_custom INTEGER NOT NULL DEFAULT 0;
-  ,
+  `,
   // Product assets for Product Sheet Maker
-  \`
+  `
   CREATE TABLE product_assets (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -332,9 +332,9 @@ const MIGRATIONS: string[] = [
     favorite INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX product_assets_updated ON product_assets(updated_at);
-  \`,
+  `,
   // Presenter assets for video product
-  \`
+  `
   CREATE TABLE presenter_assets (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -348,9 +348,9 @@ const MIGRATIONS: string[] = [
     favorite INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX presenter_assets_updated ON presenter_assets(updated_at);
-  \`,
+  `,
   // Background assets for video product
-  \`
+  `
   CREATE TABLE background_assets (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -362,9 +362,9 @@ const MIGRATIONS: string[] = [
     favorite INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX background_assets_updated ON background_assets(updated_at);
-  \`,
+  `,
   // Video product projects
-  \`
+  `
   CREATE TABLE video_products (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -391,7 +391,7 @@ const MIGRATIONS: string[] = [
     updated_at INTEGER NOT NULL
   );
   CREATE INDEX video_products_updated ON video_products(updated_at);
-  \``
+  `
 ]
 
 export function getDb(): Database.Database {

@@ -68,6 +68,7 @@ import {
   downloadProductSheet,
   duplicateProductAsset,
   generateProductSheet,
+  generateProductSheetFromSaved,
   getProductAsset,
   listProductAssets,
   removeProductAsset,
@@ -585,6 +586,15 @@ export function registerIpc(): void {
   ): void => {
     if (!e.sender.isDestroyed()) e.sender.send(EVENTS.productAssets, { requestId, progress, message })
   }
+  ipcMain.handle('productAssets:regenerate', async (e, input: { requestId: string; assetId: string }) => {
+    try {
+      return await generateProductSheetFromSaved(input.assetId, (progress, message) =>
+        productProgress(e, input.requestId, progress, message)
+      )
+    } catch (err) {
+      throw new Error((err as Error)?.message ?? String(err))
+    }
+  })
   ipcMain.handle('productAssets:generate', async (e, input: { requestId: string; name: string; category: string; description: string | null; styleId: string; photos: string[] }) => {
     try {
       return await generateProductSheet(input.photos, input.name, input.category as any, input.description, input.styleId as any, (progress, message) =>
