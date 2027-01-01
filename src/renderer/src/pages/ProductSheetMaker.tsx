@@ -2,11 +2,15 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent 
 import {
   Copy,
   Download,
+  ExternalLink,
+  Image as ImageIcon,
   MoreHorizontal,
+  Pencil,
   RefreshCw,
   Search,
   Sparkles,
   Star,
+  Trash2,
   Upload,
   X
 } from 'lucide-react'
@@ -21,16 +25,19 @@ import { errorText, relativeTime } from '../lib/format'
 import { useApp } from '../store/app'
 
 type Tab = 'create' | 'assets'
+
 interface UploadPhoto {
   id: string
   dataUrl: string
   fileName: string
 }
+
 interface ProductProgress {
   requestId: string
   progress: number
   message: string
 }
+
 interface ProductDraft {
   draftId: string
   sheetUrl: string
@@ -38,6 +45,21 @@ interface ProductDraft {
 
 const MAX_PHOTOS = 8
 const MAX_FILE = 6 * 1024 * 1024
+
+const STYLE_HINTS: Record<string, string> = {
+  'clean-white': 'Latar putih bersih, fokus produk',
+  'lifestyle-natural': 'Meja kayu, tanaman, cahaya alami',
+  'flat-lay': 'Dari atas, tertata rapi',
+  minimalist: 'Komposisi bersih, ruang kosong',
+  'premium-luxury': 'Latar gelap, kesan mewah',
+  ecommerce: 'Putih polos, gaya toko online',
+  'outdoor-bright': 'Luar ruangan, cerah segar',
+  'warm-cozy': 'Nada hangat, nyaman',
+  'tech-futuristic': 'Gradien teknologi modern',
+  'pastel-soft': 'Warna pastel lembut',
+  'bold-vibrant': 'Warna berani, mencolok',
+  'hands-in-use': 'Sedang dipakai, demo tangan'
+}
 
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -65,8 +87,20 @@ function parsePhotoNames(raw: string): string[] {
   }
 }
 
-function sheetSrc(asset: ProductAsset): string {
+function styleName(id: string): string {
+  return PRODUCT_SHOWCASE_STYLES.find((s) => s.id === id)?.name ?? id
+}
+
+function categoryName(id: string): string {
+  return PRODUCT_CATEGORIES.find((c) => c.id === id)?.name ?? id
+}
+
+function sheetUrl(asset: ProductAsset): string {
   return `studio://prodlib/${asset.id}/${asset.sheet_path}?v=${asset.updated_at}`
+}
+
+function sourcePhotoUrls(asset: ProductAsset): string[] {
+  return parsePhotoNames(asset.photos_json).map((file) => `studio://prodlib/${asset.id}/${file}`)
 }
 
 export function ProductSheetMaker() {
@@ -83,7 +117,12 @@ export function ProductSheetMaker() {
   const [generating, setGenerating] = useState(false)
   const [progress, setProgress] = useState<ProductProgress | null>(null)
   const [draft, setDraft] = useState<ProductDraft | null>(null)
-  const [draftSnapshot, setDraftSnapshot] = useState<{ category: string; description: string; styleId: string; photoKey: string } | null>(null)
+  const [draftSnapshot, setDraftSnapshot] = useState<{
+    category: string
+    description: string
+    styleId: string
+    photoKey: string
+  } | null>(null)
   const [saving, setSaving] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const activeRequest = useRef<string | null>(null)
@@ -95,6 +134,7 @@ export function ProductSheetMaker() {
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [selected, setSelected] = useState<ProductAsset | null>(null)
   const [busyAsset, setBusyAsset] = useState<string | null>(null)
+  const [downloading, setDownloading] = useState<string | null>(null)
   const [renamingAsset, setRenamingAsset] = useState<ProductAsset | null>(null)
   const [renameText, setRenameText] = useState('')
   const [renameSaving, setRenameSaving] = useState(false)
@@ -102,6 +142,7 @@ export function ProductSheetMaker() {
   const [regenBusy, setRegenBusy] = useState(false)
   const [regenProgress, setRegenProgress] = useState<ProductProgress | null>(null)
   const [regenDraft, setRegenDraft] = useState<ProductDraft | null>(null)
+  const [replacing, setReplacing] = useState(false)
 
   const refreshAssets = async (): Promise<void> => {
     setAssetsLoading(true)
@@ -134,20 +175,23 @@ export function ProductSheetMaker() {
     setRegenDraft(null)
     setRegenProgress(null)
     setRegenBusy(false)
+    setReplacing(false)
   }, [selected?.id])
 
   const photoKey = photos.map((p) => p.id).join('|')
-  const draftStale = !!draft && (
-    draftSnapshot?.category !== category ||
-    draftSnapshot?.description !== description.trim() ||
-    draftSnapshot?.styleId !== styleId ||
-    draftSnapshot?.photoKey !== photoKey
-  )
+  const draftStale =
+    !!draft &&
+    (draftSnapshot?.category !== category ||
+      draftSnapshot?.description !== description.trim() ||
+      draftSnapshot?.styleId !== styleId ||
+      draftSnapshot?.photoKey !== photoKey)
 
   const filteredAssets = useMemo(() => {
     const q = query.trim().toLowerCase()
     return assets.filter(
-      (a) => (categoryFilter === 'all' || a.category === categoryFilter) && (!q || a.name.toLowerCase().includes(q))
+      (a) =>
+        (categoryFilter === 'all' || a.category === categoryFilter) &&
+        (!q || a.name.toLowerCase().includes(q))
     )
   }, [assets, query, categoryFilter])
 
@@ -164,7 +208,27 @@ export function ProductSheetMaker() {
             : generating
               ? 'Sedang membuat sheet…'
               : ''
-  const canGenerate = !disabledReason || disabledReason === 'Sedang membuat sheet…' ? !generating : false
+  const canGenerate = !!disabledReason && disabledReason !== 'Sedang membuat sheet…' ? false : !generating
+
+  const switchTab = async (next: Tab): Promise<void> => {
+    if (next === tab) return
+    if (next === 'assets' && generating) {
+      toast('error', 'Tunggu proses generate selesai dulu.')
+      return
+    }
+    if (next === 'assets' && draft) {
+      const ok = await confirmDialog({
+        title: 'Buang hasil generate?',
+        body: 'Hasil generate ini belum disimpan ke Asset Produk. Kalau pindah tab, hasilnya dibuang. Foto, nama, dan kategori tetap ada di form.',
+        confirm: 'Buang hasil',
+        danger: true
+      })
+      if (!ok) return
+      setDraft(null)
+      setDraftSnapshot(null)
+    }
+    setTab(next)
+  }
 
   const addFiles = async (incoming: FileList | File[]): Promise<void> => {
     const files = Array.from(incoming)
@@ -228,20 +292,25 @@ export function ProductSheetMaker() {
         category,
         description: description.trim() || null,
         styleId,
-        photos: photos.map(p => p.dataUrl)
+        photos: photos.map((p) => p.dataUrl)
       })
       setDraft(result)
       setDraftSnapshot({ category, description: description.trim(), styleId, photoKey })
     } catch (e) {
       toast('error', errorText(e))
     } finally {
-      setGenerating(false)
+      activeRequest.current = null
       setProgress(null)
+      setGenerating(false)
     }
   }
 
-  const save = async (): Promise<void> => {
-    if (!draft || draftStale) return
+  const saveDraft = async (): Promise<void> => {
+    if (!draft) return
+    if (draftStale) {
+      toast('error', 'Input berubah setelah generate. Generate ulang dulu.')
+      return
+    }
     setSaving(true)
     try {
       await window.api.productAssets.saveNew({
@@ -255,7 +324,9 @@ export function ProductSheetMaker() {
       setDraft(null)
       setDraftSnapshot(null)
       setName('')
+      setCategory('')
       setDescription('')
+      setStyleId('')
       setPhotos([])
       void refreshAssets()
     } catch (e) {
@@ -265,11 +336,11 @@ export function ProductSheetMaker() {
     }
   }
 
-  const duplicate = async (id: string): Promise<void> => {
-    setBusyAsset(id)
+  const duplicateAsset = async (asset: ProductAsset): Promise<void> => {
+    setBusyAsset(asset.id)
     try {
-      await window.api.productAssets.duplicate(id)
-      toast('success', 'Sheet produk diduplikat.')
+      await window.api.productAssets.duplicate(asset.id)
+      toast('success', `Sheet "${asset.name}" diduplikat.`)
       void refreshAssets()
     } catch (e) {
       toast('error', errorText(e))
@@ -278,32 +349,30 @@ export function ProductSheetMaker() {
     }
   }
 
-  const toggleFavorite = async (id: string): Promise<void> => {
+  const toggleFavorite = async (asset: ProductAsset): Promise<void> => {
     try {
-      const updated = await window.api.productAssets.toggleFavorite(id)
-      setAssets((prev) => prev.map((a) => (a.id === id ? updated : a)))
-      if (selected?.id === id) setSelected(updated)
+      const updated = await window.api.productAssets.toggleFavorite(asset.id)
+      setAssets((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))
+      if (selected?.id === updated.id) setSelected(updated)
     } catch (e) {
       toast('error', errorText(e))
     }
   }
 
-  const remove = async (id: string): Promise<void> => {
-    const asset = assets.find((a) => a.id === id)
-    if (!asset) return
+  const removeAsset = async (asset: ProductAsset): Promise<void> => {
     const ok = await confirmDialog({
       title: 'Hapus sheet produk?',
-      body: `Sheet "${asset.name}" akan dihapus permanen.`,
+      body: `Sheet "${asset.name}" akan dihapus permanen dari Asset Produk.`,
       confirm: 'Hapus',
       danger: true
     })
     if (!ok) return
-    setBusyAsset(id)
+    setBusyAsset(asset.id)
     try {
-      await window.api.productAssets.remove(id)
+      await window.api.productAssets.remove(asset.id)
       toast('success', 'Sheet produk dihapus.')
+      if (selected?.id === asset.id) setSelected(null)
       void refreshAssets()
-      if (selected?.id === id) setSelected(null)
     } catch (e) {
       toast('error', errorText(e))
     } finally {
@@ -316,11 +385,6 @@ export function ProductSheetMaker() {
     setRenameText(asset.name)
   }
 
-  const closeRename = (): void => {
-    setRenamingAsset(null)
-    setRenameText('')
-  }
-
   const saveRename = async (): Promise<void> => {
     if (!renamingAsset || !renameText.trim()) return
     setRenameSaving(true)
@@ -329,7 +393,7 @@ export function ProductSheetMaker() {
       setAssets((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))
       if (selected?.id === updated.id) setSelected(updated)
       toast('success', 'Nama produk diubah.')
-      closeRename()
+      setRenamingAsset(null)
     } catch (e) {
       toast('error', errorText(e))
     } finally {
@@ -337,15 +401,18 @@ export function ProductSheetMaker() {
     }
   }
 
-  const downloadSheet = async (id: string): Promise<void> => {
+  const downloadSheet = async (asset: ProductAsset): Promise<void> => {
+    setDownloading(asset.id)
     try {
-      await window.api.productAssets.downloadSheet(id)
+      await window.api.productAssets.downloadSheet(asset.id)
     } catch (e) {
       toast('error', errorText(e))
+    } finally {
+      setDownloading(null)
     }
   }
 
-  const startRegen = async (asset: ProductAsset): Promise<void> => {
+  const regenerateSelected = async (asset: ProductAsset): Promise<void> => {
     if (regenBusy) return
     const req = requestId()
     activeRegen.current = req
@@ -365,9 +432,9 @@ export function ProductSheetMaker() {
     }
   }
 
-  const applyRegen = async (asset: ProductAsset): Promise<void> => {
-    if (!regenDraft || regenBusy) return
-    setBusyAsset(asset.id)
+  const applyRegenerated = async (asset: ProductAsset): Promise<void> => {
+    if (!regenDraft || replacing) return
+    setReplacing(true)
     try {
       const updated = await window.api.productAssets.replaceSheet({
         assetId: asset.id,
@@ -380,46 +447,81 @@ export function ProductSheetMaker() {
     } catch (e) {
       toast('error', errorText(e))
     } finally {
-      setBusyAsset(null)
+      setReplacing(false)
     }
   }
 
+  const closeAsset = async (): Promise<void> => {
+    if (regenDraft) {
+      const ok = await confirmDialog({
+        title: 'Buang hasil generate ulang?',
+        body: 'Hasil generate ulang belum menggantikan sheet. Kalau modal ditutup, hasilnya dibuang.',
+        confirm: 'Buang hasil',
+        danger: true
+      })
+      if (!ok) return
+    }
+    setSelected(null)
+    setRegenDraft(null)
+  }
+
   return (
-    <>
+    <div className="flex h-full flex-col">
       <AppHeader active="home" />
       <DashboardLayout section="productsheet">
-        <div className="flex h-full min-h-0 flex-col">
-          <div className="border-b border-border px-6 py-4">
-            <h1 className="text-xl font-semibold">Product Sheet Maker</h1>
-            <p className="text-sm text-muted">Buat sheet produk untuk Video Product</p>
-          </div>
+        <main className="scroll-thin flex-1 overflow-y-auto">
+          <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-12 pb-16 pt-9">
+            <div className="flex flex-wrap items-start gap-4">
+              <div className="min-w-0 flex-1">
+                <h1 className="font-display text-[38px] font-bold leading-tight tracking-[-0.02em]">
+                  Product Sheet Maker
+                </h1>
+                <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-ink-2">
+                  Upload foto produk, pilih gaya showcase, lalu buat sheet produk lewat Canvas Gemini untuk dipakai di Video Product.
+                </p>
+              </div>
+              <div
+                className={cx(
+                  'flex items-center gap-2 rounded-full border px-3.5 py-2 text-[13px] font-semibold',
+                  canvas.connected ? 'border-mint bg-mint-soft text-mint-ink' : 'border-sun bg-sun-soft text-sun-ink'
+                )}
+              >
+                <span className={cx('size-2 rounded-full', canvas.connected ? 'bg-mint-ink' : 'bg-sun-ink')} />
+                {canvas.connected
+                  ? `Canvas tersambung${canvas.extensionVersion ? ` · v${canvas.extensionVersion}` : ''}`
+                  : 'Canvas belum tersambung'}
+                {!canvas.connected && (
+                  <button
+                    type="button"
+                    className="ml-1 inline-flex items-center gap-1 underline underline-offset-2"
+                    onClick={() => void window.api.canvas.focusTab().catch((e) => toast('error', errorText(e)))}
+                  >
+                    Buka tab <ExternalLink className="size-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
 
-          <div className="px-6 py-4">
-            <Segmented
+            <Segmented<Tab>
               value={tab}
-              onChange={(v) => setTab(v as Tab)}
+              onChange={(v) => void switchTab(v)}
               options={[
                 { id: 'create', label: 'Buat Sheet Produk' },
                 { id: 'assets', label: `Asset Produk (${assets.length})` }
               ]}
+              className="self-start"
             />
-          </div>
 
-          {tab === 'create' && (
-            <div className="flex-1 overflow-y-auto px-6 pb-6">
-              <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 lg:grid-cols-2">
-                {/* Left: Upload */}
-                <div>
-                  <h2 className="mb-4 text-base font-semibold">Foto Produk</h2>
-                  <div
-                    className="relative rounded-lg border-2 border-dashed border-border p-6 text-center transition hover:border-primary"
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={onDrop}
-                  >
-                    <Upload className="mx-auto mb-2 h-8 w-8 text-muted" />
-                    <p className="mb-2 text-sm">Drag & drop atau klik untuk unggah</p>
-                    <p className="mb-4 text-xs text-muted">JPG, PNG, WebP · Maks 6 MB/foto · 1–{MAX_PHOTOS} foto</p>
-                    <Button onClick={() => fileRef.current?.click()}>Pilih Foto</Button>
+            {tab === 'create' ? (
+              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_460px]">
+                <div className="flex flex-col gap-5">
+                  <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-6 items-center justify-center rounded-full bg-ink text-xs font-bold text-paper">1</span>
+                      <h2 className="text-[17px] font-semibold">
+                        Foto produk <span className="font-normal text-muted">(wajib, 1–8 foto)</span>
+                      </h2>
+                    </div>
                     <input
                       ref={fileRef}
                       type="file"
@@ -428,381 +530,499 @@ export function ProductSheetMaker() {
                       className="hidden"
                       onChange={onPickFiles}
                     />
-                  </div>
-
-                  {photos.length > 0 && (
-                    <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                      {photos.map((p, i) => (
-                        <div key={p.id} className="group relative aspect-square overflow-hidden rounded-lg border border-border">
-                          <img src={p.dataUrl} alt={p.fileName} className="h-full w-full object-cover" />
-                          {i === 0 && (
-                            <div className="absolute left-2 top-2 rounded bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
-                              Utama
+                    <div
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={onDrop}
+                      className="flex flex-col items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-line-2 bg-paper px-4 py-6 text-center"
+                    >
+                      <ImageIcon className="size-6 text-ink-2" />
+                      <p className="text-sm text-ink-2">
+                        Tarik foto produk ke sini atau{' '}
+                        <button
+                          type="button"
+                          className="font-semibold text-ink underline underline-offset-2"
+                          onClick={() => fileRef.current?.click()}
+                        >
+                          pilih file
+                        </button>
+                      </p>
+                      <p className="text-[12px] text-muted">
+                        JPG, PNG, atau WebP · maksimal 6 MB per foto · foto pertama jadi acuan utama
+                      </p>
+                    </div>
+                    {photos.length > 0 && (
+                      <div className="grid grid-cols-4 gap-3">
+                        {photos.map((p, i) => (
+                          <div key={p.id} className="flex flex-col gap-1.5">
+                            <div className="relative aspect-square overflow-hidden rounded-xl border border-line bg-sand">
+                              <img src={p.dataUrl} alt={p.fileName} className="size-full object-cover" />
+                              <button
+                                type="button"
+                                aria-label={`Hapus ${p.fileName}`}
+                                onClick={() => removePhoto(p.id)}
+                                className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-ink/75 text-paper hover:bg-ink"
+                              >
+                                <X className="size-3.5" />
+                              </button>
+                              {i === 0 && (
+                                <span className="absolute left-1 top-1 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-white">
+                                  <Star className="size-2.5" /> Utama
+                                </span>
+                              )}
                             </div>
-                          )}
-                          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/50 opacity-0 transition group-hover:opacity-100">
                             {i > 0 && (
                               <button
+                                type="button"
                                 onClick={() => promote(p.id)}
-                                className="rounded bg-white/90 p-1.5 text-black hover:bg-white"
-                                title="Jadikan utama"
+                                className="truncate text-left text-[11px] font-medium text-ink-2 underline underline-offset-2 hover:text-ink"
                               >
-                                <Star className="h-4 w-4" />
+                                Jadikan utama
                               </button>
                             )}
-                            <button
-                              onClick={() => removePhoto(p.id)}
-                              className="rounded bg-white/90 p-1.5 text-black hover:bg-white"
-                              title="Hapus"
-                            >
-                              <X className="h-4 w-4" />
-                            </button>
                           </div>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
+                    )}
+                    {photos.length > 0 && photos.length < MAX_PHOTOS && (
+                      <button
+                        type="button"
+                        onClick={() => fileRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 self-start text-[13px] font-semibold text-ink underline underline-offset-2"
+                      >
+                        <Upload className="size-3.5" /> Tambah foto lain ({MAX_PHOTOS - photos.length} tersisa)
+                      </button>
+                    )}
+                  </section>
+
+                  <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-6 items-center justify-center rounded-full bg-ink text-xs font-bold text-paper">2</span>
+                      <h2 className="text-[17px] font-semibold">Identitas produk</h2>
                     </div>
-                  )}
-                </div>
+                    <Field label="Nama produk" hint="Wajib untuk menyimpan ke Asset Produk.">
+                      <input
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        maxLength={100}
+                        placeholder="Contoh: Serum Glow Vitamin C"
+                        className={cx(inputCls, 'h-11')}
+                      />
+                    </Field>
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[13px] font-semibold text-ink">Kategori produk</span>
+                      <Select
+                        label="Kategori produk"
+                        value={category}
+                        onChange={setCategory}
+                        options={[
+                          { value: '', label: 'Pilih kategori', disabled: true },
+                          ...PRODUCT_CATEGORIES.map((c) => ({ value: c.id, label: c.name }))
+                        ]}
+                      />
+                      <p className="text-[12px] leading-snug text-muted">
+                        Kategori dipakai untuk filter di Asset Produk dan konteks prompt.
+                      </p>
+                    </div>
+                    <Field label="Deskripsi produk" hint="Opsional. Tambahkan detail penting yang harus dipertahankan: ukuran, varian, atau klaim yang benar.">
+                      <textarea
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        rows={3}
+                        maxLength={500}
+                        placeholder="Contoh: Botol kaca 30 ml, label putih-hijau, tekstur serum bening..."
+                        className={cx(inputCls, 'resize-y py-2.5 leading-relaxed')}
+                      />
+                    </Field>
+                  </section>
 
-                {/* Right: Form + Preview */}
-                <div className="flex flex-col gap-6">
-                  <Field label="Nama Produk">
-                    <input
-                      type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Nama produk"
-                      className={inputCls}
-                      maxLength={100}
-                    />
-                  </Field>
-
-                  <Field label="Kategori">
-                    <Select
-                      label="Kategori"
-                      value={category}
-                      onChange={setCategory}
-                      options={[
-                        { value: '', label: 'Pilih kategori' },
-                        ...PRODUCT_CATEGORIES.map((c) => ({ value: c.id, label: c.name }))
-                      ]}
-                    />
-                  </Field>
-
-                  <Field label="Deskripsi (opsional)">
-                    <textarea
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      placeholder="Deskripsi produk tambahan…"
-                      className={cx(inputCls, 'min-h-[80px] resize-y')}
-                      maxLength={500}
-                    />
-                    <div className="mt-1 text-xs text-muted">{description.length}/500</div>
-                  </Field>
-
-                  <Field label="Gaya Showcase">
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <section id="csm-product-styles" className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-6 items-center justify-center rounded-full bg-ink text-xs font-bold text-paper">3</span>
+                      <h2 className="text-[17px] font-semibold">Gaya showcase produk</h2>
+                    </div>
+                    <p className="text-[13px] leading-relaxed text-ink-2">
+                      Pilih latar dan komposisi sheet produk. Foto produk tetap jadi acuan bentuk, warna, logo, dan kemasan.
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
                       {PRODUCT_SHOWCASE_STYLES.map((style) => (
                         <button
                           key={style.id}
                           type="button"
+                          aria-pressed={styleId === style.id}
                           onClick={() => setStyleId(style.id)}
                           className={cx(
-                            'rounded-lg border px-3 py-2 text-left text-xs transition',
-                            styleId === style.id ? 'border-ink bg-ink text-paper' : 'border-line bg-paper hover:border-ink-2'
+                            'flex flex-col gap-0.5 rounded-xl border px-3 py-2.5 text-left transition-colors',
+                            styleId === style.id
+                              ? 'border-ink bg-ink text-paper'
+                              : 'border-line bg-paper text-ink hover:border-ink-2'
                           )}
                         >
-                          <span className="font-semibold">{style.name}</span>
-                          <span className="mt-1 block line-clamp-2 opacity-75">{style.prompt}</span>
+                          <span className="text-[12.5px] font-semibold leading-tight">{style.name}</span>
+                          <span className={cx('text-[10.5px] leading-snug', styleId === style.id ? 'text-paper/70' : 'text-muted')}>
+                            {STYLE_HINTS[style.id] ?? style.prompt}
+                          </span>
                         </button>
                       ))}
                     </div>
-                  </Field>
-
-                  <div className="flex flex-col gap-3">
-                    <Button
-                      onClick={generate}
-                      disabled={!canGenerate}
-                      className="w-full"
-                      title={disabledReason}
-                    >
-                      <Sparkles className="mr-2 h-4 w-4" />
-                      Generate Sheet Produk
-                    </Button>
-
-                    {generating && progress && (
-                      <div className="rounded-lg border border-border p-4">
-                        <Progress value={progress.progress * 100} />
-                        <p className="mt-2 text-sm text-muted">{progress.message}</p>
-                      </div>
+                    {styleId && (
+                      <p className="text-[13px] text-muted">
+                        Terpilih: <span className="font-semibold text-ink">{styleName(styleId)}</span>
+                      </p>
                     )}
+                  </section>
+                </div>
 
-                    {draft && (
-                      <div className="rounded-lg border border-border p-4">
-                        <img src={draft.sheetUrl} alt="Sheet produk" className="w-full rounded" />
-                        {draftStale && (
-                          <p className="mt-3 text-sm text-yellow-600">
-                            ⚠️ Data berubah. Generate ulang atau simpan yang ini.
-                          </p>
-                        )}
-                        <div className="mt-3 flex gap-2">
-                          <Button onClick={save} disabled={saving || draftStale} className="flex-1">
-                            Simpan ke Asset Produk
-                          </Button>
-                          <Button onClick={generate} variant="secondary">
-                            <RefreshCw className="h-4 w-4" />
-                          </Button>
-                        </div>
+                <aside className="sticky top-4 flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
+                  <h2 className="text-[17px] font-semibold">Hasil</h2>
+                  {!generating && !draft && (
+                    <>
+                      <div className="flex min-h-[240px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-2 bg-paper px-5 py-8 text-center text-sm text-muted">
+                        <Sparkles className="size-6 text-ink-2" />
+                        <p>Hasil sheet produk akan muncul di sini.</p>
                       </div>
+                      {photos[0] && styleId && (
+                        <p className="text-[12px] text-muted">
+                          Siap generate: {photos.length} foto · gaya {styleName(styleId)}
+                        </p>
+                      )}
+                    </>
+                  )}
+                  {generating && (
+                    <div className="flex min-h-[240px] flex-col justify-center gap-3 rounded-xl border border-line bg-paper px-5 py-8">
+                      <div className="flex items-center gap-2 text-sm font-semibold">
+                        <Spinner className="size-4" /> {progress?.message ?? 'Membuat sheet produk…'}
+                      </div>
+                      <Progress value={progress?.progress ?? 0.02} />
+                      <p className="text-[12px] text-muted">Foto, nama, kategori, dan gaya tetap tersimpan di form kalau gagal.</p>
+                    </div>
+                  )}
+                  {!generating && draft && (
+                    <div className="flex flex-col gap-3">
+                      <div className="overflow-hidden rounded-xl border border-line bg-paper">
+                        <img src={draft.sheetUrl} alt="Hasil sheet produk" className="w-full" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{name.trim() || 'Produk'}</p>
+                        <p className="text-[12px] text-muted">
+                          {category ? categoryName(category) : ''} · {styleId ? styleName(styleId) : ''}
+                        </p>
+                      </div>
+                      {draftStale && (
+                        <p className="rounded-xl border border-sun bg-sun-soft px-3 py-2 text-[12px] leading-snug text-sun-ink">
+                          Foto, nama, kategori, atau gaya berubah. Klik Generate ulang dulu supaya hasil sesuai input terbaru.
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <Button variant="primary" loading={saving} disabled={draftStale} onClick={() => void saveDraft()} className="w-full">
+                          Simpan ke Asset Produk
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          icon={<RefreshCw className="size-4" />}
+                          disabled={generating}
+                          onClick={() => void generate()}
+                        >
+                          Generate ulang
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            document.getElementById('csm-product-styles')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                          }
+                        >
+                          Ganti gaya
+                        </Button>
+                      </div>
+                      <Button size="sm" variant="ghost" icon={<Upload className="size-4" />} onClick={() => fileRef.current?.click()}>
+                        Unggah foto lain
+                      </Button>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col gap-2 border-t border-line pt-4">
+                    <Button
+                      variant="primary"
+                      size="md"
+                      loading={generating}
+                      disabled={!!disabledReason || !canGenerate}
+                      icon={<Sparkles className="size-4" />}
+                      onClick={() => void generate()}
+                      className="w-full"
+                    >
+                      {generating ? 'Membuat sheet…' : 'Generate sheet produk'}
+                    </Button>
+                    {disabledReason && !generating && (
+                      <p className="text-[12px] leading-snug text-muted">{disabledReason}</p>
+                    )}
+                    {generating && progress && (
+                      <p className="text-[12px] leading-snug text-muted">{progress.message}</p>
                     )}
                   </div>
-                </div>
+                </aside>
               </div>
-            </div>
-          )}
-
-          {tab === 'assets' && (
-            <div className="flex-1 overflow-y-auto px-6 pb-6">
-              <div className="mb-4 flex flex-wrap gap-3">
-                <div className="flex-1">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            ) : (
+              <div className="flex flex-col gap-5">
+                <div className="flex items-center gap-3">
+                  <div className="relative w-[280px] shrink-0">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
                     <input
-                      type="text"
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Cari nama produk…"
-                      className={cx(inputCls, 'pl-9')}
+                      placeholder="Cari nama produk"
+                      aria-label="Cari nama produk"
+                      className={cx(inputCls, 'h-10 pl-9')}
                     />
                   </div>
+                  <div className="w-[220px] shrink-0">
+                    <Select
+                      label="Filter kategori"
+                      value={categoryFilter}
+                      onChange={setCategoryFilter}
+                      options={[
+                        { value: 'all', label: 'Semua kategori' },
+                        ...PRODUCT_CATEGORIES.map((c) => ({ value: c.id, label: c.name }))
+                      ]}
+                      size="sm"
+                      className="h-10"
+                    />
+                  </div>
+                  <div className="flex-1" />
+                  <span className="text-sm text-muted">{filteredAssets.length} asset</span>
                 </div>
-                <Select
-                  label="Filter kategori"
-                  value={categoryFilter}
-                  onChange={setCategoryFilter}
-                  options={[
-                    { value: 'all', label: 'Semua kategori' },
-                    ...PRODUCT_CATEGORIES.map((c) => ({ value: c.id, label: c.name }))
-                  ]}
-                />
-              </div>
 
-              {assetsLoading ? (
-                <div className="flex h-64 items-center justify-center">
-                  <Spinner />
-                </div>
-              ) : filteredAssets.length === 0 ? (
-                <div className="flex h-64 flex-col items-center justify-center text-muted">
-                  <p>Belum ada sheet produk.</p>
-                  <Button onClick={() => setTab('create')} variant="secondary" className="mt-4">
-                    Buat Sheet Produk
-                  </Button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {filteredAssets.map((asset) => (
-                    <div
-                      key={asset.id}
-                      className="group relative overflow-hidden rounded-lg border border-border transition hover:border-primary"
-                    >
-                      <div
-                        className="aspect-video cursor-pointer bg-muted"
-                        onClick={() => setSelected(asset)}
+                {assetsLoading ? (
+                  <div className="flex min-h-[220px] items-center justify-center gap-2 text-sm text-muted">
+                    <Spinner /> Memuat Asset Produk…
+                  </div>
+                ) : filteredAssets.length === 0 ? (
+                  <div className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line-2 px-6 py-10 text-center text-sm text-muted">
+                    {assets.length === 0
+                      ? 'Belum ada asset produk. Buat sheet pertama di tab Buat Sheet Produk lalu simpan hasilnya.'
+                      : 'Tidak ada asset yang cocok dengan pencarian atau filter kategori.'}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-4 gap-5">
+                    {filteredAssets.map((a) => (
+                      <article
+                        key={a.id}
+                        className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left transition-shadow hover:shadow-ink-md"
                       >
-                        <img
-                          src={sheetSrc(asset)}
-                          alt={asset.name}
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                      <div className="p-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex-1 min-w-0">
-                            <h3 className="truncate font-medium">{asset.name}</h3>
-                            <div className="mt-1 flex flex-wrap gap-1">
-                              <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted">
-                                {PRODUCT_CATEGORIES.find((c) => c.id === asset.category)?.name || asset.category}
-                              </span>
-                              <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted">
-                                {PRODUCT_SHOWCASE_STYLES.find((s) => s.id === asset.style_id)?.name || asset.style_id}
-                              </span>
-                            </div>
-                            <p className="mt-1 text-xs text-muted">{relativeTime(asset.updated_at)}</p>
-                          </div>
-                          <div className="flex gap-1">
-                            {asset.favorite === 1 && <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />}
-                            <Menu
-                              trigger={(open) => (
-                                <button type="button" aria-label="Opsi asset" onClick={open} className="rounded p-1 hover:bg-muted">
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </button>
-                              )}
-                              items={[
-                                { label: 'Lihat detail', run: () => setSelected(asset) },
-                                { label: asset.favorite ? 'Batal favorit' : 'Favorit', run: () => void toggleFavorite(asset.id) },
-                                { label: 'Download sheet', run: () => void downloadSheet(asset.id) },
-                                { label: 'Ganti nama', run: () => openRename(asset) },
-                                { label: 'Duplikat', run: () => void duplicate(asset.id) },
-                                { label: 'Hapus', run: () => void remove(asset.id), danger: true }
-                              ]}
+                        <button type="button" onClick={() => setSelected(a)} className="flex flex-col text-left">
+                          <div className="relative aspect-video w-full overflow-hidden border-b border-line bg-paper">
+                            <img
+                              src={sheetUrl(a)}
+                              alt={`Sheet produk ${a.name}`}
+                              className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                             />
+                            <div className="absolute left-2 top-2 flex max-w-[calc(100%-64px)] flex-wrap items-center gap-1.5">
+                              <span className="rounded-full border border-ink/20 bg-surface/95 px-2.5 py-[3px] text-xs font-semibold text-ink">
+                                {categoryName(a.category)}
+                              </span>
+                              {a.favorite === 1 && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-sun px-2 py-[3px] text-[11px] font-semibold text-sun-ink">
+                                  <Star className="size-3 fill-current" /> Favorit
+                                </span>
+                              )}
+                            </div>
                           </div>
+                          <div className="flex flex-col gap-1 px-4 py-3">
+                            <span className="line-clamp-2 text-[15px] font-semibold leading-snug">{a.name}</span>
+                            <span className="truncate text-[12px] text-muted">
+                              {styleName(a.style_id)} · {relativeTime(a.updated_at)}
+                            </span>
+                          </div>
+                        </button>
+                        <div className="absolute right-2 top-2 z-10" onClick={(e) => e.stopPropagation()}>
+                          <Menu
+                            trigger={(open) => (
+                              <button
+                                type="button"
+                                aria-label="Opsi asset produk"
+                                onClick={open}
+                                className="flex size-8 items-center justify-center rounded-full border border-ink/15 bg-surface/95 text-ink-2 shadow-sm hover:border-ink-2 hover:text-ink"
+                              >
+                                <MoreHorizontal className="size-[18px]" />
+                              </button>
+                            )}
+                            items={[
+                              { label: 'Lihat detail', run: () => setSelected(a) },
+                              {
+                                label: a.favorite === 1 ? 'Hapus favorit' : 'Jadikan favorit',
+                                icon: <Star className={cx('size-4', a.favorite === 1 && 'fill-current')} />,
+                                run: () => void toggleFavorite(a)
+                              },
+                              {
+                                label: 'Download sheet',
+                                icon: <Download className="size-4" />,
+                                run: () => void downloadSheet(a)
+                              },
+                              { label: 'Ganti nama', icon: <Pencil className="size-4" />, run: () => openRename(a) },
+                              { label: 'Hapus', icon: <Trash2 className="size-4" />, danger: true, run: () => void removeAsset(a) }
+                            ]}
+                          />
                         </div>
-                      </div>
-                      {busyAsset === asset.id && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-                          <Spinner />
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </main>
       </DashboardLayout>
 
-      {/* Detail Modal */}
-      {selected && (
-        <Modal open onClose={() => setSelected(null)} title={selected.name}>
-          <div className="space-y-4">
-            <img
-              src={sheetSrc(selected)}
-              alt={selected.name}
-              className="w-full rounded-lg"
-            />
-            <div className="grid grid-cols-2 gap-2 text-sm">
-              <div>
-                <p className="text-muted">Kategori</p>
-                <p className="font-medium">
-                  {PRODUCT_CATEGORIES.find((c) => c.id === selected.category)?.name || selected.category}
-                </p>
-              </div>
-              <div>
-                <p className="text-muted">Gaya</p>
-                <p className="font-medium">
-                  {PRODUCT_SHOWCASE_STYLES.find((s) => s.id === selected.style_id)?.name || selected.style_id}
-                </p>
-              </div>
+      <Modal open={selected !== null} onClose={() => void closeAsset()} title={selected?.name ?? 'Asset produk'} width={920}>
+        {selected && (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full border border-line-2 bg-sand px-2.5 py-[3px] text-xs font-semibold">
+                {categoryName(selected.category)}
+              </span>
+              <span className="rounded-full border border-line-2 bg-sand px-2.5 py-[3px] text-xs font-semibold">
+                {styleName(selected.style_id)}
+              </span>
+              {selected.favorite === 1 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-sun px-2.5 py-[3px] text-xs font-semibold text-sun-ink">
+                  <Star className="size-3 fill-current" /> Favorit
+                </span>
+              )}
+              <span className="text-[12px] text-muted">Disimpan {relativeTime(selected.updated_at)}</span>
             </div>
-            {selected.description && (
-              <div>
-                <p className="text-sm text-muted">Deskripsi</p>
-                <p className="text-sm">{selected.description}</p>
-              </div>
-            )}
-            {parsePhotoNames(selected.photos_json).length > 0 && (
-              <div>
-                <p className="mb-2 text-sm text-muted">Foto sumber</p>
-                <div className="grid grid-cols-4 gap-2">
-                  {parsePhotoNames(selected.photos_json).map((photo) => (
-                    <img
-                      key={photo}
-                      src={`studio://prodlib/${selected.id}/${photo}`}
-                      alt={photo}
-                      className="aspect-square w-full rounded object-cover"
-                    />
-                  ))}
+
+            {regenDraft ? (
+              <div className="flex flex-col gap-3">
+                <p className="text-sm font-semibold">Hasil generate ulang</p>
+                <div className="max-h-[42vh] overflow-hidden rounded-xl border border-line bg-paper">
+                  <img src={regenDraft.sheetUrl} alt="Hasil generate ulang" className="w-full object-contain" />
                 </div>
-              </div>
-            )}
-
-            {regenBusy && regenProgress && (
-              <div className="rounded-lg border border-border p-3">
-                <Progress value={regenProgress.progress * 100} />
-                <p className="mt-2 text-sm text-muted">{regenProgress.message}</p>
-              </div>
-            )}
-
-            {regenDraft && (
-              <div className="rounded-lg border border-border p-3">
-                <p className="mb-2 text-sm font-medium">Preview sheet baru</p>
-                <img src={regenDraft.sheetUrl} alt="Sheet baru" className="w-full rounded" />
-                <div className="mt-3 flex gap-2">
-                  <Button
-                    onClick={() => void applyRegen(selected)}
-                    disabled={busyAsset === selected.id}
-                    className="flex-1"
-                  >
-                    Simpan ganti sheet
-                  </Button>
-                  <Button onClick={() => setRegenDraft(null)} variant="secondary">
+                <div className="flex items-center justify-end gap-2">
+                  <Button variant="ghost" onClick={() => setRegenDraft(null)} disabled={replacing}>
                     Batal
                   </Button>
+                  <Button variant="primary" loading={replacing} onClick={() => void applyRegenerated(selected)}>
+                    Simpan ganti sheet
+                  </Button>
                 </div>
               </div>
+            ) : regenBusy ? (
+              <div className="flex flex-col gap-3 rounded-xl border border-line bg-paper px-4 py-6">
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <Spinner /> {regenProgress?.message ?? 'Membuat ulang sheet produk…'}
+                </div>
+                <Progress value={regenProgress?.progress ?? 0.02} />
+              </div>
+            ) : (
+              <>
+                <div className="overflow-hidden rounded-xl border border-line bg-paper">
+                  <img src={sheetUrl(selected)} alt={`Sheet produk ${selected.name}`} className="max-h-[46vh] w-full object-contain" />
+                </div>
+
+                {selected.description && (
+                  <div className="rounded-xl border border-line bg-paper px-4 py-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Deskripsi produk</p>
+                    <p className="mt-1 whitespace-pre-wrap text-[14px] leading-relaxed text-ink-2">{selected.description}</p>
+                  </div>
+                )}
+
+                {sourcePhotoUrls(selected).length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    <p className="text-[12px] font-semibold text-ink">Foto sumber</p>
+                    <div className="flex flex-wrap gap-2">
+                      {sourcePhotoUrls(selected).map((url, i) => (
+                        <img
+                          key={url}
+                          src={url}
+                          alt={`Foto sumber ${i + 1}`}
+                          className="size-16 rounded-lg border border-line object-cover"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+                  <Button
+                    variant="ghost"
+                    icon={<Trash2 className="size-4" />}
+                    loading={busyAsset === selected.id}
+                    onClick={() => void removeAsset(selected)}
+                  >
+                    Hapus
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    icon={<Copy className="size-4" />}
+                    loading={busyAsset === selected.id}
+                    onClick={() => void duplicateAsset(selected)}
+                  >
+                    Duplikat
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    icon={<Download className="size-4" />}
+                    loading={downloading === selected.id}
+                    onClick={() => void downloadSheet(selected)}
+                  >
+                    Download sheet
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    icon={<Pencil className="size-4" />}
+                    onClick={() => {
+                      const target = selected
+                      setSelected(null)
+                      openRename(target)
+                    }}
+                  >
+                    Ganti nama
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    icon={<Star className={cx('size-4', selected.favorite === 1 && 'fill-current')} />}
+                    onClick={() => void toggleFavorite(selected)}
+                  >
+                    {selected.favorite === 1 ? 'Hapus favorit' : 'Jadikan favorit'}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    icon={<RefreshCw className="size-4" />}
+                    disabled={regenBusy}
+                    onClick={() => void regenerateSelected(selected)}
+                  >
+                    Generate ulang
+                  </Button>
+                </div>
+              </>
             )}
-
-            <div className="flex gap-2">
-              <Button
-                onClick={() => void startRegen(selected)}
-                disabled={!canvas.connected || regenBusy}
-                variant="secondary"
-                className="flex-1"
-                title={!canvas.connected ? 'Canvas belum tersambung' : undefined}
-              >
-                <Sparkles className="mr-2 h-4 w-4" />
-                Generate ulang
-              </Button>
-              <Button onClick={() => void downloadSheet(selected.id)} variant="secondary" className="flex-1">
-                <Download className="mr-2 h-4 w-4" />
-                Download Sheet
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => void duplicate(selected.id)} variant="secondary" className="flex-1">
-                <Copy className="mr-2 h-4 w-4" />
-                Duplikat
-              </Button>
-              <Button onClick={() => void toggleFavorite(selected.id)} variant="secondary" className="flex-1">
-                <Star className="mr-2 h-4 w-4" />
-                {selected.favorite ? 'Batal favorit' : 'Favorit'}
-              </Button>
-              <Button
-                onClick={() => {
-                  const target = selected
-                  setSelected(null)
-                  openRename(target)
-                }}
-                variant="secondary"
-                className="flex-1"
-              >
-                Ganti nama
-              </Button>
-              <Button onClick={() => void remove(selected.id)} variant="secondary" className="flex-1">
-                Hapus
-              </Button>
-            </div>
           </div>
-        </Modal>
-      )}
+        )}
+      </Modal>
 
-      {/* Rename Modal */}
-      {renamingAsset && (
-        <Modal open onClose={closeRename} title="Ganti Nama Produk">
-          <div className="space-y-4">
-            <Field label="Nama produk">
-              <input
-                type="text"
-                value={renameText}
-                onChange={(e) => setRenameText(e.target.value)}
-                className={inputCls}
-                maxLength={100}
-                autoFocus
-              />
-            </Field>
-            <div className="flex gap-2">
-              <Button onClick={saveRename} disabled={!renameText.trim() || renameSaving} className="flex-1">
-                Simpan
-              </Button>
-              <Button onClick={closeRename} variant="secondary">
-                Batal
-              </Button>
-            </div>
+      <Modal open={renamingAsset !== null} onClose={() => setRenamingAsset(null)} title="Ganti nama produk" width={460}>
+        <div className="flex flex-col gap-4">
+          <input
+            autoFocus
+            value={renameText}
+            onChange={(e) => setRenameText(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && void saveRename()}
+            maxLength={100}
+            placeholder="Nama produk"
+            className={cx(inputCls, 'h-11')}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setRenamingAsset(null)}>
+              Batal
+            </Button>
+            <Button variant="primary" loading={renameSaving} onClick={() => void saveRename()}>
+              Simpan
+            </Button>
           </div>
-        </Modal>
-      )}
-    </>
+        </div>
+      </Modal>
+    </div>
   )
 }

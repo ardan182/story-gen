@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { app, dialog } from 'electron'
+import { dialog } from 'electron'
 import {
   copyFileSync,
   existsSync,
@@ -17,6 +17,7 @@ import * as canvas from './canvas'
 import { canvasStatus } from './canvas'
 import { getDb } from './db'
 import { withQueueSlot } from './jobs'
+import { productLibraryRoot, productLibraryUrl } from './paths'
 
 /** Progress callback for Product Sheet Maker draft flow. */
 export type ProductProgress = (progress: number, message: string) => void
@@ -71,12 +72,6 @@ function parsePhotos(raw: string): string[] {
   } catch {
     return []
   }
-}
-
-function productLibraryRoot(): string {
-  const root = join(app.getPath('userData'), 'product-assets')
-  mkdirSync(root, { recursive: true })
-  return root
 }
 
 function assetDir(id: string): string {
@@ -154,13 +149,17 @@ export async function generateProductSheet(
   if (!style) throw new Error(`Style ${styleId} tidak ditemukan`)
 
   const status = canvasStatus()
-  if (!status.connected) throw new Error('Canvas belum tersambung')
+  if (!status.connected)
+    throw new Error('Canvas belum tersambung. Buka tab Canvas Gemini dulu lewat ekstensi Chrome.')
+  if (photos.length > 0 && status.refs === false) {
+    throw new Error('Canvas yang terbuka belum mendukung foto referensi (butuh app Canvas v6+). Perbarui tab Canvas dulu.')
+  }
 
   const draftId = randomUUID()
   const dir = draftDir(draftId)
 
-  return withQueueSlot('canvas', async () => {
-    onProgress(10, 'Menyiapkan foto…')
+  return withQueueSlot('canvas', async (signal) => {
+    onProgress(0.05, 'Menyiapkan foto…')
 
     const refs = photosToRefs(photos)
     const storedPhotos: string[] = []
@@ -172,18 +171,20 @@ export async function generateProductSheet(
       storedPhotos.push(storedName)
     }
 
-    onProgress(30, 'Membuat sheet produk…')
+    onProgress(0.14, 'Menggambar sheet produk di Canvas Gemini…')
 
     const prompt = buildProductSheetPrompt(name, category, description, style, photos.length)
-    const sheetResult = await canvas.canvasImage(prompt, '16:9', refs)
+    const sheetResult = await canvas.canvasImage(prompt, '16:9', refs, signal)
+    if (!sheetResult?.data) throw new Error('Canvas selesai tanpa file sheet produk')
 
+    onProgress(0.7, 'Menyimpan sheet produk')
     writeFileSync(join(dir, 'sheet.png'), Buffer.from(sheetResult.data, 'base64'))
 
-    onProgress(100, 'Selesai')
+    onProgress(1, 'Selesai')
 
     return {
       draftId,
-      sheetUrl: `studio://prodlib/drafts/${draftId}/sheet.png`
+      sheetUrl: productLibraryUrl(`drafts/${draftId}/sheet.png`)
     }
   })
 }
